@@ -66,6 +66,7 @@ internal class CameraSession(
     private var front = false
     private var film = Film.CLEAN
     @Volatile var shootingMode = ShootingMode.STREET
+    @Volatile var sceneAssist = false
 
     private val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
         if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) bind()
@@ -115,9 +116,9 @@ internal class CameraSession(
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
             val analysisUseCase = ImageAnalysis.Builder().setTargetRotation(rotation)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }) { mode, scene ->
+            val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist }) { mode, assist, scene ->
                 main.execute {
-                    if (!closed && analysis === analysisUseCase && mode == shootingMode &&
+                    if (!closed && analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
                         view.display?.rotation == rotation) onScene(scene)
                 }
             }
