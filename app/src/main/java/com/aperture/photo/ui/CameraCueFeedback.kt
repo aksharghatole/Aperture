@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import android.view.HapticFeedbackConstants
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +45,10 @@ import kotlinx.coroutines.delay
 
 internal enum class VoiceCueStatus { OFF, CONNECTING, READY, UNAVAILABLE }
 
-internal data class CueAvailability(val voice: VoiceCueStatus, val haptics: Boolean)
+internal data class CueAvailability(
+    val voice: VoiceCueStatus, val haptics: Boolean,
+    val screenReaderActive: Boolean = false, val announcedCue: CompositionCue? = null
+)
 
 @Composable
 internal fun CameraCueFeedback(
@@ -60,6 +64,16 @@ internal fun CameraCueFeedback(
     val view = LocalView.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val gate = remember { CompositionCueGate() }
+    val accessibility = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    var touchExploration by remember(accessibility) { mutableStateOf(accessibility?.isTouchExplorationEnabled == true) }
+    var announcement by remember { mutableStateOf<CompositionCue?>(null) }
+    DisposableEffect(accessibility) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+            touchExploration = enabled
+        }
+        accessibility?.addTouchExplorationStateChangeListener(listener)
+        onDispose { accessibility?.removeTouchExplorationStateChangeListener(listener) }
+    }
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState == Lifecycle.State.RESUMED) }
     var speaker by remember { mutableStateOf<OfflineCueSpeech?>(null) }
     @Suppress("DEPRECATION")
@@ -79,6 +93,7 @@ internal fun CameraCueFeedback(
                     resumed = false
                     activeSpeaker?.stop()
                     gate.clearEvidence()
+                    announcement = null
                 }
                 else -> Unit
             }
@@ -88,23 +103,29 @@ internal fun CameraCueFeedback(
             lifecycle.removeObserver(observer)
             activeSpeaker?.stop()
             gate.clearEvidence()
+            announcement = null
         }
     }
 
     val voiceStatus = if (!voiceOn) VoiceCueStatus.OFF else activeSpeaker?.status ?: VoiceCueStatus.UNAVAILABLE
     val useVoice = voiceStatus == VoiceCueStatus.READY
     val useHaptics = hapticsOn && hasVibrator
-    LaunchedEffect(allowed, resumed, reading, cue, mode, anchor, useVoice, useHaptics, activeSpeaker) {
+    // Avoid duplicate speech when the app's own offline voice is active.
+    val useAnnouncements = touchExploration && !useVoice
+    LaunchedEffect(allowed, resumed, reading, cue, mode, anchor, useVoice, useHaptics, useAnnouncements, activeSpeaker) {
         val now = SystemClock.elapsedRealtime()
         val fresh = SceneReading.accept(reading, now)
         if (!allowed || !resumed || lifecycle.currentState != Lifecycle.State.RESUMED ||
-            fresh == null || cue == null || (!useVoice && !useHaptics)) {
+            fresh == null || cue == null || (!useVoice && !useHaptics && !useAnnouncements)) {
             activeSpeaker?.stop()
             gate.clearEvidence()
+            announcement = null
             return@LaunchedEffect
         }
+        if (!useAnnouncements || announcement != cue) announcement = null
         activeSpeaker?.keepOnly(cue)
         val emitted = gate.observe(cue, fresh.sampledAtMillis, now) ?: return@LaunchedEffect
+        if (useAnnouncements) announcement = emitted
         if (useVoice) activeSpeaker?.speak(emitted)
         if (useHaptics) {
             val effect = if (emitted.kind == CueKind.LIGHT) HapticFeedbackConstants.CONTEXT_CLICK
@@ -119,7 +140,8 @@ internal fun CameraCueFeedback(
             }
         }
     }
-    return CueAvailability(voiceStatus, hasVibrator)
+    return CueAvailability(voiceStatus, hasVibrator, useAnnouncements,
+        announcement?.takeIf { useAnnouncements && allowed && resumed && it == cue })
 }
 
 private class OfflineCueSpeech(context: Context) {

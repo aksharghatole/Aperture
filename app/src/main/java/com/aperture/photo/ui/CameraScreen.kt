@@ -17,15 +17,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
@@ -304,7 +300,7 @@ internal fun CameraScreen(
     val cueAvailability = CameraCueFeedback(
         voiceOn = voiceCues,
         hapticsOn = hapticCues,
-        allowed = granted && ready && analysisAvailable && !busy && pendingShutter == null &&
+        allowed = granted && ready && analysisAvailable && !busy && pendingShutter == null && steadyShot == null &&
             captureMessage == null && !markingSubject && manualSubject == null && !aligningReference &&
             !referenceDialogOpen && !cueSettingsOpen && !coachOpen,
         mode = mode,
@@ -538,13 +534,13 @@ internal fun CameraScreen(
                         val hint = if (markingSubject) "Tap the subject to mark it · Back to cancel"
                         else if (steadyShot != null) "Steady shot · ${motion.status.label} · shutter cancels"
                         else captureMessage ?: advice.text
-                        Text(hint, color = Color.White, fontSize = 13.sp,
+                        CameraFramingHint(hint,
+                            screenReaderActive = cueAvailability.screenReaderActive && !markingSubject && steadyShot == null &&
+                                captureMessage == null,
+                            announcedCue = cueAvailability.announcedCue,
+                            announceStatus = captureMessage != null && !markingSubject && steadyShot == null,
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .75f))
-                                .padding(horizontal = 14.dp, vertical = 8.dp).then(
-                                    if (captureMessage != null && !markingSubject) Modifier.semantics {
-                                        liveRegion = LiveRegionMode.Polite
-                                    } else Modifier
-                                ))
+                                .padding(horizontal = 14.dp, vertical = 8.dp))
                     }
                 } else if (error == null) {
                     if (busy) Text("Finishing capture…", Modifier.align(Alignment.Center))
@@ -812,7 +808,8 @@ internal fun CameraScreen(
                     steps = (current.maxIndex - current.minIndex - 1).coerceAtLeast(0),
                     enabled = !busy && !assistUpdating && pendingShutter == null,
                     modifier = Modifier.width(120.dp).semantics {
-                        contentDescription = "Camera exposure compensation, ${"%.1f".format(current.ev)} EV"
+                        contentDescription = "Camera exposure compensation"
+                        stateDescription = "${"%.1f".format(current.ev)} EV"
                     }
                 )
             }
@@ -834,56 +831,33 @@ internal fun CameraScreen(
     }
 
     val shutterControls: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
-                if (latest != null) {
-                    Box(Modifier.size(49.dp).clip(RoundedCornerShape(10.dp)).clickable(
-                        enabled = !busy, role = Role.Button, onClickLabel = "Open library", onClick = { steadyShot = null; openLibrary() }
-                    )) {
-                        PhotoThumbnail(latest, library, Modifier.fillMaxSize(), "Last photo")
-                    }
-                } else {
-                    TextButton(enabled = !busy, onClick = { steadyShot = null; openLibrary() }) { Text("Photos", fontSize = 11.sp) }
-                }
+        CameraShutterBar(
+            ready = ready, busy = busy, shutterEnabled = ready && !busy && !assistUpdating,
+            steadyArmed = steadyShot != null, countdown = pendingShutter?.countdown?.secondsRemaining,
+            canFlip = canFlip, flipEnabled = !busy && pendingShutter == null,
+            onOpenLibrary = { steadyShot = null; openLibrary() },
+            onShutter = ::requestShutter,
+            onFlip = {
+                steadyShot = null
+                operations.clearCaptureMessage()
+                session?.flip()
+            },
+            thumbnail = if (latest == null) null else {
+                { PhotoThumbnail(latest, library, Modifier.fillMaxSize(), "Last photo") }
             }
-            val shutterColor = MaterialTheme.colorScheme.primary.copy(alpha = if (ready) 1f else .36f)
-            Box(
-                Modifier.size(66.dp).border(1.dp, shutterColor, CircleShape).clip(CircleShape)
-                    .semantics { contentDescription = if (steadyShot != null) "Cancel steady shot"
-                        else if (pendingShutter == null) "Shutter" else "Cancel timer" }
-                    .clickable(enabled = ready && !busy && !assistUpdating, role = Role.Button,
-                        onClickLabel = if (steadyShot != null) "Cancel steady shot"
-                            else if (pendingShutter == null) "Take photo" else "Cancel timer") {
-                        requestShutter()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(29.dp), strokeWidth = 2.dp)
-                else if (steadyShot != null) Text("Stop", color = Color.White, fontSize = 11.sp)
-                else if (pendingShutter != null) Text("${pendingShutter!!.countdown.secondsRemaining}",
-                    color = Color.White, fontWeight = FontWeight.SemiBold)
-                else Box(Modifier.size(53.dp).background(shutterColor, CircleShape))
-            }
-            Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
-                if (canFlip) TextButton(enabled = !busy && pendingShutter == null, onClick = {
-                    steadyShot = null
-                    operations.clearCaptureMessage()
-                    session?.flip()
-                }) { Text("Flip", fontSize = 11.sp) }
-            }
-        }
+        )
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        val wideLayout = maxWidth > maxHeight * 1.24f
-        val controlsWidth = (maxWidth * .43f).coerceAtMost(280.dp)
+        val panelWidth = maxWidth
+        val controlsWidth = (panelWidth * .43f).coerceAtMost(280.dp)
+        val wideLayout = panelWidth > maxHeight * 1.24f && controlsWidth >= 144.dp
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).widthIn(min = panelWidth).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Aperture", fontSize = 27.sp, fontWeight = FontWeight.Medium,
-                    letterSpacing = (-1).sp, modifier = Modifier.weight(1f))
-                Row(Modifier.weight(1.5f, fill = false).horizontalScroll(rememberScrollState())) {
+                    letterSpacing = (-1).sp, maxLines = 1)
+                Row {
                     if (granted) TextButton(enabled = !busy, onClick = {
                         steadyShot = null
                         aligningReference = false
