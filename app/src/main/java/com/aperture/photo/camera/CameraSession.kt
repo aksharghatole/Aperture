@@ -1,6 +1,13 @@
 package com.aperture.photo.camera
 
 import android.graphics.Paint
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
+import android.os.SystemClock
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.view.TextureView
@@ -26,6 +33,7 @@ import com.aperture.photo.imaging.Recipe
 import java.io.File
 import java.util.concurrent.Executors
 
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
 internal class CameraSession(
     private val view: PreviewView,
     private val owner: LifecycleOwner,
@@ -35,7 +43,8 @@ internal class CameraSession(
     private val onExposure: (ExposureCompensation?) -> Unit,
     private val onFocus: (FocusFeedback?) -> Unit,
     private val onFlash: (CameraFlashState?) -> Unit,
-    private val onError: (String) -> Unit
+    private val onError: (String) -> Unit,
+    private val onSettings: (PreviewSettings?) -> Unit = {}
 ) {
     private val main = ContextCompat.getMainExecutor(view.context)
     private val displays = view.context.getSystemService(DisplayManager::class.java)
@@ -110,7 +119,27 @@ internal class CameraSession(
             }
             front = hasFront && (front || !hasBack)
             val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-            val previewUseCase = Preview.Builder().setTargetRotation(rotation).build()
+            val previewBuilder = Preview.Builder().setTargetRotation(rotation)
+            var lastSettingsAt = -1L
+            var metadataPreview: Preview? = null
+            // Camera2 interop is observational only. Do not set capture request parameters.
+            val captureCallback = object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest,
+                    result: TotalCaptureResult) {
+                    val now = SystemClock.elapsedRealtime()
+                    main.execute {
+                        if (closed || preview !== metadataPreview || boundRotation != rotation ||
+                            (lastSettingsAt >= 0 && now - lastSettingsAt < 250L)) return@execute
+                        lastSettingsAt = now
+                        val time = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0 }
+                        val iso = result.get(CaptureResult.SENSOR_SENSITIVITY)?.takeIf { it > 0 }
+                        onSettings(if (time != null || iso != null) PreviewSettings(time, iso, now) else null)
+                    }
+                }
+            }
+            Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(captureCallback)
+            val previewUseCase = previewBuilder.build()
+            metadataPreview = previewUseCase
             previewUseCase.setSurfaceProvider(view.surfaceProvider)
             val captureUseCase = ImageCapture.Builder().setTargetRotation(rotation)
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
@@ -347,6 +376,7 @@ internal class CameraSession(
         camera?.cameraInfo?.zoomState?.let { state -> zoomObserver?.let(state::removeObserver) }
         zoomObserver = null
         onExposure(null)
+        onSettings(null)
         analysis?.clearAnalyzer()
         listOfNotNull(preview, capture, analysis).takeIf { it.isNotEmpty() }?.let {
             provider?.unbind(*it.toTypedArray())

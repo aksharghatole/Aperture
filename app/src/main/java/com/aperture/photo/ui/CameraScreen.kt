@@ -69,6 +69,8 @@ import com.aperture.photo.camera.ExposureStability
 import com.aperture.photo.camera.SmartExposure
 import com.aperture.photo.camera.ShootingCoach
 import com.aperture.photo.camera.SceneModeTracker
+import com.aperture.photo.camera.PreviewSettings
+import com.aperture.photo.camera.SettingsCoach
 import com.aperture.photo.camera.SceneModeSuggestion
 import com.aperture.photo.camera.Steadiness
 import com.aperture.photo.camera.SteadinessTracker
@@ -155,6 +157,7 @@ internal fun CameraScreen(
     var session by remember { mutableStateOf<CameraSession?>(null) }
     var zoom by remember { mutableStateOf(CameraZoom()) }
     var exposure by remember { mutableStateOf<ExposureCompensation?>(null) }
+    var previewSettings by remember { mutableStateOf<PreviewSettings?>(null) }
     var exposureError by remember { mutableStateOf(false) }
     var exposureRequestId by remember { mutableIntStateOf(0) }
     var focusFeedback by remember { mutableStateOf<FocusFeedback?>(null) }
@@ -343,6 +346,12 @@ internal fun CameraScreen(
         onDispose { onVolumeShutterChanged(null) }
     }
 
+    LaunchedEffect(previewSettings) {
+        val accepted = previewSettings ?: return@LaunchedEffect
+        delay((1_000L - (SystemClock.elapsedRealtime() - accepted.sampledAtMillis)).coerceIn(0L, 1_000L))
+        if (previewSettings === accepted) previewSettings = null
+    }
+
     LaunchedEffect(reading) {
         val accepted = reading ?: return@LaunchedEffect
         delay(accepted.remainingMillis(SystemClock.elapsedRealtime()))
@@ -392,6 +401,7 @@ internal fun CameraScreen(
                 autoArmed = false
                 assistMessage = null
                 reading = null
+                previewSettings = null
                 sceneModeTracker.clear()
                 modeSuggestion = null
                 coachOpen = false
@@ -422,6 +432,7 @@ internal fun CameraScreen(
                                 if (!active) {
                                     steadyShot = null
                                     reading = null
+                                    previewSettings = null
                                     pendingShutter = null
                                     markingSubject = false
                                     manualSubject = null
@@ -434,11 +445,16 @@ internal fun CameraScreen(
                                 assistMessage = null
                             }
                             zoom = it
-                        }, { exposure = it }, { focusFeedback = it }, { flashState = it }, { error = it })
+                        }, { exposure = it }, { focusFeedback = it }, { flashState = it }, { error = it },
+                            { next -> previewSettings = next?.takeIf {
+                                ready && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                                    it.fresh(SystemClock.elapsedRealtime())
+                            } })
                         session = connection
                         onDispose {
                             steadyShot = null
                             connection.close()
+                            previewSettings = null
                             reading = null
                             session = null
                         }
@@ -912,6 +928,19 @@ internal fun CameraScreen(
                     Text(coaching.lesson.light)
                     Text("Technique", style = MaterialTheme.typography.titleSmall)
                     Text(coaching.lesson.technique)
+                    Text("Camera settings", style = MaterialTheme.typography.titleSmall)
+                    val now = SystemClock.elapsedRealtime()
+                    val measured = previewSettings?.takeIf { it.fresh(now) }
+                    val settingsAdvice = SettingsCoach.advise(mode, measured, now)
+                    val observed = listOfNotNull(measured?.shutterLabel(),
+                        measured?.iso?.let { "ISO $it" })
+                    Text(if (observed.isEmpty()) "Live settings unavailable on this camera."
+                        else "Preview · ${observed.joinToString(" · ")}")
+                    Text(settingsAdvice.shutterTarget)
+                    Text(settingsAdvice.isoTip)
+                    settingsAdvice.observation?.let { Text(it) }
+                    Text("Suggested starting points, not automatic manual controls. Preview values may differ from the saved photo.",
+                        style = MaterialTheme.typography.bodySmall)
                     coaching.liveTip?.let {
                         Text("Preview observation", style = MaterialTheme.typography.titleSmall)
                         Text(it)

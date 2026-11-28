@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added live preview ISO and shutter-speed information when available, with shooting-mode-specific starting points and advice about lighting, noise and motion. CameraX automatic exposure remains unchanged.
+
 - Added optional scene-mode suggestions for detected frontal faces and sustained dim lighting; require repeated fresh evidence and explicit confirmation before switching modes.
 
 - Added a motion-sensor steadiness indicator and optional one-shot steady shutter using fresh gyroscope and linear acceleration readings. Subject motion is not measured; ordinary capture remains available without sensors.
