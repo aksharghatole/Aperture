@@ -38,6 +38,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 
 ## Camera assistant
 
+- Darkroom photo review: bounded rendered-preview tone and detail measurements with practical, non-destructive suggestions. Full-resolution blur/noise and composition assessment require separate validated evidence.
+
 - Read-only preview ISO and exposure-time telemetry through Camera2 interop, with mode-specific starting points and advice. Direct manual sensor controls and physical-device calibration remain future work.
 
 - Optional offline scene-mode suggestions based on stable frontal face evidence or sustained dim preview. General food, architecture, landscape and macro recognition remains a separate model/evidence task.
