@@ -47,6 +47,14 @@ Open **Target** in the camera guide controls to choose Auto, Center, or one of t
 
 **Steadiness** estimates whether the phone is moving using both its gyroscope and linear-acceleration sensor. **Steady shot** explicitly arms just one photo when the timer is off and the camera is ready. It requires at least 900 ms of fresh low-motion readings after arming and times out after 10 seconds. The shutter, Back, camera-setting changes that affect the shot, and leaving the viewfinder cancel the request. If either sensor is missing or stops reporting, Aperture cannot establish steadiness; use the ordinary shutter. This does not detect subject movement, focus accuracy, or guarantee a sharp photo.
 
+## Library backup and restore
+
+Aperture stores original photos and their saved edit histories in private app storage. Uninstalling the app or losing the device can remove the only copy. In Library, select **Backup & restore → Create backup** and choose a destination in the Android document picker. Store that file somewhere safe, preferably separate from your phone. **Restore** opens an Aperture archive and adds its original photos and saved undo/redo histories. Existing filenames or their sidecars are skipped, including when there is a newer local edit.
+
+The versioned `.aperture-backup` archive is uncompressed and not encrypted; use a location you trust. It preserves original bytes (including their metadata) and bounded raw edit sidecars, including unsupported edit versions. It does not include favorites, custom presets, or unsaved editor changes. Automatic cloud backup remains disabled; the user's selected document provider determines where the archive is saved.
+
+Aperture verifies the archive's SHA-256 checksum, all record names and lengths, and supported still images in private staging before installing any photos. Restore requires enough free local storage for staging the whole archive plus a 16 MiB reserve. Limits are 10,000 photos, 256 MiB per original, 12,288 bytes per edit sidecar, and 16 GiB of payload. A corrupt or incomplete archive is rejected without replacing existing files. If the app process is interrupted during installation, already installed photos remain intact; retrying skips existing names. Incomplete staging is cleaned on startup. Discard an incomplete backup file if writing to the document provider fails. The checksum detects corruption, not authenticity.
+
 ## Imported images and JPEG transparency
 
 Use **Import** in Library to pick up to 50 images at a time. A single successful import opens in Darkroom. For a batch, Library shows the result for each processed file. **Stop** finishes the current file and skips the rest. Imports copy up to 256 MiB per file and keep a free storage reserve.
@@ -72,6 +80,8 @@ For cue verification, enable each option and hold a scene with a clear aim or le
 For group portraits, frame two to four people in Portrait mode with the rear and front cameras. Check that the box follows the visible group in portrait and landscape, and that the direction agrees with the mirrored preview. Have someone turn away, move into the frame edge, or step out. Check that the box disappears until the detector has enough consistent readings. Verify the single face marker with one person.
 
 For a device smoke test, grant and deny camera permission, verify every film look and a capture in the preview, inspect it in Library, change the edit settings, and confirm the exported JPEG in system photos. Test switching lenses where supported and confirm that flat or low-detail scenes suppress unsupported guidance.
+
+For backup: save a crop and an undo/redo history, create a backup with the Android document picker, and restore it after deleting only the test photos. Check the original capture look and saved edit history, repeat the restore, and confirm an existing edit is not overwritten. Try a damaged backup and a low-storage device; verify the existing library stays intact.
 
 For crop: try every edge and corner, Freeform and a locked ratio, the position and size sliders, and Reset. Try a small photo and an extreme aspect ratio; check that minimum size and image boundaries are respected. Rotate after applying, save, reopen, undo/redo, and compare the preview with the exported JPEG. Verify the labeled sliders with TalkBack or keyboard/switch navigation.
 

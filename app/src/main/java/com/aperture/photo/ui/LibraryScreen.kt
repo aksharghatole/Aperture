@@ -74,6 +74,9 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
     val library = operations.library
     val importing = operations.importProgress
     val importResult = operations.importResult
+    val archiveOperation = operations.archiveOperation
+    val archiving = archiveOperation != null
+    var showBackupOptions by rememberSaveable { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf(emptyList<String>()) }
     var batchMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -106,8 +109,9 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
         selecting = false
     }
 
-    BackHandler(enabled = selectMode || importing != null) {
+    BackHandler(enabled = selectMode || importing != null || archiving) {
         when {
+            archiving -> Unit
             importing != null -> operations.stopImport()
             progress == null -> cancelSelection()
             else -> operations.stopBatch()
@@ -144,6 +148,36 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents(), operations::importPhotos)
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        it?.let(operations::backupLibrary)
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let(operations::restoreLibrary)
+    }
+    if (showBackupOptions && !archiving) {
+        AlertDialog(
+            onDismissRequest = { showBackupOptions = false },
+            title = { Text("Library backup and restore") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your originals and saved edits are stored inside Aperture. Uninstalling the app or losing the device removes this library.")
+                    Text("Create a backup in a location you control. It includes original photo bytes and saved edit histories, not favorites or presets. The archive is not encrypted.")
+                    Text("Restore a trusted Aperture backup to add photos and saved edits. Existing filenames and their edits are skipped, never replaced. Restoring requires free local space for the validated archive.")
+                    Text("Limit: 10,000 photos, 256 MiB per photo, and 16 GiB of photo/edit data per backup.")
+                }
+            },
+            confirmButton = { TextButton(enabled = photos.isNotEmpty(), onClick = {
+                showBackupOptions = false
+                createBackup.launch("Aperture-library.aperture-backup")
+            }) { Text("Create backup") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showBackupOptions = false; openBackup.launch(arrayOf("*/*")) }) { Text("Restore") }
+                    TextButton(onClick = { showBackupOptions = false }) { Text("Close") }
+                }
+            }
+        )
+    }
 
     if (importResult != null && importResult.openSingle == null) {
         ImportResultsDialog(importResult, operations::consumeImportResult)
@@ -151,14 +185,15 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         ScreenHeader(if (selectMode) "${progress?.total ?: pending.size} selected" else "Library",
-            if (importing != null) "Stop" else if (selectMode) "Done" else "Camera", {
+            if (archiving) "Working" else if (importing != null) "Stop" else if (selectMode) "Done" else "Camera", {
                 when {
+                    archiving -> Unit
                     importing != null -> operations.stopImport()
                     !selectMode -> back()
                     progress == null -> cancelSelection()
                 }
-            }) {
-            if (importing == null && !selectMode) {
+            }, backEnabled = !archiving) {
+            if (importing == null && !selectMode && !archiving) {
                 Row {
                     Box {
                         TextButton(onClick = { sortMenuExpanded = true }) { Text("Sort") }
@@ -176,11 +211,28 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                         batchMessage = null
                     }) { Text("Select") }
                     TextButton(onClick = { picker.launch("image/*") }) { Text("Import") }
+                    TextButton(onClick = { showBackupOptions = true }) { Text("Backup & restore") }
                 }
             } else if (selectMode && progress == null) {
                 TextButton(enabled = pending.isNotEmpty(), onClick = ::exportSelected) { Text("Export") }
             } else if (progress != null) {
                 TextButton(enabled = !stopBatch, onClick = operations::stopBatch) { Text("Stop") }
+            }
+        }
+        if (!selectMode && importing == null) {
+            Text("Local library · Uninstalling Aperture removes its photos.",
+                modifier = Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
+        }
+        if (archiveOperation != null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(archiveOperation, modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall)
+        }
+        operations.archiveMessage?.let { message ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(message, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = operations::dismissArchiveMessage) { Text("Dismiss") }
             }
         }
         if (progress != null) {
@@ -190,9 +242,9 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                 modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !favoritesOnly, enabled = !selectMode,
+            FilterChip(selected = !favoritesOnly, enabled = !selectMode && !archiving,
                 onClick = { favoritesOnly = false }, label = { Text("All") })
-            FilterChip(selected = favoritesOnly, enabled = !selectMode,
+            FilterChip(selected = favoritesOnly, enabled = !selectMode && !archiving,
                 onClick = { favoritesOnly = true }, label = { Text("Favorites") })
         }
         batchMessage?.let {
@@ -226,7 +278,7 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                             selected = if (it) selected + name else selected - name
                         }
                     } else {
-                        tile.clickable(enabled = importing == null, onClickLabel = "Edit photo") { open(photo) }
+                        tile.clickable(enabled = importing == null && !archiving, onClickLabel = "Edit photo") { open(photo) }
                     }
                     Box(interaction) {
                         PhotoThumbnail(photo, library, Modifier.fillMaxSize(), "${photo.film.title} photo")
@@ -811,10 +863,10 @@ private fun PhotoInfoRow(label: String, value: String) {
 }
 
 @Composable
-internal fun ScreenHeader(title: String, backLabel: String, onBack: () -> Unit, action: @Composable () -> Unit) {
+internal fun ScreenHeader(title: String, backLabel: String, onBack: () -> Unit, backEnabled: Boolean = true, action: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(end = 10.dp)) { Text("‹ $backLabel") }
+            TextButton(onClick = onBack, enabled = backEnabled, contentPadding = PaddingValues(end = 10.dp)) { Text("‹ $backLabel") }
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f).semantics { heading() })
         }

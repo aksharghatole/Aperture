@@ -15,6 +15,7 @@ import com.aperture.photo.imaging.Film
 import com.aperture.photo.imaging.ImageInputException
 import com.aperture.photo.imaging.Recipe
 import com.aperture.photo.library.Photo
+import com.aperture.photo.library.BackupException
 import com.aperture.photo.library.PhotoImport
 import com.aperture.photo.library.PhotoImportException
 import com.aperture.photo.library.PhotoLibrary
@@ -62,12 +63,56 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
     var importResult by mutableStateOf<ImportResult?>(null)
         private set
 
+    var archiveOperation by mutableStateOf<String?>(null)
+        private set
+    var archiveMessage by mutableStateOf<String?>(null)
+        private set
+
     private val busy: Boolean get() = captureBusy || editorExport?.running == true ||
-        batchProgress != null || importProgress != null
+        batchProgress != null || importProgress != null || archiveOperation != null
 
     fun libraryChanged() { libraryRevision++ }
 
     fun clearCaptureMessage() { if (!captureBusy) captureMessage = null }
+
+    fun dismissArchiveMessage() { archiveMessage = null }
+
+    fun backupLibrary(uri: Uri) = runArchiveOperation("Creating backup…", restoring = false) {
+        val count = library.backupLibrary(uri)
+        "Backup saved · $count photos and their saved edits."
+    }
+
+    fun restoreLibrary(uri: Uri) = runArchiveOperation("Validating and restoring backup…", restoring = true) {
+        val result = library.restoreLibrary(uri)
+        "Restored ${result.restored} photos · ${result.skipped} existing names skipped. Existing photos and edits were not overwritten."
+    }
+
+    private fun runArchiveOperation(label: String, restoring: Boolean, task: () -> String) {
+        if (busy) return
+        archiveMessage = null
+        archiveOperation = label
+        viewModelScope.launch {
+            try {
+                archiveMessage = withContext(Dispatchers.IO) { task() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: BackupException) {
+                archiveMessage = failure.message.orEmpty() + if (restoring) "" else " Discard any incomplete backup file."
+            } catch (failure: ImageInputException) {
+                archiveMessage = if (restoring) "A photo in the backup is not a supported still image. Nothing was restored."
+                    else "Backup failed. Discard any incomplete backup file."
+            } catch (_: Exception) {
+                archiveMessage = if (restoring) "Restore failed. Check the backup file and free storage."
+                    else "Backup failed. Check the destination and discard any incomplete backup file."
+            } catch (_: OutOfMemoryError) {
+                archiveMessage = if (restoring) "Not enough memory to validate this backup."
+                    else "Backup failed. Discard any incomplete backup file."
+            } finally {
+                if (restoring) libraryChanged()
+                archiveOperation = null
+            }
+        }
+    }
 
     fun stopImport() {
         importProgress = importProgress?.copy(stopping = true)

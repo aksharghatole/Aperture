@@ -31,6 +31,7 @@ internal class SavedEditException(val problem: SavedEditProblem, cause: IOExcept
 
 class PhotoLibrary(private val context: Context) {
     private val directory = File(context.filesDir, "photos").apply { mkdirs() }
+    private val restoreStaging = File(context.filesDir, "restore-staging")
     private val favoritesFile = AtomicFile(File(context.filesDir, "photo-favorites"))
     internal val presets = PresetStore(File(context.filesDir, "analog-presets"))
     private val resolver = context.contentResolver
@@ -70,12 +71,14 @@ class PhotoLibrary(private val context: Context) {
         Unit
     }
 
-    fun commitCapture(pending: File, film: Film): Photo = try {
-        val file = destination(film)
-        if (!pending.renameTo(file)) throw IOException("Could not save the photo")
-        Photo(file, film)
-    } finally {
-        discardCapture(pending)
+    fun commitCapture(pending: File, film: Film): Photo = synchronized(editFileLock) {
+        try {
+            val file = destination(film)
+            if (!pending.renameTo(file)) throw IOException("Could not save the photo")
+            Photo(file, film)
+        } finally {
+            discardCapture(pending)
+        }
     }
 
     fun import(uri: Uri): Photo = import(uri, importSource(uri, "Photo"))
@@ -123,6 +126,9 @@ class PhotoLibrary(private val context: Context) {
             }
         }
         synchronized(editFileLock) {
+            // Restores hold this same lock. Anything left in our private staging root
+            // belongs to an interrupted process, not a live restore.
+            restoreStaging.deleteRecursively()
             directory.listFiles().orEmpty().forEach { file ->
                 val originalName = RecoveryPolicy.orphanCandidate(file.name, file.lastModified(), nowMillis)
                 if (file.isFile && originalName != null && !File(directory, originalName).exists()) file.delete()
@@ -258,6 +264,31 @@ class PhotoLibrary(private val context: Context) {
         val activeExports = mutableSetOf<String>()
         val editFileLock = Any()
         val favoritesLock = Any()
+    }
+
+    internal fun backupLibrary(uri: Uri): Int = synchronized(editFileLock) {
+        val photos = all()
+        // Resolve AtomicFile recovery before opening the settled raw sidecar for backup.
+        val records = photos.map { photo ->
+            val atomic = editFile(photo)
+            val sidecar = try {
+                atomic.openRead().use { }
+                atomic.baseFile
+            } catch (failure: FileNotFoundException) {
+                if (atomic.baseFile.exists() || File(atomic.baseFile.path + ".bak").exists()) throw failure
+                null
+            }
+            BackupPhoto(photo.file.name, photo.file, sidecar)
+        }
+        val output = resolver.openOutputStream(uri, "wt") ?: throw BackupException("Could not open the backup destination.")
+        output.use { LibraryBackup.write(it, records) }
+    }
+
+    internal fun restoreLibrary(uri: Uri): RestoreResult = synchronized(editFileLock) {
+        val input = resolver.openInputStream(uri) ?: throw BackupException("Could not open the backup file.")
+        input.use {
+            LibraryBackup.restore(it, directory, restoreStaging, validatePhoto = PhotoRenderer::validateStillImport)
+        }
     }
 
     internal suspend fun thumbnailPreview(photo: Photo): ThumbnailPreview =

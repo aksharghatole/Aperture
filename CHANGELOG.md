@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added user-initiated offline library backup and restore with integrity checks, bounded staging, and non-overwriting duplicate handling.
+
 - Added Auto Enhance in the Darkroom: conservative exposure, contrast, shadow and highlight suggestions with adjustable strength, before/after preview and undo. The original remains unchanged.
 
 - Added a Darkroom photo review dialog for the displayed before/edited preview, with shadow, highlight, color-channel, tonal-range and coarse-detail observations. Review is offline, read-only, and does not claim to diagnose blur or noise.
