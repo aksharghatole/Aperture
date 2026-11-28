@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a Darkroom photo review dialog for the displayed before/edited preview, with shadow, highlight, color-channel, tonal-range and coarse-detail observations. Review is offline, read-only, and does not claim to diagnose blur or noise.
+
 - Added live preview ISO and shutter-speed information when available, with shooting-mode-specific starting points and advice about lighting, noise and motion. CameraX automatic exposure remains unchanged.
 
 - Added optional scene-mode suggestions for detected frontal faces and sustained dim lighting; require repeated fresh evidence and explicit confirmation before switching modes.

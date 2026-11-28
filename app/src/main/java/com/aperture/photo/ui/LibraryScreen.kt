@@ -355,6 +355,13 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
     val displayedImage = displayed?.getOrNull()
     val inspection = remember(photo, previewRecipe.crop, previewRecipe.quarterTurns) { EditorInspectionState() }
     var showHistogram by rememberSaveable { mutableStateOf(false) }
+    var showReview by rememberSaveable(photo.file.name) { mutableStateOf(false) }
+    if (showReview) {
+        val reviewImage = displayedImage
+        if (reviewImage != null) PhotoReviewDialog(reviewImage,
+            if (comparing) "Before-edit preview" else "Displayed photo preview", dismiss = { showReview = false })
+        else LaunchedEffect(Unit) { showReview = false }
+    }
     val currentExport = operations.editorExport?.takeIf { it.photo == photo }
     val exportRecipe = if (savedEditProblem == null) recipe else Recipe()
     val shareUri = currentExport?.result?.matching(exportRecipe)
@@ -566,6 +573,8 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
                     Text("Delete")
                 }
                 TextButton(onClick = { showPhotoInfo = !showPhotoInfo }) { Text("Info") }
+                TextButton(enabled = displayedImage != null && editsLoaded && !saving && !exporting && !deleting &&
+                    draft == null && curveDraft == null, onClick = { showReview = true }) { Text("Review") }
                 TextButton(enabled = editsLoaded && source != null && !exporting && !saving && !deleting, onClick = {
                     showExportOptions = true
                 }) { Text(if (savedEditProblem == null) "Export" else "Export original") }
