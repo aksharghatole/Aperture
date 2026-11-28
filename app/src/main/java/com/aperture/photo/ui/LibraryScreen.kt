@@ -356,6 +356,7 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
     val inspection = remember(photo, previewRecipe.crop, previewRecipe.quarterTurns) { EditorInspectionState() }
     var showHistogram by rememberSaveable { mutableStateOf(false) }
     var showReview by rememberSaveable(photo.file.name) { mutableStateOf(false) }
+    var showEnhance by remember(photo.file.name) { mutableStateOf(false) }
     if (showReview) {
         val reviewImage = displayedImage
         if (reviewImage != null) PhotoReviewDialog(reviewImage,
@@ -369,6 +370,17 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
     var showExportOptions by rememberSaveable(photo.file.name) { mutableStateOf(false) }
     val exporting = currentExport?.running == true
     var deleting by remember(photo) { mutableStateOf(false) }
+    if (showEnhance && source != null && editsLoaded && savedEditProblem == null &&
+        draft == null && curveDraft == null && !saving && !exporting && !deleting) {
+        val baseRecipe = history.current
+        AutoEnhanceDialog(source, baseRecipe, dismiss = { showEnhance = false }) { enhanced ->
+            if (history.current == baseRecipe) {
+                commit(enhanced)
+                showBefore = false
+            }
+            showEnhance = false
+        }
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -575,6 +587,9 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
                 TextButton(onClick = { showPhotoInfo = !showPhotoInfo }) { Text("Info") }
                 TextButton(enabled = displayedImage != null && editsLoaded && !saving && !exporting && !deleting &&
                     draft == null && curveDraft == null, onClick = { showReview = true }) { Text("Review") }
+                TextButton(enabled = source != null && editsLoaded && savedEditProblem == null && !saving &&
+                    !exporting && !deleting && draft == null && curveDraft == null,
+                    onClick = { showEnhance = true }) { Text("Enhance") }
                 TextButton(enabled = editsLoaded && source != null && !exporting && !saving && !deleting, onClick = {
                     showExportOptions = true
                 }) { Text(if (savedEditProblem == null) "Export" else "Export original") }

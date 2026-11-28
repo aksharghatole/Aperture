@@ -38,6 +38,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 
 ## Camera assistant
 
+- Optional one-tap tonal enhancement with adjustable strength, before/after preview and a single undoable recipe commit. Source bytes, film look and crop are retained.
+
 - Darkroom photo review: bounded rendered-preview tone and detail measurements with practical, non-destructive suggestions. Full-resolution blur/noise and composition assessment require separate validated evidence.
 
 - Read-only preview ISO and exposure-time telemetry through Camera2 interop, with mode-specific starting points and advice. Direct manual sensor controls and physical-device calibration remain future work.
