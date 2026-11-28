@@ -75,9 +75,13 @@ Use **Cues** in the viewfinder controls to enable spoken or haptic composition g
 
 For steady shutter verification, hold the device still and confirm precisely one capture after arming. Move the phone before the hold completes and verify that it waits; continue moving until timeout. Arm again, tap focus or change zoom, switch lenses, press the shutter or Back, and background the app: confirm no delayed capture. On a device missing either motion sensor, check that steady shutter is unavailable and normal capture still works. Motion thresholds and real-world sharpness require physical-device calibration.
 
+When touch exploration is enabled and Aperture’s own spoken cues are not active, the camera exposes only stable framing cues as polite screen-reader announcements. The visual hint can still update immediately. Announcements use the same fresh-sample stability and cooldown gate as voice and haptics; they are suppressed during capture, timers, steady shutter, manual marking and camera dialogs.
+
 For cue verification, enable each option and hold a scene with a clear aim or level correction. Confirm that changing the framing or backgrounding Aperture stops speech, and that the visual hint stays available with cues off or without an offline voice or vibration motor. Check with airplane mode enabled.
 
 For group portraits, frame two to four people in Portrait mode with the rear and front cameras. Check that the box follows the visible group in portrait and landscape, and that the direction agrees with the mirrored preview. Have someone turn away, move into the frame edge, or step out. Check that the box disappears until the detector has enough consistent readings. Verify the single face marker with one person.
+
+For accessibility verification, enable TalkBack and 200% font scaling, then test the camera in portrait, landscape and narrow multi-window mode. Check that Photos/Library, shutter (including cancellation), Flip and focus-center remain reachable, that the exposure slider announces its EV value, and that stable framing cues do not chatter or duplicate the app’s own voice. Repeat with switch access or keyboard traversal and without available scene analysis. Confirm Darkroom crop, edit, export, and navigation at the same font scale. Emulator tests verify narrow shutter-panel touch targets and cue semantics, but actual assistive-service speech and device focus order still require manual verification.
 
 For a device smoke test, grant and deny camera permission, verify every film look and a capture in the preview, inspect it in Library, change the edit settings, and confirm the exported JPEG in system photos. Test switching lenses where supported and confirm that flat or low-detail scenes suppress unsupported guidance.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adapted camera shutter actions to narrow layouts and exposed stable, throttled screen-reader framing hints without duplicating app voice cues.
+
 - Added user-initiated offline library backup and restore with integrity checks, bounded staging, and non-overwriting duplicate handling.
 
 - Added Auto Enhance in the Darkroom: conservative exposure, contrast, shadow and highlight suggestions with adjustable strength, before/after preview and undo. The original remains unchanged.
