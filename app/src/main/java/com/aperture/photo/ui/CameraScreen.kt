@@ -68,6 +68,8 @@ import com.aperture.photo.camera.ExposureSuggestion
 import com.aperture.photo.camera.ExposureStability
 import com.aperture.photo.camera.SmartExposure
 import com.aperture.photo.camera.ShootingCoach
+import com.aperture.photo.camera.SceneModeTracker
+import com.aperture.photo.camera.SceneModeSuggestion
 import com.aperture.photo.camera.Steadiness
 import com.aperture.photo.camera.SteadinessTracker
 import com.aperture.photo.camera.FocusStatus
@@ -136,6 +138,7 @@ internal fun CameraScreen(
     var hapticCues by remember { mutableStateOf(cameraPreferences.getBoolean("composition_haptics", false)) }
     var cueSettingsOpen by remember { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf(ShootingMode.STREET) }
+    var sceneAssist by rememberSaveable { mutableStateOf(false) }
     var anchor by rememberSaveable { mutableStateOf(CompositionAnchor.AUTO) }
     var markingSubject by remember { mutableStateOf(false) }
     var manualSubject by remember { mutableStateOf<ManualSubject?>(null) }
@@ -266,6 +269,33 @@ internal fun CameraScreen(
             delay(75)
         }
     }
+    val sceneModeTracker = remember(session, mode, sceneAssist, zoom.ratio) { SceneModeTracker() }
+    var modeSuggestion by remember(sceneModeTracker) { mutableStateOf<SceneModeSuggestion?>(null) }
+    val modeSuggestAllowed = sceneAssist && granted && ready && analysisAvailable && !busy &&
+        pendingShutter == null && steadyShot == null && !assistUpdating && !autoArmed &&
+        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen
+    LaunchedEffect(sceneModeTracker, reading, modeSuggestAllowed) {
+        if (!modeSuggestAllowed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            sceneModeTracker.clear()
+            modeSuggestion = null
+        } else {
+            modeSuggestion = sceneModeTracker.update(reading, SystemClock.elapsedRealtime())
+                ?.takeIf { it.mode != mode }
+        }
+    }
+    fun changeMode(next: ShootingMode) {
+        if (mode != next) {
+            steadyShot = null
+            reading = null
+            autoArmed = false
+            assistMessage = null
+            sceneModeTracker.clear()
+            modeSuggestion = null
+        }
+        mode = next
+        session?.shootingMode = next
+        operations.clearCaptureMessage()
+    }
     val roll = if (granted) deviceRoll() else null
     val advice = Composition.advice(scene, roll, mode, analysisAvailable, anchor, manualSubject != null)
     val cueAvailability = CameraCueFeedback(
@@ -362,6 +392,8 @@ internal fun CameraScreen(
                 autoArmed = false
                 assistMessage = null
                 reading = null
+                sceneModeTracker.clear()
+                modeSuggestion = null
                 coachOpen = false
             }
         }
@@ -415,6 +447,7 @@ internal fun CameraScreen(
                         session?.let { connection ->
                             connection.setFilm(film)
                             connection.shootingMode = mode
+                            connection.sceneAssist = sceneAssist
                         }
                     }
                 }
@@ -527,17 +560,38 @@ internal fun CameraScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShootingMode.entries.forEach { item ->
                     FilterChip(selected = item == mode, onClick = {
-                        if (mode != item) {
-                            steadyShot = null
-                            reading = null
-                            autoArmed = false
-                            assistMessage = null
-                        }
-                        mode = item
-                        session?.shootingMode = item
-                        operations.clearCaptureMessage()
+                        changeMode(item)
                     }, label = { Text(item.title) })
                 }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Scene suggestions", style = MaterialTheme.typography.titleSmall)
+                    Text("Optional offline face and lighting checks", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = sceneAssist, enabled = ready && analysisAvailable && !busy &&
+                    pendingShutter == null && steadyShot == null && !assistUpdating,
+                    onCheckedChange = { enabled ->
+                        sceneAssist = enabled
+                        session?.sceneAssist = enabled
+                        reading = null
+                        sceneModeTracker.clear()
+                        modeSuggestion = null
+                        autoArmed = false
+                    }, modifier = Modifier.semantics { contentDescription = "Scene mode suggestions" })
+            }
+            if (sceneAssist) {
+                val offered = modeSuggestion
+                if (offered != null && modeSuggestAllowed) {
+                    Text(offered.reason, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        val latest = sceneModeTracker.update(reading, SystemClock.elapsedRealtime())
+                        if (modeSuggestAllowed && latest == offered &&
+                            owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) changeMode(offered.mode)
+                    }) { Text("Try ${offered.mode.title} mode") }
+                } else Text(if (!analysisAvailable) "Preview analysis unavailable on this lens."
+                    else "No different mode confidently suggested. Choose any mode manually.",
+                    style = MaterialTheme.typography.bodySmall)
             }
             TextButton(enabled = ready && !busy && pendingShutter == null && !assistUpdating &&
                 !markingSubject && !aligningReference, onClick = {

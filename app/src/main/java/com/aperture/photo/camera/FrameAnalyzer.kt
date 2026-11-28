@@ -7,10 +7,12 @@ import androidx.camera.core.ImageProxy
 internal class FrameAnalyzer(
     private val mirrored: Boolean,
     private val shootingMode: () -> ShootingMode,
-    private val onScene: (ShootingMode, SceneReading?) -> Unit
+    private val sceneAssist: () -> Boolean,
+    private val onScene: (ShootingMode, Boolean, SceneReading?) -> Unit
 ) : ImageAnalysis.Analyzer {
     private var lastFrame = 0L
     private var previousMode: ShootingMode? = null
+    private var previousAssist = false
     private val samples = IntArray(Size * Size)
     private val detailTracker = DetailTracker()
     private val faceTracker = PortraitTracker()
@@ -18,16 +20,20 @@ internal class FrameAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         val mode = shootingMode()
+        val assist = sceneAssist()
         try {
             val now = SystemClock.elapsedRealtime()
-            val interval = if (mode == ShootingMode.PORTRAIT) 350 else 200
-            if (mode == previousMode && now - lastFrame < interval) return
-            if (now - lastFrame >= SceneReading.MaxAgeMillis || mode != previousMode) {
+            val detectFaces = mode == ShootingMode.PORTRAIT || assist
+            val interval = if (detectFaces) 350 else 200
+            val changed = mode != previousMode || assist != previousAssist
+            if (!changed && now - lastFrame < interval) return
+            if (now - lastFrame >= SceneReading.MaxAgeMillis || changed) {
                 detailTracker.update(null)
                 faceTracker.update(null)
             }
             lastFrame = now
             previousMode = mode
+            previousAssist = assist
             val crop = image.cropRect
             val plane = image.planes.firstOrNull()
             val frame = plane?.let {
@@ -35,7 +41,7 @@ internal class FrameAnalyzer(
                     crop.left, crop.top, crop.right, crop.bottom, image.imageInfo.rotationDegrees)
             }
             if (frame == null || !frame.isValid) {
-                invalidate(mode)
+                invalidate(mode, assist)
                 return
             }
             for (y in 0 until Size) {
@@ -44,23 +50,23 @@ internal class FrameAnalyzer(
                 }
             }
             val scene = Composition.measure(samples, Size, Size)
-            val portrait = if (mode == ShootingMode.PORTRAIT) {
+            val portrait = if (detectFaces) {
                 faceTracker.update(portraitDetector.detect(frame, mirrored))
             } else null
             val tracked = scene.copy(focus = detailTracker.update(scene.focus), portraitEyes = portrait?.eyes,
                 portraitGroup = portrait?.group)
-            onScene(mode, SceneReading(tracked, now))
+            onScene(mode, assist, SceneReading(tracked, now))
         } catch (_: RuntimeException) {
-            invalidate(mode)
+            invalidate(mode, assist)
         } finally {
             image.close()
         }
     }
 
-    private fun invalidate(mode: ShootingMode) {
+    private fun invalidate(mode: ShootingMode, assist: Boolean) {
         detailTracker.update(null)
         faceTracker.update(null)
-        onScene(mode, null)
+        onScene(mode, assist, null)
     }
 
     private companion object { const val Size = 40 }
