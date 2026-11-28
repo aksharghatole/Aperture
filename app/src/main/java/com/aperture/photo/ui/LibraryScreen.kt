@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aperture.photo.imaging.CropWindow
+import com.aperture.photo.imaging.BestShot
 import com.aperture.photo.imaging.EditHistory
 import com.aperture.photo.imaging.EditHistoryCodec
 import com.aperture.photo.imaging.ExportSettings
@@ -81,6 +82,7 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
     var selected by rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf(emptyList<String>()) }
     var batchMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var showBatchExportOptions by rememberSaveable { mutableStateOf(false) }
+    var comparePhotos by remember { mutableStateOf<List<Photo>?>(null) }
     val progress = operations.batchProgress
     val selectMode = selecting || progress != null
     var favoriteNames by remember { mutableStateOf(emptySet<String>()) }
@@ -103,6 +105,16 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
     val visiblePhotos = filterFavoritePhotos(sortedPhotos, favoritesOnly, favoriteNames)
     val pending = if (selectMode) visiblePhotos.filter { it.file.name in selected } else emptyList()
     val stopBatch = progress?.stopping == true
+    comparePhotos?.let { candidates ->
+        if (progress == null && importing == null && !archiving && candidates.all { it in photos }) {
+            BestShotDialog(candidates, dismiss = { comparePhotos = null }, open = { chosen ->
+                comparePhotos = null
+                selected = emptyList()
+                selecting = false
+                open(chosen)
+            })
+        } else LaunchedEffect(candidates) { comparePhotos = null }
+    }
 
     fun cancelSelection() {
         selected = emptyList()
@@ -215,9 +227,14 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                 }
             } else if (selectMode && progress == null) {
                 TextButton(enabled = pending.isNotEmpty(), onClick = ::exportSelected) { Text("Export") }
+                TextButton(enabled = pending.size in 2..BestShot.MaxPhotos && importing == null && !archiving,
+                    onClick = { comparePhotos = pending.toList() }) { Text("Compare") }
             } else if (progress != null) {
                 TextButton(enabled = !stopBatch, onClick = operations::stopBatch) { Text("Stop") }
             }
+        }
+        if (selectMode && progress == null) {
+            Text("Select 2–6 similar photos to compare original tones.", style = MaterialTheme.typography.bodySmall)
         }
         if (!selectMode && importing == null) {
             Text("Local library · Uninstalling Aperture removes its photos.",
