@@ -849,10 +849,11 @@ internal fun CameraScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        val controlsWidth = (maxWidth * .43f).coerceAtMost(280.dp)
-        val wideLayout = maxWidth > maxHeight * 1.24f && controlsWidth >= 144.dp
+        val panelWidth = maxWidth
+        val controlsWidth = (panelWidth * .43f).coerceAtMost(280.dp)
+        val wideLayout = panelWidth > maxHeight * 1.24f && controlsWidth >= 144.dp
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).heightIn(min = 48.dp),
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).widthIn(min = panelWidth).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Aperture", fontSize = 27.sp, fontWeight = FontWeight.Medium,
                     letterSpacing = (-1).sp, maxLines = 1)

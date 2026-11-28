@@ -40,7 +40,8 @@ internal fun CameraShutterBar(
     thumbnail: (@Composable () -> Unit)? = null
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val shutterSize = (maxWidth / 3).coerceAtMost(66.dp).coerceAtLeast(48.dp)
+        val panelWidth = maxWidth
+        val shutterSize = (panelWidth / 3).coerceAtMost(66.dp).coerceAtLeast(48.dp)
         val shutterColor = MaterialTheme.colorScheme.primary.copy(alpha = if (ready) 1f else .36f)
         val description = when {
             steadyArmed -> "Cancel steady shot"
@@ -88,7 +89,7 @@ internal fun CameraShutterBar(
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Flip", fontSize = 11.sp) }
         }
-        if (maxWidth >= 144.dp) {
+        if (panelWidth >= 144.dp) {
             Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).heightIn(min = 66.dp), contentAlignment = Alignment.Center) { gallery() }
                 Box(Modifier.weight(1f).heightIn(min = 66.dp), contentAlignment = Alignment.Center) { shutter() }
@@ -98,7 +99,7 @@ internal fun CameraShutterBar(
             // Extremely narrow multi-window panels cannot fit three 48dp controls side by side.
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 shutter()
-                if (maxWidth >= 96.dp) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (panelWidth >= 96.dp) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { gallery() }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { flip() }
                 } else {
