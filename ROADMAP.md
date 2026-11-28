@@ -77,6 +77,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Master RGB and per-channel curves with black, midtone, and white points.
 - [x] Resizable edge/corner crops with locked presets, freeform bounds, accessible sliders, and non-destructive export.
 - Batch export for selected photos using each saved Darkroom edit.
+- [x] Create and restore offline library archives containing original photo bytes and saved edit histories.
 - [x] Choose a full-size or limited long edge and JPEG quality for single and batch exports.
 - Import multiple photos with progress, per-file results, and storage limits.
 - Cache recent thumbnails within a memory budget and restore the Library scroll position.
