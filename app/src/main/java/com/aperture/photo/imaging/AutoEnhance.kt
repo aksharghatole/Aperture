@@ -1,0 +1,34 @@
+package com.aperture.photo.imaging
+
+internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 0f,
+    val shadows: Float = 0f, val highlights: Float = 0f) {
+    fun apply(base: Recipe, strength: Float): Recipe {
+        val amount = strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        if (amount == 0f) return base
+        return base.copy(
+            exposure = (base.exposure + exposure * amount).coerceIn(-2f, 2f),
+            contrast = (base.contrast + contrast * amount).coerceIn(-.5f, .5f),
+            shadows = (base.shadows + shadows * amount).coerceIn(-1f, 1f),
+            highlights = (base.highlights + highlights * amount).coerceIn(-1f, 1f)
+        )
+    }
+}
+
+/** Mild tonal suggestions, not a restoration of clipped data or an aesthetic score. */
+internal object AutoEnhance {
+    fun propose(review: PhotoReview?): EnhancePlan {
+        val r = review ?: return EnhancePlan()
+        // An almost completely clipped frame has too little evidence for a useful correction.
+        if (r.nearBlackPercent >= 90 || r.nearWhitePercent >= 90) return EnhancePlan()
+        val exposure = when {
+            r.meanLuma <= 75 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 -> .25f
+            r.meanLuma >= 185 && r.nearBlackPercent <= 2 -> -.20f
+            else -> 0f
+        }
+        val shadows = if (r.nearBlackPercent >= 8) .22f else 0f
+        val highlights = if (r.nearWhitePercent >= 8 || r.channelClippingPercent >= 20) -.18f else 0f
+        val contrast = if (r.tonalSpan in 16..65 && r.meanLuma in 80..175 &&
+            r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5) .08f else 0f
+        return EnhancePlan(exposure, contrast, shadows, highlights)
+    }
+}
