@@ -45,6 +45,8 @@ The camera assistant uses frame luminance, a heuristic for concentrated image de
 
 Open **Target** in the camera guide controls to choose Auto, Center, or one of the four thirds intersections. Auto uses the current shooting mode and available scene estimates. **Mark subject manually** lets you tap to draw a fixed viewfinder box. The box stays at that screen position while you compose. Clear or move it from the same menu. A camera rebind, zoom change, or leaving the camera clears the box. Regular taps still focus the camera.
 
+**Auto** beside the camera exposure control uses the latest available sampled preview brightness and highlight fraction to suggest a bounded exposure-compensation target on cameras that support it. It does not take the picture; inspect the preview and press the shutter yourself. In Darkroom, **Auto Improve** samples the editor preview and proposes bounded global exposure, shadow, and highlight adjustments as one undoable edit. It uses image brightness only and may not suit intentional silhouettes, night scenes, or unusual lighting; compare Before and Undo as needed. The original remains unchanged.
+
 ## Imported images and JPEG transparency
 
 Use **Import** in Library to pick up to 50 images at a time. A single successful import opens in Darkroom. For a batch, Library shows the result for each processed file. **Stop** finishes the current file and skips the rest. Imports copy up to 256 MiB per file and keep a free storage reserve.

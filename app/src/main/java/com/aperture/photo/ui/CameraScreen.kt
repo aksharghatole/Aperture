@@ -59,6 +59,7 @@ import com.aperture.photo.camera.CameraZoom
 import com.aperture.photo.camera.CameraFlashMode
 import com.aperture.photo.camera.CameraFlashState
 import com.aperture.photo.camera.ExposureCompensation
+import com.aperture.photo.camera.AutoExposure
 import com.aperture.photo.camera.FocusFeedback
 import com.aperture.photo.camera.ReferenceAlignment
 import com.aperture.photo.camera.SelfTimer
@@ -147,6 +148,7 @@ internal fun CameraScreen(
     }
     val roll = if (granted) deviceRoll() else null
     val advice = Composition.advice(scene, roll, mode, analysisAvailable, anchor, manualSubject != null)
+    val autoExposureTarget = AutoExposure.targetIndex(scene, exposure)
     val cueAvailability = CameraCueFeedback(
         voiceOn = voiceCues,
         hapticsOn = hapticCues,
@@ -485,6 +487,15 @@ internal fun CameraScreen(
                     Text("Camera exposure ${if (current.ev >= 0f) "+" else ""}${"%.1f".format(current.ev)} EV",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Spacer(Modifier.weight(1f))
+                    TextButton(enabled = autoExposureTarget != null && !busy && pendingShutter == null,
+                        onClick = {
+                            val target = autoExposureTarget ?: return@TextButton
+                            exposureError = false
+                            val requestId = ++exposureRequestId
+                            session?.setExposureCompensationIndex(target) { success ->
+                                if (requestId == exposureRequestId) exposureError = !success
+                            } ?: run { exposureError = true }
+                        }) { Text("Auto") }
                     TextButton(enabled = current.index != 0 && !busy, onClick = {
                         exposureError = false
                         val requestId = ++exposureRequestId
@@ -511,6 +522,8 @@ internal fun CameraScreen(
                         contentDescription = "Camera exposure compensation, ${"%.1f".format(current.ev)} EV"
                     }
                 )
+                Text("Auto uses the current sampled preview · tap to apply",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             if (exposureError) {
                 Text("Camera exposure update failed.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)

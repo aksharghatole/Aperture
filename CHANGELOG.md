@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a one-tap camera exposure suggestion from fresh preview measurements and an undoable Auto Improve tone edit based on sampled photo pixels.
 - Add a version-tagged GitHub Release workflow for testing and publishing persistently signed APKs.
 - Configure release signing through repository Actions secrets without storing private signing material in the source tree.
 - Added reusable named AnalogLab presets for Darkroom looks; applying one is undoable and preserves crop and rotation.

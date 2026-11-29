@@ -44,6 +44,7 @@ import com.aperture.photo.imaging.Recipe
 import com.aperture.photo.imaging.RgbCurves
 import com.aperture.photo.imaging.comparisonBaseline
 import com.aperture.photo.imaging.Film
+import com.aperture.photo.imaging.AutoImprove
 import com.aperture.photo.imaging.InspectionTransform
 import com.aperture.photo.library.PhotoInformation
 import com.aperture.photo.library.readPhotoInformation
@@ -315,6 +316,7 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
     var savedEditProblem by rememberSaveable(photo.file.name) { mutableStateOf<SavedEditProblem?>(null) }
     var confirmReplacement by remember { mutableStateOf(false) }
     var saving by remember(photo) { mutableStateOf(false) }
+    var autoImproving by remember(photo) { mutableStateOf(false) }
     var draft by remember(photo) { mutableStateOf<Recipe?>(null) }
     val recipe = draft ?: history.current
     fun commit(edit: Recipe) {
@@ -495,6 +497,29 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
         operations.export(photo, snapshot, maxEdge)
     }
 
+    fun autoImprove() {
+        val input = source ?: return
+        if (autoImproving || exporting || saving || deleting || draft != null) return
+        val base = recipe
+        autoImproving = true
+        message = "Measuring photo tones…"
+        scope.launch {
+            try {
+                val suggested = withContext(Dispatchers.Default) { AutoImprove.apply(input, base) }
+                commit(suggested)
+                message = "Auto Improve applied · Undo is available"
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                message = "Auto Improve could not read this photo."
+            } catch (_: OutOfMemoryError) {
+                message = "This photo is too large to analyze."
+            } finally {
+                autoImproving = false
+            }
+        }
+    }
+
     smallerExport?.let { (snapshot, edge) ->
         AlertDialog(
             onDismissRequest = { operations.dismissExportOffer() },
@@ -605,6 +630,14 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
         var selectedTool by rememberSaveable { mutableStateOf("Exposure") }
         if (editsLoaded && savedEditProblem == null) Column(Modifier.padding(top = 6.dp)) {
             FilmPicker(recipe.film) { if (recipe.film != it) commit(recipe.copy(film = it, vignette = it.vignette)) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = source != null && draft == null && !autoImproving && !saving &&
+                    !exporting && !deleting, onClick = ::autoImprove) {
+                    Text(if (autoImproving) "Auto improving…" else "Auto Improve")
+                }
+                Text("Samples overall tones · one undoable change",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+            }
             val controls = listOf(
                 EditControl("Exposure", recipe.exposure, -2f..2f) { draft = (draft ?: history.current).copy(exposure = it) },
                 EditControl("Contrast", recipe.contrast, -0.5f..0.5f) { draft = (draft ?: history.current).copy(contrast = it) },
