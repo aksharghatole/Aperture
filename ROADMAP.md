@@ -38,6 +38,13 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 
 ## Camera assistant
 
+- [x] Add a persisted Intelligent Auto / Guided / Pro operating-mode foundation; default new installs to Intelligent Auto and map it onto the existing capability-gated exposure controller.
+- Unify CameraX native AE/AF/AWB defaults, explicit focus and metering requests, and capability-backed manual controls behind one mode policy. Camera2 preview ISO and shutter telemetry is read-only until manual sensor controls are validated.
+- Separate scene classification and camera adjustments into policies with explicit confidence, transition hysteresis, lifecycle cancellation, and hardware fallback tests.
+- Add creative-intention recipes that change only reversible processing and supported capture strategy.
+- Measure subject motion only where temporal evidence and device performance support it; keep movement guidance unavailable otherwise.
+- Add opt-in capture-on-ready only after stable framing, focus, and steadiness gates; verify cancellation, timeout, and one-shot behavior on hardware.
+
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
 
 - Optional one-tap tonal enhancement with adjustable strength, before/after preview and a single undoable recipe commit. Source bytes, film look and crop are retained.

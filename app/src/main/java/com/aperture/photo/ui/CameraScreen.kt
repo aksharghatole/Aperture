@@ -58,6 +58,7 @@ import com.aperture.photo.camera.CameraSession
 import com.aperture.photo.camera.CameraZoom
 import com.aperture.photo.camera.CameraFlashMode
 import com.aperture.photo.camera.CameraFlashState
+import com.aperture.photo.camera.CameraOperatingMode
 import com.aperture.photo.camera.ExposureCompensation
 import com.aperture.photo.camera.ExposureAssistMode
 import com.aperture.photo.camera.ExposureSuggestion
@@ -136,6 +137,10 @@ internal fun CameraScreen(
     var hapticCues by remember { mutableStateOf(cameraPreferences.getBoolean("composition_haptics", false)) }
     var cueSettingsOpen by remember { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf(ShootingMode.STREET) }
+    var cameraOperatingMode by remember(cameraPreferences) {
+        mutableStateOf(CameraOperatingMode.fromPreference(
+            cameraPreferences.getString(CameraOperatingMode.PreferenceKey, null)))
+    }
     var sceneAssist by rememberSaveable { mutableStateOf(false) }
     var anchor by rememberSaveable { mutableStateOf(CompositionAnchor.AUTO) }
     var markingSubject by remember { mutableStateOf(false) }
@@ -168,7 +173,7 @@ internal fun CameraScreen(
     var steadyShot by remember { mutableStateOf<SteadyShot?>(null) }
     var steadyMessage by remember { mutableStateOf<String?>(null) }
     val motion = rememberMotionMonitor(granted && ready)
-    var assistMode by rememberSaveable { mutableStateOf(ExposureAssistMode.GUIDED) }
+    val assistMode = cameraOperatingMode.exposureAssist
     // Auto is explicitly armed for one correction, never a feedback loop.
     var autoArmed by rememberSaveable { mutableStateOf(false) }
     var assistUpdating by remember { mutableStateOf(false) }
@@ -178,6 +183,35 @@ internal fun CameraScreen(
     val assistAllowed = granted && ready && analysisAvailable && !busy && pendingShutter == null &&
         !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !assistUpdating && steadyShot == null
     val suggestedIndex = suggestion?.let { SmartExposure.target(it, exposure) }
+
+    fun selectCameraOperatingMode(next: CameraOperatingMode) {
+        if (cameraOperatingMode == next) return
+        cameraOperatingMode = next
+        cameraPreferences.edit().putString(CameraOperatingMode.PreferenceKey, next.name).apply()
+        steadyShot = null
+        stability.clear()
+        suggestion = null
+        autoArmed = false
+        assistMessage = null
+        if (next != CameraOperatingMode.INTELLIGENT_AUTO) return
+
+        val active = session
+        val current = exposure
+        if (active == null || current?.supported != true || current.index == 0) {
+            autoArmed = ready && analysisAvailable
+            return
+        }
+        assistUpdating = true
+        exposureError = false
+        active.setExposureCompensationIndex(0) { success ->
+            if (session === active && cameraOperatingMode == next) {
+                assistUpdating = false
+                exposureError = !success
+                autoArmed = success && ready && analysisAvailable
+                assistMessage = if (success) null else "Could not reset manual exposure. Use Pro controls."
+            }
+        }
+    }
 
     fun applyExposureAdvice(target: Int) {
         val active = session ?: return
@@ -224,12 +258,14 @@ internal fun CameraScreen(
             suggestedIndex?.let { applyExposureAdvice(it) }
         }
     }
-    LaunchedEffect(session, ready) {
+    LaunchedEffect(session, ready, cameraOperatingMode) {
         if (!ready) {
             if (assistUpdating) exposureRequestId++
             assistUpdating = false
             autoArmed = false
             assistMessage = null
+        } else if (cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO && analysisAvailable) {
+            autoArmed = true
         }
     }
     val steadyAllowed = granted && ready && !busy && !assistUpdating && !autoArmed &&
@@ -636,22 +672,11 @@ internal fun CameraScreen(
                     style = MaterialTheme.typography.bodySmall)
             }
             FilmPicker(film) { steadyShot = null; film = it; operations.clearCaptureMessage() }
-            Text("Exposure assistant", style = MaterialTheme.typography.titleSmall)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ExposureAssistMode.entries.forEach { choice ->
-                    FilterChip(selected = assistMode == choice,
-                        enabled = ready && !busy && pendingShutter == null && !assistUpdating,
-                        onClick = {
-                            steadyShot = null
-                            stability.clear()
-                            suggestion = null
-                            assistMode = choice
-                            autoArmed = choice == ExposureAssistMode.AUTO
-                            assistMessage = null
-                        }, label = { Text(choice.title) })
-                }
-            }
+            Text("Camera mode", style = MaterialTheme.typography.titleSmall)
+            CameraOperatingModePicker(cameraOperatingMode,
+                enabled = ready && !busy && pendingShutter == null && !assistUpdating,
+                onSelect = ::selectCameraOperatingMode)
+            Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
             if (assistMode != ExposureAssistMode.MANUAL) {
                 Text(when {
                     !analysisAvailable -> "Scene analysis unavailable on this lens."
@@ -666,8 +691,8 @@ internal fun CameraScreen(
                     }
                 }
                 if (assistMode == ExposureAssistMode.AUTO) {
-                    Text(if (autoArmed) "Waiting for stable light. One adjustment only."
-                        else "Auto is idle. Recheck when the scene changes.",
+                    Text(if (autoArmed) "Waiting for stable light. One bounded adjustment at most."
+                        else "Intelligent Auto is idle. Recheck when the scene changes.",
                         style = MaterialTheme.typography.bodySmall)
                     TextButton(enabled = assistAllowed && !autoArmed, onClick = {
                         stability.clear()
@@ -779,9 +804,7 @@ internal fun CameraScreen(
                     Spacer(Modifier.weight(1f))
                     TextButton(enabled = current.index != 0 && !busy && !assistUpdating && pendingShutter == null, onClick = {
                         steadyShot = null
-                        assistMode = ExposureAssistMode.MANUAL
-                        autoArmed = false
-                        assistMessage = null
+                        selectCameraOperatingMode(CameraOperatingMode.PRO)
                         exposureError = false
                         val requestId = ++exposureRequestId
                         session?.setExposureCompensationIndex(0) { success ->
@@ -793,9 +816,7 @@ internal fun CameraScreen(
                     value = current.index.toFloat(),
                     onValueChange = { value ->
                         steadyShot = null
-                        assistMode = ExposureAssistMode.MANUAL
-                        autoArmed = false
-                        assistMessage = null
+                        selectCameraOperatingMode(CameraOperatingMode.PRO)
                         val target = current.clamp(value.toInt())
                         exposure = current.copy(index = target)
                         exposureError = false
