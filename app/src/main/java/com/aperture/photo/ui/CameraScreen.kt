@@ -60,6 +60,8 @@ import com.aperture.photo.camera.CameraFlashMode
 import com.aperture.photo.camera.CameraFlashState
 import com.aperture.photo.camera.CameraOperatingMode
 import com.aperture.photo.camera.CameraCapabilities
+import com.aperture.photo.camera.CameraControlPolicy
+import com.aperture.photo.camera.ExposureRequestSource
 import com.aperture.photo.camera.ExposureCompensation
 import com.aperture.photo.camera.ExposureAssistMode
 import com.aperture.photo.camera.ExposureSuggestion
@@ -203,6 +205,8 @@ internal fun CameraScreen(
             autoArmed = ready && analysisAvailable
             return
         }
+        if (!CameraControlPolicy.allowsExposureChange(next, current.supported, autoCorrectionArmed = false,
+                source = ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO)) return
         assistUpdating = true
         exposureError = false
         active.setExposureCompensationIndex(0) { success ->
@@ -217,6 +221,15 @@ internal fun CameraScreen(
 
     fun applyExposureAdvice(target: Int) {
         val active = session ?: return
+        val source = when (assistMode) {
+            ExposureAssistMode.AUTO -> ExposureRequestSource.AUTO_EVIDENCE
+            ExposureAssistMode.GUIDED -> ExposureRequestSource.GUIDED_CONFIRMATION
+            ExposureAssistMode.MANUAL -> return
+        }
+        if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode,
+                exposureCompensationSupported = exposure?.supported == true,
+                autoCorrectionArmed = autoArmed,
+                source = source)) return
         if (!assistAllowed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val fresh = SceneReading.accept(reading, SystemClock.elapsedRealtime()) ?: return
         val current = exposure ?: return
@@ -811,6 +824,9 @@ internal fun CameraScreen(
                     TextButton(enabled = current.index != 0 && !busy && !assistUpdating && pendingShutter == null, onClick = {
                         steadyShot = null
                         selectCameraOperatingMode(CameraOperatingMode.PRO)
+                        if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode,
+                                current.supported, autoCorrectionArmed = false,
+                                source = ExposureRequestSource.PRO_CONTROL)) return@TextButton
                         exposureError = false
                         val requestId = ++exposureRequestId
                         session?.setExposureCompensationIndex(0) { success ->
@@ -823,6 +839,9 @@ internal fun CameraScreen(
                     onValueChange = { value ->
                         steadyShot = null
                         selectCameraOperatingMode(CameraOperatingMode.PRO)
+                        if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode,
+                                current.supported, autoCorrectionArmed = false,
+                                source = ExposureRequestSource.PRO_CONTROL)) return@Slider
                         val target = current.clamp(value.toInt())
                         exposure = current.copy(index = target)
                         exposureError = false
