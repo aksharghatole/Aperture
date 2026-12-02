@@ -62,6 +62,7 @@ internal class CameraSession(
     private val providerFuture = ProcessCameraProvider.getInstance(view.context)
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
+    private var operatingMode = CameraOperatingMode.INTELLIGENT_AUTO
     private var zoomObserver: Observer<ZoomState>? = null
     private var resetExposureOnBind = false
     private var exposureRequestGeneration = 0
@@ -192,6 +193,13 @@ internal class CameraSession(
         bind()
     }
 
+    /** Mode changes invalidate callbacks from requests that were issued under the previous mode. */
+    fun setOperatingMode(mode: CameraOperatingMode) {
+        if (operatingMode == mode) return
+        operatingMode = mode
+        exposureRequestGeneration++
+    }
+
     private fun reportExposure(current: Camera?) {
         val state = current?.cameraInfo?.exposureState
         if (state == null) {
@@ -203,7 +211,7 @@ internal class CameraSession(
             state.exposureCompensationStep.toFloat()))
         if (resetExposureOnBind) {
             resetExposureOnBind = false
-            setExposureCompensationIndex(0) { }
+            setExposureCompensationIndex(0, ExposureRequestSource.LENS_REBIND_RESET) { }
         }
     }
 
@@ -235,10 +243,20 @@ internal class CameraSession(
         ))
     }
 
-    fun setExposureCompensationIndex(index: Int, completed: (Boolean) -> Unit) {
+    fun setExposureCompensationIndex(
+        index: Int,
+        source: ExposureRequestSource,
+        autoCorrectionArmed: Boolean = false,
+        completed: (Boolean) -> Unit
+    ) {
         val current = camera
         val state = current?.cameraInfo?.exposureState
-        if (current == null || state == null) {
+        val supported = state?.let {
+            val range = it.exposureCompensationRange
+            range.lower < range.upper && it.exposureCompensationStep.toFloat().let { step -> step > 0f && step.isFinite() }
+        } == true
+        if (closed || current == null || state == null ||
+            !CameraControlPolicy.allowsExposureChange(operatingMode, supported, autoCorrectionArmed, source)) {
             completed(false)
             return
         }
