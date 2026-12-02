@@ -59,6 +59,7 @@ import com.aperture.photo.camera.CameraZoom
 import com.aperture.photo.camera.CameraFlashMode
 import com.aperture.photo.camera.CameraFlashState
 import com.aperture.photo.camera.CameraOperatingMode
+import com.aperture.photo.camera.CameraCapabilities
 import com.aperture.photo.camera.ExposureCompensation
 import com.aperture.photo.camera.ExposureAssistMode
 import com.aperture.photo.camera.ExposureSuggestion
@@ -163,6 +164,7 @@ internal fun CameraScreen(
     var exposureRequestId by remember { mutableIntStateOf(0) }
     var focusFeedback by remember { mutableStateOf<FocusFeedback?>(null) }
     var flashState by remember { mutableStateOf<CameraFlashState?>(null) }
+    var cameraCapabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
     var pendingShutter by remember { mutableStateOf<PendingShutter?>(null) }
     var timerRequestId by remember { mutableIntStateOf(0) }
     var analysisAvailable by remember { mutableStateOf(false) }
@@ -481,7 +483,7 @@ internal fun CameraScreen(
                             { next -> previewSettings = next?.takeIf {
                                 ready && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                                     it.fresh(SystemClock.elapsedRealtime())
-                            } })
+                            } }, { cameraCapabilities = it })
                         session = connection
                         onDispose {
                             steadyShot = null
@@ -677,6 +679,10 @@ internal fun CameraScreen(
                 enabled = ready && !busy && pendingShutter == null && !assistUpdating,
                 onSelect = ::selectCameraOperatingMode)
             Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
+            if (cameraOperatingMode == CameraOperatingMode.PRO) {
+                Text(cameraCapabilities?.proControlSummary() ?: "Checking the active lens capabilities…",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             if (assistMode != ExposureAssistMode.MANUAL) {
                 Text(when {
                     !analysisAvailable -> "Scene analysis unavailable on this lens."
