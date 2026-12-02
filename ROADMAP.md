@@ -39,6 +39,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 ## Camera assistant
 
 - [x] Add a persisted Intelligent Auto / Guided / Pro operating-mode foundation; default new installs to Intelligent Auto and map it onto the existing capability-gated exposure controller.
+- [x] Report observed analysis, exposure, focus/metering, flash, and zoom support for the active lens, and limit the Pro summary to controls that lens exposes.
 - Unify native 3A, focus/metering, capability discovery and settings arbitration ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 - Expand offline scene recognition with licensed models, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Add creative-intention recipes that change only reversible processing and supported capture strategy ([#111](https://github.com/aksharghatole/Aperture/issues/111)).

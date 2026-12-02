@@ -44,7 +44,8 @@ internal class CameraSession(
     private val onFocus: (FocusFeedback?) -> Unit,
     private val onFlash: (CameraFlashState?) -> Unit,
     private val onError: (String) -> Unit,
-    private val onSettings: (PreviewSettings?) -> Unit = {}
+    private val onSettings: (PreviewSettings?) -> Unit = {},
+    private val onCapabilities: (CameraCapabilities?) -> Unit = {}
 ) {
     private val main = ContextCompat.getMainExecutor(view.context)
     private val displays = view.context.getSystemService(DisplayManager::class.java)
@@ -174,6 +175,7 @@ internal class CameraSession(
                 reportExposure(camera)
                 reportFlash(camera)
             }
+            reportCapabilities(camera)
             if (view.previewStreamState.value == PreviewView.StreamState.STREAMING) {
                 applyFilm()
                 onReady(true, canFlip, analysis != null)
@@ -203,6 +205,34 @@ internal class CameraSession(
             resetExposureOnBind = false
             setExposureCompensationIndex(0) { }
         }
+    }
+
+    /** Query the active lens after binding; every value is observational and may be absent. */
+    private fun reportCapabilities(current: Camera?) {
+        val info = current?.cameraInfo
+        if (info == null) {
+            onCapabilities(null)
+            return
+        }
+        val centerFocus = runCatching {
+            val point = view.meteringPointFactory.createPoint(view.width / 2f, view.height / 2f)
+            FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).build()
+        }.getOrNull()
+        val centerExposure = runCatching {
+            val point = view.meteringPointFactory.createPoint(view.width / 2f, view.height / 2f)
+            FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).build()
+        }.getOrNull()
+        val zoom = info.zoomState.value
+        val exposure = info.exposureState
+        onCapabilities(CameraCapabilities(
+            frameAnalysis = analysis != null,
+            exposureCompensation = exposure.exposureCompensationRange.lower < exposure.exposureCompensationRange.upper &&
+                exposure.exposureCompensationStep.toFloat() > 0f,
+            autofocusMetering = centerFocus?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
+            autoExposureMetering = centerExposure?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
+            flash = runCatching { info.hasFlashUnit() }.getOrDefault(false),
+            zoom = zoom?.let { it.maxZoomRatio > it.minZoomRatio } ?: false
+        ))
     }
 
     fun setExposureCompensationIndex(index: Int, completed: (Boolean) -> Unit) {
@@ -377,6 +407,7 @@ internal class CameraSession(
         zoomObserver = null
         onExposure(null)
         onSettings(null)
+        onCapabilities(null)
         analysis?.clearAnalyzer()
         listOfNotNull(preview, capture, analysis).takeIf { it.isNotEmpty() }?.let {
             provider?.unbind(*it.toTypedArray())
