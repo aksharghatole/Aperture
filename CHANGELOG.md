@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Invalidate pending camera callbacks on pause, ignore delayed scene and exposure telemetry while backgrounded, and turn off torch when the camera screen backgrounds.
+
 ## 0.3.3
 
 - Enforce camera exposure request policy again at the CameraSession boundary, invalidate pending exposure callbacks on operating-mode changes, and distinguish lens-rebind resets from photographer requests.
