@@ -1,0 +1,46 @@
+package com.aperture.photo
+
+import com.aperture.photo.camera.CameraControlPolicy
+import com.aperture.photo.camera.CameraOperatingMode
+import com.aperture.photo.camera.ExposureRequestSource
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CameraControlPolicyTest {
+    @Test fun automaticEvidenceIsBoundedToArmedIntelligentAuto() {
+        assertTrue(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.AUTO_EVIDENCE, armed = true))
+        assertFalse(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.AUTO_EVIDENCE))
+        assertFalse(allows(CameraOperatingMode.GUIDED, ExposureRequestSource.AUTO_EVIDENCE, armed = true))
+        assertFalse(allows(CameraOperatingMode.PRO, ExposureRequestSource.AUTO_EVIDENCE, armed = true))
+    }
+
+    @Test fun guidedAndProRequireTheirOwnExplicitControlPaths() {
+        assertTrue(allows(CameraOperatingMode.GUIDED, ExposureRequestSource.GUIDED_CONFIRMATION))
+        assertFalse(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.GUIDED_CONFIRMATION))
+        assertFalse(allows(CameraOperatingMode.PRO, ExposureRequestSource.GUIDED_CONFIRMATION))
+        assertTrue(allows(CameraOperatingMode.PRO, ExposureRequestSource.PRO_CONTROL))
+        assertFalse(allows(CameraOperatingMode.GUIDED, ExposureRequestSource.PRO_CONTROL))
+    }
+
+    @Test fun unsupportedCompensationBlocksEveryChangeIncludingReset() {
+        for (mode in CameraOperatingMode.entries) {
+            for (source in ExposureRequestSource.entries) {
+                assertFalse(CameraControlPolicy.allowsExposureChange(
+                    mode, exposureCompensationSupported = false, autoCorrectionArmed = true, source = source))
+            }
+        }
+    }
+
+    @Test fun nativeAutoResetIsOnlyAllowedWhileEnteringIntelligentAuto() {
+        assertTrue(allows(CameraOperatingMode.INTELLIGENT_AUTO,
+            ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO))
+        assertFalse(allows(CameraOperatingMode.GUIDED,
+            ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO))
+        assertFalse(allows(CameraOperatingMode.PRO,
+            ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO))
+    }
+
+    private fun allows(mode: CameraOperatingMode, source: ExposureRequestSource, armed: Boolean = false) =
+        CameraControlPolicy.allowsExposureChange(mode, true, armed, source)
+}
