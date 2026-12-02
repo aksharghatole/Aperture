@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a persisted Intelligent Auto, Guided, and Pro camera operating mode. Intelligent Auto is the default for new installs, preserves native camera 3A, and can make one bounded exposure correction from stable preview evidence; Guided waits for confirmation and Pro selects manual exposure compensation.
 - Added library shot comparison for 2–6 selected photos, with original previews, tonal measurements and a candidate only when coarse layouts match and extreme tones clearly improve. No automatic deletion or changes.
 
 - Adapted camera shutter actions to narrow layouts and exposed stable, throttled screen-reader framing hints without duplicating app voice cues.

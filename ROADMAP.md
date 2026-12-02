@@ -38,6 +38,14 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 
 ## Camera assistant
 
+- [x] Add a persisted Intelligent Auto / Guided / Pro operating-mode foundation; default new installs to Intelligent Auto and map it onto the existing capability-gated exposure controller.
+- Unify native 3A, focus/metering, capability discovery and settings arbitration ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
+- Expand offline scene recognition with licensed models, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
+- Add creative-intention recipes that change only reversible processing and supported capture strategy ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
+- Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
+- Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
+- Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
 
 - Optional one-tap tonal enhancement with adjustable strength, before/after preview and a single undoable recipe commit. Source bytes, film look and crop are retained.
@@ -54,7 +62,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 
 - Guided and opt-in one-shot Auto exposure assistance using stable preview luma and supported compensation. Next: calibrate on real scenes, add shooting-mode-specific lighting and focus coaching, and explore capability-gated shutter/ISO advice.
 
-- Verify accessible camera and Darkroom controls on physical devices with TalkBack, switch access, landscape and 200% font scaling. Scroll layouts, labeled controls, narrow shutter bar and stable screen-reader cue semantics have emulator coverage.
+- Verify accessible camera and Darkroom controls on physical devices with TalkBack, switch access, landscape and 200% font scaling ([#35](https://github.com/aksharghatole/Aperture/issues/35)). Scroll layouts, labeled controls, narrow shutter bar and stable screen-reader cue semantics have emulator coverage.
 
 - Extend offline subject detection beyond single frontal faces and refine framing in other shooting modes.
 - Validate lighting and background metrics against representative scenes. Gate distance or translation cues on evidence from calibrated depth or motion when supported.
