@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- Show CameraX exposure and zoom ranges plus Camera2-reported manual-sensor and white-balance metadata in Pro mode, clearly labeling manual sensor and white-balance options as hardware metadata while controls remain automatic.
+
 ## 0.3.4
 
 - Invalidate pending camera callbacks on pause, ignore delayed scene and exposure telemetry while backgrounded, and turn off torch when the camera screen backgrounds.
