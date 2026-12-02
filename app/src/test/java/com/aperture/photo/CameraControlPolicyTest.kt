@@ -41,6 +41,12 @@ class CameraControlPolicyTest {
             ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO))
     }
 
+    @Test fun supportedLensRebindResetIsAllowedInEveryMode() {
+        for (mode in CameraOperatingMode.entries) {
+            assertTrue(allows(mode, ExposureRequestSource.LENS_REBIND_RESET))
+        }
+    }
+
     private fun allows(mode: CameraOperatingMode, source: ExposureRequestSource, armed: Boolean = false) =
         CameraControlPolicy.allowsExposureChange(mode, true, armed, source)
 }

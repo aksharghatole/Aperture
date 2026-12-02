@@ -5,7 +5,8 @@ internal enum class ExposureRequestSource {
     AUTO_EVIDENCE,
     GUIDED_CONFIRMATION,
     PRO_CONTROL,
-    RESET_FOR_INTELLIGENT_AUTO
+    RESET_FOR_INTELLIGENT_AUTO,
+    LENS_REBIND_RESET
 }
 
 /** Central authorization for exposure compensation. Native camera 3A remains the capture baseline. */
@@ -24,6 +25,7 @@ internal object CameraControlPolicy {
             ExposureRequestSource.PRO_CONTROL -> mode == CameraOperatingMode.PRO
             ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO ->
                 mode == CameraOperatingMode.INTELLIGENT_AUTO
+            ExposureRequestSource.LENS_REBIND_RESET -> true
         }
     }
 }

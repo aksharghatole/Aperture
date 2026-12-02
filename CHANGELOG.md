@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Enforce camera exposure request policy again at the CameraSession boundary, invalidate pending exposure callbacks on operating-mode changes, and distinguish lens-rebind resets from photographer requests.
+
 ## 0.3.1
 
 - Add a persisted Intelligent Auto, Guided, and Pro camera operating mode. Intelligent Auto is the default for new installs, preserves native camera 3A, and can make one bounded exposure correction from stable preview evidence; Guided waits for confirmation and Pro selects supported exposure compensation.

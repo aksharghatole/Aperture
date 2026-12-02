@@ -191,6 +191,7 @@ internal fun CameraScreen(
     fun selectCameraOperatingMode(next: CameraOperatingMode) {
         if (cameraOperatingMode == next) return
         cameraOperatingMode = next
+        session?.setOperatingMode(next)
         cameraPreferences.edit().putString(CameraOperatingMode.PreferenceKey, next.name).apply()
         steadyShot = null
         stability.clear()
@@ -209,7 +210,7 @@ internal fun CameraScreen(
                 source = ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO)) return
         assistUpdating = true
         exposureError = false
-        active.setExposureCompensationIndex(0) { success ->
+        active.setExposureCompensationIndex(0, ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO) { success ->
             if (session === active && cameraOperatingMode == next) {
                 assistUpdating = false
                 exposureError = !success
@@ -236,12 +237,13 @@ internal fun CameraScreen(
         val stable = stability.update(fresh, SystemClock.elapsedRealtime(), mode) ?: return
         if (stable != suggestion || SmartExposure.target(stable, current) != target ||
             target == current.index) return
+        val requestWasArmed = autoArmed
         autoArmed = false
         assistUpdating = true
         exposureError = false
         assistMessage = "Applying exposure suggestion…"
         val requestId = ++exposureRequestId
-        active.setExposureCompensationIndex(target) { success ->
+        active.setExposureCompensationIndex(target, source, autoCorrectionArmed = requestWasArmed) { success ->
             if (requestId == exposureRequestId && session === active) {
                 assistUpdating = false
                 exposureError = !success
@@ -497,6 +499,7 @@ internal fun CameraScreen(
                                 ready && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                                     it.fresh(SystemClock.elapsedRealtime())
                             } }, { cameraCapabilities = it })
+                        connection.setOperatingMode(cameraOperatingMode)
                         session = connection
                         onDispose {
                             steadyShot = null
@@ -829,7 +832,7 @@ internal fun CameraScreen(
                                 source = ExposureRequestSource.PRO_CONTROL)) return@TextButton
                         exposureError = false
                         val requestId = ++exposureRequestId
-                        session?.setExposureCompensationIndex(0) { success ->
+                        session?.setExposureCompensationIndex(0, ExposureRequestSource.PRO_CONTROL) { success ->
                             if (requestId == exposureRequestId) exposureError = !success
                         }
                     }) { Text("Reset") }
@@ -846,7 +849,7 @@ internal fun CameraScreen(
                         exposure = current.copy(index = target)
                         exposureError = false
                         val requestId = ++exposureRequestId
-                        session?.setExposureCompensationIndex(target) { success ->
+                        session?.setExposureCompensationIndex(target, ExposureRequestSource.PRO_CONTROL) { success ->
                             if (requestId == exposureRequestId) exposureError = !success
                         }
                     },
