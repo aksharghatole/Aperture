@@ -26,6 +26,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Observer
 import com.aperture.photo.imaging.Film
 import com.aperture.photo.imaging.PhotoRenderer
@@ -79,11 +81,16 @@ internal class CameraSession(
     @Volatile var shootingMode = ShootingMode.STREET
     @Volatile var sceneAssist = false
 
+    private val lifecycleObserver = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_PAUSE) invalidateRequestsForPause()
+    }
+
     private val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
         if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) bind()
     }
 
     init {
+        owner.lifecycle.addObserver(lifecycleObserver)
         view.addOnLayoutChangeListener(layoutListener)
         displays?.registerDisplayListener(displayListener, Handler(view.context.mainLooper))
         view.previewStreamState.observe(owner) { state ->
@@ -130,7 +137,8 @@ internal class CameraSession(
                     result: TotalCaptureResult) {
                     val now = SystemClock.elapsedRealtime()
                     main.execute {
-                        if (closed || preview !== metadataPreview || boundRotation != rotation ||
+                        if (closed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+                            preview !== metadataPreview || boundRotation != rotation ||
                             (lastSettingsAt >= 0 && now - lastSettingsAt < 250L)) return@execute
                         lastSettingsAt = now
                         val time = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0 }
@@ -149,7 +157,8 @@ internal class CameraSession(
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist }) { mode, assist, scene ->
                 main.execute {
-                    if (!closed && analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
+                    if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                        analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
                         view.display?.rotation == rotation) onScene(scene)
                 }
             }
@@ -198,6 +207,19 @@ internal class CameraSession(
         if (operatingMode == mode) return
         operatingMode = mode
         exposureRequestGeneration++
+    }
+
+    private fun invalidateRequestsForPause() {
+        exposureRequestGeneration++
+        flashRequestGeneration++
+        camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
+        flashMode = CameraFlashMode.OFF
+        focusFeedback.clear()
+        onFocus(null)
+        reportFlash(camera)
+        onScene(null)
+        onSettings(null)
+        onReady(false, canFlip, analysis != null)
     }
 
     private fun reportExposure(current: Camera?) {
@@ -266,8 +288,10 @@ internal class CameraSession(
         val future = current.cameraControl.setExposureCompensationIndex(target)
         future.addListener({
             val success = runCatching { future.get() == target }.getOrDefault(false)
-            if (generation == exposureRequestGeneration && camera === current) reportExposure(current)
-            completed(success)
+            val currentRequest = generation == exposureRequestGeneration && camera === current &&
+                owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (currentRequest) reportExposure(current)
+            completed(success && currentRequest)
         }, main)
     }
 
@@ -442,6 +466,7 @@ internal class CameraSession(
         displays?.unregisterDisplayListener(displayListener)
         view.removeOnLayoutChangeListener(layoutListener)
         view.previewStreamState.removeObservers(owner)
+        owner.lifecycle.removeObserver(lifecycleObserver)
         unbind()
         analyzer.shutdown()
     }
