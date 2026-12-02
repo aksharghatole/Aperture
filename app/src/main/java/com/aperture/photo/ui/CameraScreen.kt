@@ -698,6 +698,9 @@ internal fun CameraScreen(
             if (cameraOperatingMode == CameraOperatingMode.PRO) {
                 Text(cameraCapabilities?.proControlSummary() ?: "Checking the active lens capabilities…",
                     style = MaterialTheme.typography.bodySmall)
+                cameraCapabilities?.hardwareSummary()?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
             }
             if (assistMode != ExposureAssistMode.MANUAL) {
                 Text(when {

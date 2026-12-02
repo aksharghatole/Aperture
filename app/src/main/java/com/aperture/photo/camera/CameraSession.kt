@@ -1,12 +1,15 @@
 package com.aperture.photo.camera
 
 import android.graphics.Paint
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.TotalCaptureResult
 import android.os.SystemClock
 import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -254,15 +257,51 @@ internal class CameraSession(
         }.getOrNull()
         val zoom = info.zoomState.value
         val exposure = info.exposureState
+        val exposureRange = CameraExposureRange(
+            exposure.exposureCompensationRange.lower,
+            exposure.exposureCompensationRange.upper,
+            exposure.exposureCompensationStep.toFloat()
+        )
+        val zoomRange = zoom?.let { CameraZoomRange(it.minZoomRatio, it.maxZoomRatio) }
+        val camera2Info = runCatching { Camera2CameraInfo.from(info) }.getOrNull()
+        val requestCapabilities = camera2Info?.let { cameraInfo ->
+            runCatching {
+                cameraInfo.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+            }.getOrNull()
+        }
+        val awbModes = camera2Info?.let { cameraInfo ->
+            runCatching {
+                cameraInfo.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)
+                    ?.map(::whiteBalanceModeName)
+                    .orEmpty()
+            }.getOrDefault(emptyList())
+        }.orEmpty()
         onCapabilities(CameraCapabilities(
             frameAnalysis = analysis != null,
-            exposureCompensation = exposure.exposureCompensationRange.lower < exposure.exposureCompensationRange.upper &&
-                exposure.exposureCompensationStep.toFloat() > 0f,
+            exposureCompensation = exposureRange.supported,
             autofocusMetering = centerFocus?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
             autoExposureMetering = centerExposure?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
             flash = runCatching { info.hasFlashUnit() }.getOrDefault(false),
-            zoom = zoom?.let { it.maxZoomRatio > it.minZoomRatio } ?: false
+            zoom = zoomRange?.supported ?: false,
+            exposureRange = exposureRange,
+            zoomRange = zoomRange,
+            manualSensorReported = requestCapabilities?.contains(
+                CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR),
+            whiteBalanceModes = awbModes
         ))
+    }
+
+    private fun whiteBalanceModeName(mode: Int): String = when (mode) {
+        CameraMetadata.CONTROL_AWB_MODE_OFF -> "off"
+        CameraMetadata.CONTROL_AWB_MODE_AUTO -> "auto"
+        CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT -> "incandescent"
+        CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT -> "fluorescent"
+        CameraMetadata.CONTROL_AWB_MODE_WARM_FLUORESCENT -> "warm fluorescent"
+        CameraMetadata.CONTROL_AWB_MODE_DAYLIGHT -> "daylight"
+        CameraMetadata.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT -> "cloudy daylight"
+        CameraMetadata.CONTROL_AWB_MODE_TWILIGHT -> "twilight"
+        CameraMetadata.CONTROL_AWB_MODE_SHADE -> "shade"
+        else -> "mode $mode"
     }
 
     fun setExposureCompensationIndex(
