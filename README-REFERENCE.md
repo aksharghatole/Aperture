@@ -73,6 +73,13 @@ Library keeps recently rendered thumbnails in a bounded memory cache and restore
 
 ## Device verification
 
+| Target | Recorded verification | Limits |
+| --- | --- | --- |
+| Android 10 x86_64 emulator in GitHub Actions | Instrumentation and Android build checks pass. | Covers policy, Compose controls, and photo workflows; does not establish real AF/AE regions, flash/torch behavior, or preview-to-capture consistency. |
+| Physical Android devices | No device/model/lens/API combination has been tested for this milestone. | Record model, Android API, active lens, and observed CameraX/Camera2 capabilities before claiming hardware behavior. |
+
+ISO, shutter, and white balance remain informational because this app does not currently apply manual Camera2 sensor or AWB requests to both preview and saved capture. CameraX flash-unit metadata gates both still-flash and torch requests; failed device requests remain visible as failures.
+
 Use **Cues** in the viewfinder controls to enable spoken or haptic composition guidance. Both start off. Spoken cues use an installed offline English voice. Haptic cues follow system touch feedback settings. Aim uses one tick, level uses two, and lighting uses a click. Stable cues pause while using a manual subject marker, setting up a shot, or leaving the camera.
 
 For steady shutter verification, hold the device still and confirm precisely one capture after arming. Move the phone before the hold completes and verify that it waits; continue moving until timeout. Arm again, tap focus or change zoom, switch lenses, press the shutter or Back, and background the app: confirm no delayed capture. On a device missing either motion sensor, check that steady shutter is unavailable and normal capture still works. Motion thresholds and real-world sharpness require physical-device calibration.

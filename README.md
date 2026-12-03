@@ -7,7 +7,7 @@ Aperture is an offline photography app for Android. Choose Intelligent Auto, Gui
 - Browse your photos and adjust color, crop, curves, and more.
 - Keep the original and export an edited JPEG when you’re ready.
 
-Camera features vary by phone, so check them on your device before relying on a guide.
+Camera controls are gated by the active lens's reported capabilities. Physical lens behavior, preview-to-capture agreement, and manufacturer-specific differences still need verification on actual devices.
 
 ### Build it
 

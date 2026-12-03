@@ -53,6 +53,7 @@ internal class CameraSession(
     private val onCapabilities: (CameraCapabilities?) -> Unit = {}
 ) {
     private val main = ContextCompat.getMainExecutor(view.context)
+    private val mainHandler = Handler(view.context.mainLooper)
     private val displays = view.context.getSystemService(DisplayManager::class.java)
     private var boundRotation: Int? = null
     private val displayListener = object : DisplayManager.DisplayListener {
@@ -73,6 +74,8 @@ internal class CameraSession(
     private var exposureRequestGeneration = 0
     private var flashRequestGeneration = 0
     private var flashMode = CameraFlashMode.OFF
+    private var activeCapabilities: CameraCapabilities? = null
+    private val sceneFreshness = SceneFreshnessPolicy()
     private val focusFeedback = FocusFeedbackTracker()
     private var preview: Preview? = null
     private var capture: ImageCapture? = null
@@ -164,7 +167,7 @@ internal class CameraSession(
                     if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                         analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
                         portrait == portraitDetectionEnabled &&
-                        view.display?.rotation == rotation) onScene(scene)
+                        view.display?.rotation == rotation) dispatchScene(scene)
                 }
             }
             val group = UseCaseGroup.Builder().setViewPort(viewport)
@@ -175,8 +178,6 @@ internal class CameraSession(
             try {
                 camera = available.bindToLifecycle(owner, selector, group.addUseCase(analysisUseCase).build())
                 observeZoom()
-                reportExposure(camera)
-                reportFlash(camera)
                 analysis = analysisUseCase
                 analysisUseCase.setAnalyzer(analyzer, sceneAnalyzer)
             } catch (_: IllegalArgumentException) {
@@ -187,10 +188,10 @@ internal class CameraSession(
                     .addUseCase(previewUseCase).addUseCase(captureUseCase).build()
                 camera = available.bindToLifecycle(owner, selector, basicGroup)
                 observeZoom()
-                reportExposure(camera)
-                reportFlash(camera)
             }
             reportCapabilities(camera)
+            reportExposure(camera)
+            reportFlash(camera)
             if (view.previewStreamState.value == PreviewView.StreamState.STREAMING) {
                 applyFilm()
                 onReady(true, canFlip, analysis != null)
@@ -212,6 +213,20 @@ internal class CameraSession(
         if (operatingMode == mode) return
         operatingMode = mode
         invalidateExposureRequests()
+        flashRequestGeneration++
+        focusFeedback.clear()
+        onFocus(null)
+        val committedFlash = flashMode
+        capture?.flashMode = when (committedFlash) {
+            CameraFlashMode.AUTO -> ImageCapture.FLASH_MODE_AUTO
+            CameraFlashMode.ON -> ImageCapture.FLASH_MODE_ON
+            CameraFlashMode.OFF, CameraFlashMode.TORCH -> ImageCapture.FLASH_MODE_OFF
+        }
+        camera?.let { current ->
+            runCatching { current.cameraControl.enableTorch(committedFlash == CameraFlashMode.TORCH) }
+        }
+        onFlash(if (activeCapabilities?.flash == true) CameraFlashState(flashMode) else null)
+        dispatchScene(null)
     }
 
     fun invalidateExposureRequests() {
@@ -226,7 +241,7 @@ internal class CameraSession(
         focusFeedback.clear()
         onFocus(null)
         reportFlash(camera)
-        onScene(null)
+        dispatchScene(null)
         onSettings(null)
         onReady(false, canFlip, analysis != null)
     }
@@ -250,7 +265,7 @@ internal class CameraSession(
     private fun reportCapabilities(current: Camera?) {
         val info = current?.cameraInfo
         if (info == null) {
-            onCapabilities(null)
+            publishCapabilities(null)
             return
         }
         val centerFocus = runCatching {
@@ -282,7 +297,7 @@ internal class CameraSession(
                     .orEmpty()
             }.getOrDefault(emptyList())
         }.orEmpty()
-        onCapabilities(CameraCapabilities(
+        publishCapabilities(CameraCapabilities(
             frameAnalysis = analysis != null,
             exposureCompensation = exposureRange.supported,
             autofocusMetering = centerFocus?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
@@ -295,6 +310,38 @@ internal class CameraSession(
                 CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR),
             whiteBalanceModes = awbModes
         ))
+    }
+
+    private fun publishCapabilities(snapshot: CameraCapabilities?) {
+        activeCapabilities = snapshot
+        onCapabilities(snapshot)
+    }
+
+    /** Scene readings expire even if the camera stops delivering frames without a lifecycle pause. */
+    private fun dispatchScene(reading: SceneReading?) {
+        val now = SystemClock.elapsedRealtime()
+        if (reading == null) {
+            sceneFreshness.clear()
+            exposureRequestGeneration++
+            onScene(null)
+            return
+        }
+        val token = sceneFreshness.offer(reading, now)
+        if (token == null) {
+            exposureRequestGeneration++
+            onScene(null)
+            return
+        }
+        val fresh = SceneReading.accept(reading, now) ?: return
+        onScene(fresh)
+        val delay = (fresh.sampledAtMillis + SceneReading.MaxAgeMillis - now).coerceAtLeast(0L)
+        mainHandler.postDelayed({
+            if (!closed && sceneFreshness.expire(token, SystemClock.elapsedRealtime()) &&
+                owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                exposureRequestGeneration++
+                onScene(null)
+            }
+        }, delay)
     }
 
     private fun whiteBalanceModeName(mode: Int): String = when (mode) {
@@ -318,7 +365,7 @@ internal class CameraSession(
     ) {
         val current = camera
         val state = current?.cameraInfo?.exposureState
-        val supported = state?.let {
+        val supported = activeCapabilities?.exposureCompensation == true && state?.let {
             val range = it.exposureCompensationRange
             range.lower < range.upper && it.exposureCompensationStep.toFloat().let { step -> step > 0f && step.isFinite() }
         } == true
@@ -343,13 +390,16 @@ internal class CameraSession(
     private fun observeZoom() {
         val current = camera ?: return
         val observer = Observer<ZoomState> { state ->
-            onZoom(CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio))
+            if (!closed && camera === current && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                onZoom(CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio))
+            }
         }
         zoomObserver = observer
         current.cameraInfo.zoomState.observe(owner, observer)
     }
 
     fun zoomBy(scale: Float) {
+        if (!CameraControlPolicy.allowsZoom(activeCapabilities)) return
         val current = camera ?: return
         val state = current.cameraInfo.zoomState.value ?: return
         current.cameraControl.setZoomRatio(
@@ -358,6 +408,7 @@ internal class CameraSession(
     }
 
     fun setZoomRatio(ratio: Float) {
+        if (!CameraControlPolicy.allowsZoom(activeCapabilities)) return
         val current = camera ?: return
         val state = current.cameraInfo.zoomState.value ?: return
         current.cameraControl.setZoomRatio(CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio).clamp(ratio))
@@ -365,6 +416,11 @@ internal class CameraSession(
 
     fun focus(x: Float, y: Float) {
         if (closed) return
+        if (!CameraControlPolicy.allowsTapFocus(activeCapabilities)) {
+            focusFeedback.clear()
+            onFocus(null)
+            return
+        }
         val current = camera
         if (current == null || view.width <= 0 || view.height <= 0) {
             focusFeedback.clear()
@@ -411,7 +467,7 @@ internal class CameraSession(
     fun setFlashMode(target: CameraFlashMode) {
         val current = camera
         val imageCapture = capture
-        if (closed || current == null || imageCapture == null || !current.cameraInfo.hasFlashUnit()) {
+        if (closed || current == null || imageCapture == null || !CameraControlPolicy.allowsFlash(activeCapabilities)) {
             onFlash(null)
             return
         }
@@ -494,7 +550,8 @@ internal class CameraSession(
         zoomObserver = null
         onExposure(null)
         onSettings(null)
-        onCapabilities(null)
+        publishCapabilities(null)
+        dispatchScene(null)
         analysis?.clearAnalyzer()
         listOfNotNull(preview, capture, analysis).takeIf { it.isNotEmpty() }?.let {
             provider?.unbind(*it.toTypedArray())

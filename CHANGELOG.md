@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.8
+
+- Gate focus, zoom, flash/torch and exposure controls on the active lens capability snapshot. Invalidate pending control callbacks on camera mode changes and expire preview evidence after 800 ms so stale samples cannot authorize exposure guidance.
+
 ## 0.3.7
 
 - Add persisted Natural, Cinematic, Action, Detail, Portrait, Night, and Analog intentions with reversible film recipes, explicit shooting-mode suggestions, capability-gated exposure guidance, and stable offline evidence for Portrait and Night. Unsupported physical controls remain under native camera automation.

@@ -11,6 +11,14 @@ internal enum class ExposureRequestSource {
 
 /** Central authorization for exposure compensation. Native camera 3A remains the capture baseline. */
 internal object CameraControlPolicy {
+    fun allowsTapFocus(capabilities: CameraCapabilities?): Boolean =
+        capabilities?.let { it.autofocusMetering || it.autoExposureMetering } == true
+
+    fun allowsZoom(capabilities: CameraCapabilities?): Boolean = capabilities?.zoom == true
+
+    /** CameraX exposes one flash-unit capability; the request future still handles device-specific failures. */
+    fun allowsFlash(capabilities: CameraCapabilities?): Boolean = capabilities?.flash == true
+
     fun allowsExposureChange(
         mode: CameraOperatingMode,
         exposureCompensationSupported: Boolean,
