@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a manual, non-destructive edge-aware denoise control with scanline-bounded processing and memory estimates; preview warns that fine texture can soften.
+
 ## 0.3.13
 
 - Give Darkroom curve sliders spoken labels and current-value announcements, with keyboard/semantics progress regression coverage.

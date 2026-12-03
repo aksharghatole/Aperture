@@ -13,7 +13,7 @@ import org.junit.Test
 class EditHistoryCodecTest {
     @Test fun roundTripRestoresCurrentRecipeAndRedoBranch() {
         val initial = Recipe(Film.AMBER)
-        val adjusted = initial.copy(exposure = 1f, warmth = -.2f, tint = .3f,
+        val adjusted = initial.copy(exposure = 1f, warmth = -.2f, tint = .3f, noiseReduction = .4f,
             shadows = .6f, highlights = -.5f, curves = RgbCurves(red = ToneCurve(7, 113, 225)))
         val rotated = adjusted.copy(quarterTurns = 1, crop = CropWindow(.1f, .2f, .8f, .9f))
         val original = EditHistory(initial).commit(adjusted).commit(rotated).undo()
@@ -39,8 +39,8 @@ class EditHistoryCodecTest {
 
     @Test fun opensVersionFourCurvesWithNeutralGrain() {
         val versionFour = EditHistoryCodec.encode(EditHistory(Recipe(curves = RgbCurves(red = ToneCurve(8, 120, 230)))))
-            .replaceFirst("6,0", "4,0").lineSequence().mapIndexed { index, line ->
-                if (index == 0) line else line.split(',').dropLast(3).joinToString(",")
+            .replaceFirst("7,0", "4,0").lineSequence().mapIndexed { index, line ->
+                if (index == 0) line else line.split(',').dropLast(4).joinToString(",")
             }.joinToString("\n")
         val recipe = EditHistoryCodec.decode(versionFour)!!.current
         assertEquals(RgbCurves(red = ToneCurve(8, 120, 230)), recipe.curves)
@@ -57,13 +57,23 @@ class EditHistoryCodecTest {
 
     @Test fun readsVersionFiveHistoriesWithNeutralTint() {
         val versionFive = EditHistoryCodec.encode(EditHistory(Recipe(grainIntensity = .4f, grainSize = .6f)))
-            .replaceFirst("6,0", "5,0").lineSequence().mapIndexed { index, line ->
-                if (index == 0) line else line.substringBeforeLast(',')
+            .replaceFirst("7,0", "5,0").lineSequence().mapIndexed { index, line ->
+                if (index == 0) line else line.split(',').dropLast(2).joinToString(",")
             }.joinToString("\n")
         val recipe = EditHistoryCodec.decode(versionFive)!!.current
         assertEquals(.4f, recipe.grainIntensity)
         assertEquals(.6f, recipe.grainSize)
         assertEquals(0f, recipe.tint)
+    }
+
+    @Test fun readsVersionSixHistoriesWithNeutralDenoise() {
+        val versionSix = EditHistoryCodec.encode(EditHistory(Recipe(tint = -.2f, noiseReduction = .7f)))
+            .replaceFirst("7,0", "6,0").lineSequence().mapIndexed { index, line ->
+                if (index == 0) line else line.substringBeforeLast(',')
+            }.joinToString("\n")
+        val recipe = EditHistoryCodec.decode(versionSix)!!.current
+        assertEquals(-.2f, recipe.tint)
+        assertEquals(0f, recipe.noiseReduction)
     }
 
     @Test fun loadsVersionThreeWithNeutralCurves() {
@@ -80,8 +90,8 @@ class EditHistoryCodecTest {
 
     @Test fun rejectsInvalidAndUnknownEditFiles() {
         val valid = EditHistoryCodec.encode(EditHistory(Recipe()))
-        assertNull(EditHistoryCodec.decode(valid.replaceFirst("6,0", "99,0")))
-        assertNull(EditHistoryCodec.decode(valid.replaceFirst("6,0", "6,3")))
+        assertNull(EditHistoryCodec.decode(valid.replaceFirst("7,0", "99,0")))
+        assertNull(EditHistoryCodec.decode(valid.replaceFirst("7,0", "7,3")))
         assertNull(EditHistoryCodec.decode(valid.replaceFirst("0.0", "NaN")))
         assertNull(EditHistoryCodec.decode(valid.replace("CLEAN", "UNKNOWN")))
         assertNull(EditHistoryCodec.decode(valid.replaceAfterLast(",", "1.1")))

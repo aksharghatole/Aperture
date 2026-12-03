@@ -44,6 +44,12 @@ class ExportMemoryTest {
         assertEquals(full, grained)
     }
 
+    @Test fun denoiseAccountsForStreamingScanlineBuffers() {
+        val full = ExportMemory.estimate(4000, 3000, Recipe())
+        val denoised = ExportMemory.estimate(4000, 3000, Recipe(noiseReduction = .5f))
+        assertEquals(4000L * 16L, denoised - full)
+    }
+
     @Test fun smallImagesCanExportWithLimitedHeapHeadroom() {
         val budget = ExportMemory.budget(24L * 1024 * 1024, 16L * 1024 * 1024)
         ExportMemory.check(320, 240, Recipe(), null, budget)

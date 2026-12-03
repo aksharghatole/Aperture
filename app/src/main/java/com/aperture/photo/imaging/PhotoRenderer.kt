@@ -139,6 +139,11 @@ object PhotoRenderer {
         } else null
         val curves = if (recipe.curves != RgbCurves()) CurveLookup(recipe.curves) else null
         if (tones != null || curves != null) applyTonalEdits(output, tones, curves)
+        if (recipe.noiseReduction > 0f) {
+            DenoiseEffect.apply(output.width, output.height, recipe.noiseReduction,
+                readRow = { y, row -> output.getPixels(row, 0, output.width, 0, y, output.width, 1) },
+                writeRow = { y, row -> output.setPixels(row, 0, output.width, 0, y, output.width, 1) })
+        }
         if (recipe.vignette > 0f) {
             val alpha = (recipe.vignette.coerceIn(0f, 1f) * 220).toInt()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
