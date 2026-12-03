@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.17
+
+- Add a cancellable one-second countdown to the opt-in auto shutter. Recheck framing, phone steadiness, and recent tap focus before capture.
+
 ## 0.3.16
 
 - Offer HDR still capture on cameras that report the manufacturer HDR extension. Restore standard capture if HDR fails to start and discard interrupted HDR shots.

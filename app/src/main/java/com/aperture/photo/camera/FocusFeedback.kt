@@ -7,15 +7,26 @@ data class FocusFeedback(
     val y: Float,
     val status: FocusStatus,
     val requestId: Int,
-    val autofocus: Boolean
-)
+    val autofocus: Boolean,
+    internal val requestedAt: Long = 0L
+) {
+    internal fun canAuthorizeCapture(now: Long): Boolean =
+        status == FocusStatus.SUCCESS && now >= requestedAt && now - requestedAt < CaptureWindowMillis
+
+    internal companion object {
+        // Leave time for submitting the shutter before CameraX releases the tap-focus lock.
+        const val CaptureWindowMillis = 4_500L
+        const val CameraLockMillis = 5_000L
+    }
+}
 
 /** Keeps asynchronous CameraX focus results attached to the latest visible tap. */
 internal class FocusFeedbackTracker {
     private var requestId = 0
     private var active: FocusFeedback? = null
 
-    fun request(x: Float, y: Float, autofocusSupported: Boolean, exposureMeteringSupported: Boolean): FocusFeedback {
+    fun request(x: Float, y: Float, autofocusSupported: Boolean, exposureMeteringSupported: Boolean,
+        now: Long = 0L): FocusFeedback {
         require(x in 0f..1f && y in 0f..1f)
         val autofocus = autofocusSupported
         val status = when {
@@ -23,8 +34,11 @@ internal class FocusFeedbackTracker {
             exposureMeteringSupported -> FocusStatus.METERING
             else -> FocusStatus.UNSUPPORTED
         }
-        return FocusFeedback(x, y, status, ++requestId, autofocus).also { active = it }
+        return FocusFeedback(x, y, status, ++requestId, autofocus, now).also { active = it }
     }
+
+    fun canAuthorizeCapture(id: Int, now: Long): Boolean =
+        active?.let { it.requestId == id && it.canAuthorizeCapture(now) } == true
 
     fun complete(id: Int, successful: Boolean): FocusFeedback? {
         val current = active?.takeIf {

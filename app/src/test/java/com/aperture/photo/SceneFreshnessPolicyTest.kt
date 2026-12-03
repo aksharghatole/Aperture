@@ -9,6 +9,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SceneFreshnessPolicyTest {
+    @Test fun onlyTheLatestUnexpiredObservationCanAuthorizeCapture() {
+        val policy = SceneFreshnessPolicy()
+        val first = SceneReading(Scene(120, .2f, .04f, null), 1_000)
+        val second = first.copy(sampledAtMillis = 1_200)
+        policy.offer(first, 1_000)
+        assertTrue(policy.isCurrent(first, 1_199))
+        policy.offer(second, 1_200)
+        assertFalse(policy.isCurrent(first, 1_200))
+        assertFalse(policy.isCurrent(second, 2_000))
+        policy.clear()
+        assertFalse(policy.isCurrent(second, 1_250))
+    }
+
     @Test fun expiresTheCurrentSampleAtItsAgeLimitAndOnlyOnce() {
         val policy = SceneFreshnessPolicy()
         val token = policy.offer(SceneReading(Scene(120, .2f, .04f, null), 1_000), 1_000)!!

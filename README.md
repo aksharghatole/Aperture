@@ -9,6 +9,8 @@ Aperture is an offline photography app for Android. Choose Intelligent Auto, Gui
 
 Camera controls are gated by the active lens's reported capabilities. Physical lens behavior, preview-to-capture agreement, and manufacturer-specific differences still need verification on actual devices.
 
+After successful tap focus, **Auto capture** can arm one shot on cameras with preview analysis and supported motion sensors. Keep the phone still and framing aligned through the one-second countdown. Tap the shutter or press Back to cancel. Camera steadiness comes from phone sensors. Subject motion remains unmeasured.
+
 The **HDR capture** switch appears when the active camera reports a CameraX HDR extension. It uses the device manufacturer's still-photo processing and saves a JPEG. Live scene analysis, automatic capture, and manual camera controls pause until standard capture resumes. Switching lenses returns to standard capture. HDR image quality and latency depend on the device and still need physical-device testing.
 
 ### Build it

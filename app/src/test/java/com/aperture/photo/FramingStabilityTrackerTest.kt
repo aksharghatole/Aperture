@@ -42,4 +42,23 @@ class FramingStabilityTrackerTest {
         assertFalse(sample(at = 700))
         assertFalse(sample(scene = aligned.copy(focus = FocusRegion(.9f, .9f)), at = 900))
     }
+
+    @Test fun newTiltInvalidatesEvenWhenThePreviewSampleHasNotChanged() {
+        assertFalse(sample(at = 200))
+        assertFalse(sample(at = 400))
+        assertTrue(sample(at = 600))
+        assertFalse(sample(at = 600, now = 675, roll = 12f))
+        assertFalse(sample(at = 600, now = 700))
+    }
+
+    @Test fun userSelectedAnchorControlsWhetherFramingIsReady() {
+        val centered = FramingStabilityTracker(100L, ShootingMode.STREET, CompositionAnchor.CENTER)
+        for (time in 200L..600L step 200) {
+            assertFalse(centered.update(SceneReading(aligned, time), 0f, time))
+        }
+        val center = aligned.copy(focus = FocusRegion(.5f, .5f))
+        assertFalse(centered.update(SceneReading(center, 800L), 0f, 800L))
+        assertFalse(centered.update(SceneReading(center, 1_000L), 0f, 1_000L))
+        assertTrue(centered.update(SceneReading(center, 1_200L), 0f, 1_200L))
+    }
 }

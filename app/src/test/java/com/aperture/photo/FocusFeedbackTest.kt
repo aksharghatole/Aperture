@@ -3,11 +3,27 @@ package com.aperture.photo
 import com.aperture.photo.camera.FocusFeedbackTracker
 import com.aperture.photo.camera.FocusStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FocusFeedbackTest {
+    @Test fun captureRequiresSuccessfulFocusWithinTheOriginalRequestWindow() {
+        val tracker = FocusFeedbackTracker()
+        val first = tracker.request(.5f, .5f, true, true, now = 1_000L)
+        assertFalse(tracker.canAuthorizeCapture(first.requestId, 1_100L))
+        tracker.complete(first.requestId, successful = true)
+        assertFalse(tracker.canAuthorizeCapture(first.requestId, 999L))
+        assertTrue(tracker.canAuthorizeCapture(first.requestId, 5_499L))
+        assertFalse(tracker.canAuthorizeCapture(first.requestId, 5_500L))
+        val second = tracker.request(.5f, .5f, true, true, now = 5_000L)
+        assertFalse(tracker.canAuthorizeCapture(first.requestId, 5_100L))
+        tracker.complete(second.requestId, successful = true)
+        tracker.clear()
+        assertFalse(tracker.canAuthorizeCapture(second.requestId, 5_200L))
+    }
+
     @Test fun supportedRequestTransitionsFromPendingToCameraReportedResult() {
         val tracker = FocusFeedbackTracker()
         val pending = tracker.request(.25f, .7f, autofocusSupported = true, exposureMeteringSupported = true)

@@ -77,7 +77,8 @@ import com.aperture.photo.camera.PreviewSettings
 import com.aperture.photo.camera.SettingsCoach
 import com.aperture.photo.camera.SceneModeSuggestion
 import com.aperture.photo.camera.Steadiness
-import com.aperture.photo.camera.SteadinessTracker
+import com.aperture.photo.camera.SteadyShutter
+import com.aperture.photo.camera.SteadyShutterStep
 import com.aperture.photo.camera.FramingStabilityTracker
 import com.aperture.photo.camera.FocusStatus
 import com.aperture.photo.camera.FocusFeedback
@@ -112,7 +113,7 @@ private data class PendingShutter(
 private data class SteadyShot(
     val armedAt: Long, val session: CameraSession, val film: Film, val mode: ShootingMode,
     val zoom: Float, val exposureIndex: Int?, val flash: CameraFlashMode?, val timer: Int,
-    val focusRequestId: Int
+    val focusRequestId: Int, val anchor: CompositionAnchor
 )
 
 @Composable
@@ -180,6 +181,7 @@ internal fun CameraScreen(
     var exposureError by remember { mutableStateOf(false) }
     var exposureRequestId by remember { mutableIntStateOf(0) }
     var focusFeedback by remember { mutableStateOf<FocusFeedback?>(null) }
+    var showFocusReticle by remember(focusFeedback) { mutableStateOf(focusFeedback != null) }
     var flashState by remember { mutableStateOf<CameraFlashState?>(null) }
     var cameraCapabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
     var hdrState by remember { mutableStateOf(HdrState()) }
@@ -192,17 +194,8 @@ internal fun CameraScreen(
     var coachOpen by rememberSaveable { mutableStateOf(false) }
     var steadyShot by remember { mutableStateOf<SteadyShot?>(null) }
     var steadyMessage by remember { mutableStateOf<String?>(null) }
-    val framingTracker = remember(steadyShot) {
-        steadyShot?.let { FramingStabilityTracker(it.armedAt, it.mode) }
-    }
-    var framingStable by remember(framingTracker) { mutableStateOf(false) }
-    LaunchedEffect(framingTracker, reading, roll) {
-        framingStable = framingTracker?.update(reading, roll, SystemClock.elapsedRealtime()) ?: false
-    }
-    val currentFramingStable by rememberUpdatedState(
-        framingTracker?.isFreshlyStable(reading, SystemClock.elapsedRealtime()) == true)
-    val currentFocusReady by rememberUpdatedState(
-        steadyShot?.focusRequestId == focusFeedback?.requestId && focusFeedback?.status == FocusStatus.SUCCESS)
+    var steadyCountdown by remember(steadyShot) { mutableStateOf(false) }
+    val latestRoll by rememberUpdatedState(roll)
     val motion = rememberMotionMonitor(granted && ready)
     val assistMode = cameraOperatingMode.exposureAssist
     // Auto is explicitly armed for one correction, never a feedback loop.
@@ -352,21 +345,27 @@ internal fun CameraScreen(
         }
     }
     val steadyAllowed = granted && ready && analysisAvailable && !busy && !assistUpdating && !autoArmed &&
-        pendingShutter == null && timerSeconds == 0 && !aligningReference && !markingSubject &&
-        !referenceDialogOpen && !cueSettingsOpen && !coachOpen && flashState?.updating != true &&
-        focusFeedback?.status == FocusStatus.SUCCESS
+        pendingShutter == null && timerSeconds == 0 && !aligningReference && !markingSubject && manualSubject == null &&
+        !referenceDialogOpen && !cueSettingsOpen && !coachOpen && flashState?.updating != true
     val currentSteadyAllowed by rememberUpdatedState(steadyAllowed)
     val currentSettingsMatch by rememberUpdatedState(steadyShot?.let {
         it.session === session && it.film == film && it.mode == mode && it.zoom == zoom.ratio &&
             it.exposureIndex == exposure?.index && it.flash == flashState?.mode && it.timer == timerSeconds &&
-            it.focusRequestId == focusFeedback?.requestId && focusFeedback?.status == FocusStatus.SUCCESS
+            it.anchor == anchor
     } == true)
     fun cancelSteadyShot(message: String = "Steady shot cancelled.") {
         steadyShot = null
         steadyMessage = message
     }
+    LaunchedEffect(steadyMessage) {
+        val message = steadyMessage ?: return@LaunchedEffect
+        delay(4_000L)
+        if (steadyMessage == message) steadyMessage = null
+    }
     LaunchedEffect(steadyShot) {
         val shot = steadyShot ?: return@LaunchedEffect
+        val shutter = SteadyShutter(shot.armedAt)
+        val framing = FramingStabilityTracker(shot.armedAt, shot.mode, shot.anchor)
         while (steadyShot === shot) {
             val now = SystemClock.elapsedRealtime()
             if (!currentSteadyAllowed || !currentSettingsMatch ||
@@ -375,20 +374,43 @@ internal fun CameraScreen(
                 cancelSteadyShot()
                 break
             }
+            val focusReady = focusFeedback?.let {
+                it.requestId == shot.focusRequestId && it.canAuthorizeCapture(now)
+            } == true
+            if (!focusReady) {
+                cancelSteadyShot("Focus expired or changed. Tap to focus and arm again.")
+                break
+            }
             if (motion.tracker.hasStaleSamples(now)) {
                 cancelSteadyShot("Sensor readings stopped. Use the shutter or try again.")
                 break
             }
-            if (now - shot.armedAt >= SteadinessTracker.ShotTimeoutMillis) {
-                cancelSteadyShot("Steady shot timed out. Try again or use the shutter.")
-                break
-            }
-            if (motion.tracker.canCapture(shot.armedAt, now,
-                    framingStable = currentFramingStable, focusReady = currentFocusReady)) {
-                steadyShot = null
-                steadyMessage = null
-                operations.capture(shot.film, shot.session::takePhoto)
-                break
+            val sample = reading
+            val framingReady = framing.update(sample, latestRoll, now)
+            val quietThroughout = shutter.countdownStartedAt?.let(motion.tracker::stayedQuietSince) ?: true
+            val evidenceReady = sample != null && quietThroughout &&
+                motion.tracker.canCapture(shot.armedAt, now, framingReady, focusReady)
+            when (shutter.update(now, evidenceReady)) {
+                SteadyShutterStep.WAITING -> Unit
+                SteadyShutterStep.COUNTDOWN -> steadyCountdown = true
+                SteadyShutterStep.LOST_EVIDENCE -> {
+                    cancelSteadyShot("Framing or steadiness changed. Arm again when ready.")
+                    break
+                }
+                SteadyShutterStep.TIMED_OUT -> {
+                    cancelSteadyShot("Steady shot timed out. Try again or use the shutter.")
+                    break
+                }
+                SteadyShutterStep.CAPTURE -> {
+                    val observed = checkNotNull(sample)
+                    steadyShot = null
+                    steadyMessage = null
+                    operations.capture(shot.film) { file, complete ->
+                        shot.session.takeSteadyPhoto(file, observed, shot.mode, shot.focusRequestId, shot.zoom, complete)
+                    }
+                    break
+                }
+                SteadyShutterStep.FINISHED -> break
             }
             delay(75)
         }
@@ -444,6 +466,7 @@ internal fun CameraScreen(
         }
         if (!ready || !granted || busy || assistUpdating) return
         val active = session ?: return
+        steadyMessage = null
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (timerSeconds == 0) operations.capture(film, active::takePhoto)
         else pendingShutter = PendingShutter(SelfTimer.start(++timerRequestId, timerSeconds), film, active)
@@ -483,8 +506,14 @@ internal fun CameraScreen(
 
     LaunchedEffect(focusFeedback) {
         val accepted = focusFeedback ?: return@LaunchedEffect
-        delay(1_800)
-        if (focusFeedback == accepted) focusFeedback = null
+        delay(1_800L)
+        if (focusFeedback !== accepted) return@LaunchedEffect
+        showFocusReticle = false
+        if (accepted.status == FocusStatus.SUCCESS) {
+            val remaining = accepted.requestedAt + FocusFeedback.CaptureWindowMillis - SystemClock.elapsedRealtime()
+            delay(remaining.coerceAtLeast(0L))
+        }
+        if (focusFeedback === accepted) focusFeedback = null
     }
 
     LaunchedEffect(pendingShutter?.countdown?.id) {
@@ -635,7 +664,7 @@ internal fun CameraScreen(
                     }
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
                         Modifier.matchParentSize().then(viewfinderGestures))
-                    focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
+                    if (showFocusReticle) focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
                     if (hdrState.active) {
                         Text("HDR", color = Color.White, fontSize = 12.sp,
                             modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
@@ -667,13 +696,15 @@ internal fun CameraScreen(
                     } else Column(Modifier.align(Alignment.BottomCenter).padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         val hint = if (markingSubject) "Tap the subject to mark it · Back to cancel"
-                        else if (steadyShot != null) "Auto capture · ${motion.status.label} · ${if (framingStable) "Framing ready" else "Checking framing"} · shutter cancels"
-                        else captureMessage ?: advice.text
+                        else if (steadyShot != null && steadyCountdown) "Taking photo in 1 second · shutter cancels"
+                        else if (steadyShot != null) "Auto capture armed · checking framing and steadiness"
+                        else captureMessage ?: steadyMessage ?: advice.text
                         CameraFramingHint(hint,
                             screenReaderActive = cueAvailability.screenReaderActive && !markingSubject && steadyShot == null &&
                                 captureMessage == null,
                             announcedCue = cueAvailability.announcedCue,
-                            announceStatus = captureMessage != null && !markingSubject && steadyShot == null,
+                            announceStatus = !markingSubject &&
+                                (captureMessage != null || steadyMessage != null || steadyShot != null),
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .75f))
                                 .padding(horizontal = 14.dp, vertical = 8.dp))
                         val capturedPhoto = operations.latestCapturedPhoto
@@ -770,26 +801,29 @@ internal fun CameraScreen(
                     Text("Steadiness", style = MaterialTheme.typography.titleSmall)
                     Text(motion.status.label, style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(enabled = steadyShot != null || (steadyAllowed && motion.status != Steadiness.UNAVAILABLE),
+                TextButton(enabled = steadyShot != null || (steadyAllowed && motion.status != Steadiness.UNAVAILABLE &&
+                    focusFeedback?.canAuthorizeCapture(SystemClock.elapsedRealtime()) == true),
                     onClick = {
                     if (steadyShot != null) cancelSteadyShot()
                     else if (steadyAllowed && motion.tracker.available) {
-                        session?.let {
+                        val now = SystemClock.elapsedRealtime()
+                        val focus = focusFeedback?.takeIf { it.canAuthorizeCapture(now) }
+                        val active = session
+                        if (focus != null && active != null) {
+                            operations.clearCaptureMessage()
                             steadyMessage = null
-                            steadyShot = SteadyShot(SystemClock.elapsedRealtime(), it, film, mode,
-                                zoom.ratio, exposure?.index, flashState?.mode, timerSeconds,
-                                requireNotNull(focusFeedback).requestId)
+                            steadyShot = SteadyShot(now, active, film, mode, zoom.ratio,
+                                exposure?.index, flashState?.mode, timerSeconds, focus.requestId, anchor)
                         }
                     }
                 }) { Text(if (steadyShot == null) "Auto capture" else "Cancel") }
             }
-            Text(if (timerSeconds != 0) "Turn the timer off to use auto capture."
-                else "Tap the subject to focus, then arm one photo after the framing and phone stay steady. Subject motion is not measured.",
+            Text(when {
+                timerSeconds != 0 -> "Turn the timer off to use auto capture."
+                manualSubject != null -> "Clear the subject marker to use auto capture."
+                else -> "Tap to focus, then arm one photo. Keep the framing steady through the one-second countdown."
+            },
                 style = MaterialTheme.typography.bodySmall)
-            steadyMessage?.let {
-                Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodySmall)
-            }
             FilmPicker(film) {
                 steadyShot = null
                 selectCreativeIntention(CreativeIntention.ANALOG)
@@ -894,7 +928,10 @@ internal fun CameraScreen(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CameraFramingMenu(anchor, manualSubject != null, !busy && pendingShutter == null,
-                    canMark = ready, selectAnchor = { anchor = it }, mark = {
+                    canMark = ready, selectAnchor = {
+                        if (anchor != it && steadyShot != null) cancelSteadyShot()
+                        anchor = it
+                    }, mark = {
                         aligningReference = false
                         steadyShot = null
                         markingSubject = true
@@ -997,6 +1034,7 @@ internal fun CameraScreen(
         CameraShutterBar(
             ready = ready, busy = busy, shutterEnabled = ready && !busy && !assistUpdating,
             steadyArmed = steadyShot != null, countdown = pendingShutter?.countdown?.secondsRemaining,
+            steadyCountdown = steadyShot != null && steadyCountdown,
             canFlip = canFlip, flipEnabled = !busy && pendingShutter == null,
             onOpenLibrary = { steadyShot = null; openLibrary() },
             onShutter = ::requestShutter,

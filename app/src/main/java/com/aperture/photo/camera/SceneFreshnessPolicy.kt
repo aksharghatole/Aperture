@@ -16,6 +16,9 @@ internal class SceneFreshnessPolicy {
         current = null
     }
 
+    fun isCurrent(reading: SceneReading, nowMillis: Long): Boolean =
+        current === reading && SceneReading.accept(reading, nowMillis) != null
+
     /** Returns true once for the current sample when its 800 ms lifetime has elapsed. */
     fun expire(token: Long, nowMillis: Long): Boolean {
         if (token != generation || current == null) return false

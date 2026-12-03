@@ -5,7 +5,8 @@ import kotlin.math.hypot
 /** Requires fresh, level, well-framed detail in three distinct preview samples after arming. */
 internal class FramingStabilityTracker(
     private val armedAtMillis: Long,
-    private val mode: ShootingMode
+    private val mode: ShootingMode,
+    private val anchor: CompositionAnchor = CompositionAnchor.AUTO
 ) {
     private var previousAt: Long? = null
     private var previousSubject: FocusRegion? = null
@@ -26,7 +27,6 @@ internal class FramingStabilityTracker(
         }
         val previousTime = previousAt
         if (previousTime != null && fresh.sampledAtMillis < previousTime) return false
-        if (previousTime == fresh.sampledAtMillis) return stableCount >= RequiredSamples
         if (previousTime != null && fresh.sampledAtMillis - previousTime >= SceneReading.MaxAgeMillis) clear()
 
         val scene = fresh.scene
@@ -34,11 +34,12 @@ internal class FramingStabilityTracker(
             scene.portraitGroup?.eyeCenter ?: scene.portraitEyes
         } else scene.focus
         val advice = Composition.advice(scene, roll, mode, analysisAvailable = true,
-            anchor = CompositionAnchor.AUTO, manualSubject = false)
+            anchor = anchor, manualSubject = false)
         if (subject == null || advice.cue != null) {
             clear()
             return false
         }
+        if (previousTime == fresh.sampledAtMillis) return stableCount >= RequiredSamples
 
         val prior = previousSubject
         stableCount = if (prior != null && hypot(subject.x - prior.x, subject.y - prior.y) <= MaxSubjectShift) {
