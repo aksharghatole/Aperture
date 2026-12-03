@@ -25,6 +25,8 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.core.ZoomState
 import androidx.camera.core.UseCaseGroup
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -50,7 +52,8 @@ internal class CameraSession(
     private val onFlash: (CameraFlashState?) -> Unit,
     private val onError: (String) -> Unit,
     private val onSettings: (PreviewSettings?) -> Unit = {},
-    private val onCapabilities: (CameraCapabilities?) -> Unit = {}
+    private val onCapabilities: (CameraCapabilities?) -> Unit = {},
+    private val onHdrState: (HdrState) -> Unit = {}
 ) {
     private val main = ContextCompat.getMainExecutor(view.context)
     private val mainHandler = Handler(view.context.mainLooper)
@@ -68,6 +71,17 @@ internal class CameraSession(
     private val providerFuture = ProcessCameraProvider.getInstance(view.context)
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
+    private var extensions: ExtensionsManager? = null
+    private var offeredHdrSelector: CameraSelector? = null
+    private var activeHdrSelector: CameraSelector? = null
+    private var hdrPreviewReady = false
+    private val hdrCaptureGuard = HdrCaptureGuard()
+    private val hdrStartupTimeout = Runnable {
+        if (activeHdrSelector != null && !hdrPreviewReady &&
+            owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            bind(null, "HDR preview did not start. Standard camera restored.")
+        }
+    }
     private var operatingMode = CameraOperatingMode.INTELLIGENT_AUTO
     private var zoomObserver: Observer<ZoomState>? = null
     private var resetExposureOnBind = false
@@ -90,6 +104,13 @@ internal class CameraSession(
 
     private val lifecycleObserver = LifecycleEventObserver { _, event ->
         if (event == Lifecycle.Event.ON_PAUSE) invalidateRequestsForPause()
+        if (event == Lifecycle.Event.ON_RESUME && activeHdrSelector != null && !hdrPreviewReady) {
+            if (view.previewStreamState.value == PreviewView.StreamState.STREAMING) {
+                hdrPreviewReady = true
+                applyFilm()
+                onReady(true, canFlip, false)
+            } else watchHdrStartup()
+        }
     }
 
     private val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
@@ -101,15 +122,22 @@ internal class CameraSession(
         view.addOnLayoutChangeListener(layoutListener)
         displays?.registerDisplayListener(displayListener, Handler(view.context.mainLooper))
         view.previewStreamState.observe(owner) { state ->
-            val streaming = state == PreviewView.StreamState.STREAMING && camera != null
+            val streaming = state == PreviewView.StreamState.STREAMING && camera != null &&
+                (activeHdrSelector == null || owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+            if (activeHdrSelector != null) {
+                hdrPreviewReady = streaming
+                if (streaming) mainHandler.removeCallbacks(hdrStartupTimeout)
+            }
             if (streaming) applyFilm()
             onReady(streaming, canFlip, analysis != null)
         }
         providerFuture.addListener({
             if (!closed) {
                 try {
-                    provider = providerFuture.get()
+                    val available = providerFuture.get()
+                    provider = available
                     bind()
+                    initializeExtensions(available)
                 } catch (_: Exception) {
                     onError("Camera services are unavailable.")
                 }
@@ -117,7 +145,48 @@ internal class CameraSession(
         }, main)
     }
 
-    private fun bind() {
+    private fun initializeExtensions(available: ProcessCameraProvider) {
+        val future = runCatching { ExtensionsManager.getInstanceAsync(view.context, available) }.getOrNull()
+            ?: return
+        future.addListener({
+            if (!closed) {
+                extensions = runCatching { future.get() }.getOrNull()
+                reportHdrAvailability()
+            }
+        }, main)
+    }
+
+    private fun reportHdrAvailability(message: String? = null) {
+        val active = activeHdrSelector != null
+        val manager = extensions
+        val cameraId = camera?.cameraInfo?.let { info ->
+            runCatching { Camera2CameraInfo.from(info).cameraId }.getOrNull()
+        }
+        offeredHdrSelector = if (!active && cameraId != null && manager != null) runCatching {
+            // Pin the bound camera ID so enabling HDR never silently changes lenses.
+            val lens = CameraSelector.Builder().addCameraFilter { infos ->
+                infos.filter { Camera2CameraInfo.from(it).cameraId == cameraId }
+            }.build()
+            if (manager.isExtensionAvailable(lens, ExtensionMode.HDR)) {
+                manager.getExtensionEnabledCameraSelector(lens, ExtensionMode.HDR)
+            } else null
+        }.getOrNull() else null
+        onHdrState(HdrState(available = active || offeredHdrSelector != null, active = active, message = message))
+    }
+
+    fun setHdrEnabled(enabled: Boolean) {
+        if (closed || enabled == (activeHdrSelector != null) ||
+            !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val selector = if (enabled) offeredHdrSelector ?: return else null
+        bind(selector)
+    }
+
+    private fun watchHdrStartup() {
+        mainHandler.removeCallbacks(hdrStartupTimeout)
+        mainHandler.postDelayed(hdrStartupTimeout, 8_000L)
+    }
+
+    private fun bind(hdrSelector: CameraSelector? = activeHdrSelector, hdrMessage: String? = null) {
         val available = provider ?: return
         val display = view.display ?: return
         val viewport = view.viewPort ?: return
@@ -126,6 +195,7 @@ internal class CameraSession(
         boundRotation = rotation
         onReady(false, false, false)
         unbind()
+        activeHdrSelector = hdrSelector
         try {
             val hasBack = available.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
             val hasFront = available.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
@@ -154,12 +224,25 @@ internal class CameraSession(
                     }
                 }
             }
-            Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(captureCallback)
+            if (hdrSelector == null) Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(captureCallback)
             val previewUseCase = previewBuilder.build()
             metadataPreview = previewUseCase
             previewUseCase.setSurfaceProvider(view.surfaceProvider)
             val captureUseCase = ImageCapture.Builder().setTargetRotation(rotation)
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
+            preview = previewUseCase
+            capture = captureUseCase
+            canFlip = hasBack && hasFront
+            val group = UseCaseGroup.Builder().setViewPort(viewport)
+                .addUseCase(previewUseCase).addUseCase(captureUseCase)
+            if (hdrSelector != null) {
+                camera = available.bindToLifecycle(owner, hdrSelector, group.build())
+                // Limit this session to the extension preview and shutter pipeline.
+                publishCapabilities(CameraCapabilities())
+                reportHdrAvailability()
+                watchHdrStartup()
+                return
+            }
             val analysisUseCase = ImageAnalysis.Builder().setTargetRotation(rotation)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist }, { portraitDetectionEnabled }) { mode, assist, portrait, scene ->
@@ -170,11 +253,6 @@ internal class CameraSession(
                         view.display?.rotation == rotation) dispatchScene(scene)
                 }
             }
-            val group = UseCaseGroup.Builder().setViewPort(viewport)
-                .addUseCase(previewUseCase).addUseCase(captureUseCase)
-            preview = previewUseCase
-            capture = captureUseCase
-            canFlip = hasBack && hasFront
             try {
                 camera = available.bindToLifecycle(owner, selector, group.addUseCase(analysisUseCase).build())
                 observeZoom()
@@ -192,20 +270,22 @@ internal class CameraSession(
             reportCapabilities(camera)
             reportExposure(camera)
             reportFlash(camera)
+            reportHdrAvailability(hdrMessage)
             if (view.previewStreamState.value == PreviewView.StreamState.STREAMING) {
                 applyFilm()
                 onReady(true, canFlip, analysis != null)
             }
         } catch (_: Exception) {
             unbind()
-            onError("The camera could not start. Retry or open the library.")
+            if (hdrSelector != null) bind(null, "HDR could not start. Standard camera restored.")
+            else onError("The camera could not start. Retry or open the library.")
         }
     }
 
     fun flip() {
         front = !front
         resetExposureOnBind = true
-        bind()
+        bind(null)
     }
 
     /** Mode changes invalidate callbacks from requests that were issued under the previous mode. */
@@ -216,6 +296,7 @@ internal class CameraSession(
         flashRequestGeneration++
         focusFeedback.clear()
         onFocus(null)
+        if (activeHdrSelector != null) return
         val committedFlash = flashMode
         capture?.flashMode = when (committedFlash) {
             CameraFlashMode.AUTO -> ImageCapture.FLASH_MODE_AUTO
@@ -234,13 +315,16 @@ internal class CameraSession(
     }
 
     private fun invalidateRequestsForPause() {
+        mainHandler.removeCallbacks(hdrStartupTimeout)
+        hdrCaptureGuard.invalidate()
+        hdrPreviewReady = false
         exposureRequestGeneration++
         flashRequestGeneration++
-        camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
+        if (activeHdrSelector == null) camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
         flashMode = CameraFlashMode.OFF
         focusFeedback.clear()
         onFocus(null)
-        reportFlash(camera)
+        if (activeHdrSelector == null) reportFlash(camera)
         dispatchScene(null)
         onSettings(null)
         onReady(false, canFlip, analysis != null)
@@ -521,7 +605,10 @@ internal class CameraSession(
 
     fun takePhoto(file: File, completed: (Boolean) -> Unit) {
         val imageCapture = capture
-        if (imageCapture == null) {
+        val hdr = activeHdrSelector != null
+        val hdrToken = if (hdr) hdrCaptureGuard.start(hdrPreviewReady,
+            owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) else null
+        if (imageCapture == null || (hdr && hdrToken == null)) {
             completed(false)
             return
         }
@@ -530,7 +617,9 @@ internal class CameraSession(
             val metadata = ImageCapture.Metadata().apply { isReversedHorizontal = front }
             val output = ImageCapture.OutputFileOptions.Builder(file).setMetadata(metadata).build()
             imageCapture.takePicture(output, main, object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) = completed(true)
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    completed(hdrToken == null || (hdrCaptureGuard.accepts(hdrToken) && capture === imageCapture))
+                }
                 override fun onError(exception: ImageCaptureException) = completed(false)
             })
         } catch (_: Exception) {
@@ -539,8 +628,14 @@ internal class CameraSession(
     }
 
     private fun unbind() {
+        mainHandler.removeCallbacks(hdrStartupTimeout)
+        hdrCaptureGuard.invalidate()
+        hdrPreviewReady = false
         flashRequestGeneration++
-        camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
+        if (activeHdrSelector == null) camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
+        activeHdrSelector = null
+        offeredHdrSelector = null
+        onHdrState(HdrState())
         flashMode = CameraFlashMode.OFF
         onFlash(null)
         focusFeedback.clear()

@@ -53,10 +53,11 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Expand offline scene recognition with an Android 10-budgeted, redistributable model, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - [x] Gate the opt-in one-shot capture on three fresh, aligned framing samples, successful tap autofocus, and continuing gyroscope/linear-acceleration steadiness; subject motion remains unavailable ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
-- Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
+- Validate HDR image quality, latency, and interrupted captures on supported physical devices. Consider app-managed bracketing after measuring camera support and memory use ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Offer reversible warmth and tint corrections from sufficiently numerous, spatially distributed low-chroma source samples; withhold them on low-support or colorful images and disclose that intentional casts can look similar ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Add manual edge-aware denoise as a reversible recipe edit, stream four scanlines, account for their memory, and disclose possible fine-texture softening; no automatic noise diagnosis ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Add manual local-contrast sharpening with nearby-channel bounds to limit halos, export memory accounting, and clear warnings that noise may increase and missing detail is not restored ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
+- [x] Offer opt-in still HDR through the CameraX extension when the active camera reports support. Restore standard capture if the extension fails to start ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
