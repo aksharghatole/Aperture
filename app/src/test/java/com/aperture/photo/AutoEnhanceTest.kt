@@ -38,31 +38,41 @@ class AutoEnhanceTest {
         assertEquals(changed, history.undo().redo().current)
     }
 
-    @Test fun warmthSuggestionRequiresDistributedLowChromaPixelsAndIsReversible() {
+    @Test fun whiteBalanceSuggestionsRequireDistributedLowChromaPixelsAndAreReversible() {
         fun review(red: Int, green: Int, blue: Int): PhotoReview = PhotoQuality.review(
             IntArray(64 * 64) { 0xff000000.toInt() or (red shl 16) or (green shl 8) or blue },
             64, 64)!!
 
         val warm = review(138, 130, 124)
         val cool = review(124, 130, 138)
+        val green = review(124, 138, 124)
+        val magenta = review(138, 124, 138)
         assertEquals(-.28f, warm.neutralWarmthCorrection!!, .001f)
         assertEquals(.28f, cool.neutralWarmthCorrection!!, .001f)
+        assertEquals(-14f / 54f, green.neutralTintCorrection!!, .001f)
+        assertEquals(14f / 54f, magenta.neutralTintCorrection!!, .001f)
         assertNull(review(130, 130, 130).neutralWarmthCorrection)
+        assertNull(review(130, 130, 130).neutralTintCorrection)
         assertNull(review(190, 110, 65).neutralWarmthCorrection)
+        assertNull(review(190, 110, 65).neutralTintCorrection)
 
         val mostlyColorful = IntArray(64 * 64) { 0xffbe6e41.toInt() }
         for (y in 0 until 8) for (x in 0 until 8) {
             mostlyColorful[y * 64 + x] = 0xff8a827c.toInt()
         }
         assertNull(PhotoQuality.review(mostlyColorful, 64, 64)?.neutralWarmthCorrection)
+        assertNull(PhotoQuality.review(mostlyColorful, 64, 64)?.neutralTintCorrection)
 
-        val base = Recipe(film = Film.CLEAN, warmth = .1f, quarterTurns = 1)
+        val base = Recipe(film = Film.CLEAN, warmth = .1f, tint = .1f, quarterTurns = 1)
         val plan = AutoEnhance.propose(review(100, 100, 100), warm)
         assertEquals(base, plan.apply(base, 0f))
         val enhanced = plan.apply(base, .5f)
         assertEquals(-.04f, enhanced.warmth, .001f)
+        val tintPlan = AutoEnhance.propose(review(100, 100, 100), green)
+        assertEquals(-.0296f, tintPlan.apply(base, .5f).tint, .001f)
         assertEquals(.1f, plan.apply(base, Float.NaN).warmth, .001f)
         assertEquals(base, EditHistory(base).commit(enhanced).undo().current)
         assertEquals(.1f, plan.apply(base.copy(film = Film.AMBER), .5f).warmth, .001f)
+        assertEquals(.1f, tintPlan.apply(base.copy(film = Film.AMBER), .5f).tint, .001f)
     }
 }

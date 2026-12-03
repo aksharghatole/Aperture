@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an adjustable tint control and an optional, reversible green/magenta correction when distributed low-chroma source pixels support it; preserve prior edit histories and withhold uncertain estimates.
+
 ## 0.3.11
 
 - Add an optional, reversible warmth correction to Auto Enhance when distributed low-chroma source pixels support it; show uncertainty and do not adjust ambiguous or strongly colored images.

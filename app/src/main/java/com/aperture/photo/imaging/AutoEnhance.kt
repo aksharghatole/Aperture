@@ -1,7 +1,8 @@
 package com.aperture.photo.imaging
 
 internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 0f,
-    val shadows: Float = 0f, val highlights: Float = 0f, val warmth: Float = 0f) {
+    val shadows: Float = 0f, val highlights: Float = 0f, val warmth: Float = 0f,
+    val tint: Float = 0f) {
     fun apply(base: Recipe, strength: Float): Recipe {
         val amount = strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
         if (amount == 0f) return base
@@ -10,7 +11,8 @@ internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 
             contrast = (base.contrast + contrast * amount).coerceIn(-.5f, .5f),
             shadows = (base.shadows + shadows * amount).coerceIn(-1f, 1f),
             highlights = (base.highlights + highlights * amount).coerceIn(-1f, 1f),
-            warmth = (base.warmth + if (base.film == Film.CLEAN) warmth * amount else 0f).coerceIn(-1f, 1f)
+            warmth = (base.warmth + if (base.film == Film.CLEAN) warmth * amount else 0f).coerceIn(-1f, 1f),
+            tint = (base.tint + if (base.film == Film.CLEAN) tint * amount else 0f).coerceIn(-1f, 1f)
         )
     }
 }
@@ -31,6 +33,7 @@ internal object AutoEnhance {
         val contrast = if (r.tonalSpan in 16..65 && r.meanLuma in 80..175 &&
             r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5) .08f else 0f
         val warmth = sourceReview?.neutralWarmthCorrection ?: 0f
-        return EnhancePlan(exposure, contrast, shadows, highlights, warmth)
+        val tint = sourceReview?.neutralTintCorrection ?: 0f
+        return EnhancePlan(exposure, contrast, shadows, highlights, warmth, tint)
     }
 }

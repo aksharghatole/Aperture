@@ -28,10 +28,11 @@ object PhotoRenderer {
         val gain = contrast * exposure
         val offset = 128f * (1f - contrast) + film.fade * 255f
         val warmth = film.warmth + recipe.warmth
+        val tint = recipe.tint
         saturation.postConcat(ColorMatrix(floatArrayOf(
-            gain, 0f, 0f, 0f, offset + warmth * 23f,
-            0f, gain, 0f, 0f, offset + warmth * 3f,
-            0f, 0f, gain, 0f, offset - warmth * 25f,
+            gain, 0f, 0f, 0f, offset + warmth * 23f - tint * 18f,
+            0f, gain, 0f, 0f, offset + warmth * 3f + tint * 36f,
+            0f, 0f, gain, 0f, offset - warmth * 25f - tint * 18f,
             0f, 0f, 0f, 1f, 0f
         )))
         return ColorMatrixColorFilter(saturation)

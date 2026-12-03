@@ -28,7 +28,8 @@ data class Recipe(
     val highlights: Float = 0f,
     val curves: RgbCurves = RgbCurves(),
     val grainIntensity: Float = 0f,
-    val grainSize: Float = 0f
+    val grainSize: Float = 0f,
+    val tint: Float = 0f
 )
 
 /** Use the capture look and keep the edited preview's geometry for a like-for-like comparison. */

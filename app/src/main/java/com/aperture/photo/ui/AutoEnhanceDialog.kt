@@ -77,8 +77,9 @@ internal fun AutoEnhanceDialog(source: Bitmap, base: Recipe, dismiss: () -> Unit
                             if (candidate.shadows != base.shadows) Text("Shadows lifted")
                             if (candidate.highlights != base.highlights) Text("Highlights reduced")
                             if (candidate.warmth != base.warmth) Text("Warmth corrected from possible neutral pixels")
+                            if (candidate.tint != base.tint) Text("Tint corrected from possible neutral pixels")
                         }
-                        Text("Small tonal suggestions use the current edit. The optional warmth estimate uses distributed low-chroma pixels from the source; intentional color casts can make it wrong and is omitted for non-Clean film recipes. Compare before and after. No missing source detail can be recovered. Film, crop and other edits stay intact.",
+                        Text("Small tonal suggestions use the current edit. Optional warmth and tint estimates use distributed low-chroma pixels from the source; intentional color casts can make them wrong and they are omitted for non-Clean film recipes. Compare before and after. No missing source detail can be recovered. Film, crop and other edits stay intact.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
