@@ -37,7 +37,8 @@ internal fun CameraShutterBar(
     onOpenLibrary: () -> Unit,
     onShutter: () -> Unit,
     onFlip: () -> Unit,
-    thumbnail: (@Composable () -> Unit)? = null
+    thumbnail: (@Composable () -> Unit)? = null,
+    steadyCountdown: Boolean = false
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val panelWidth = maxWidth
@@ -67,6 +68,7 @@ internal fun CameraShutterBar(
                     contentDescription = description
                     stateDescription = when {
                         busy -> "Taking photo"
+                        steadyArmed && steadyCountdown -> "1 second remaining"
                         steadyArmed -> "Armed"
                         countdown != null -> "$countdown seconds remaining"
                         ready -> "Ready"

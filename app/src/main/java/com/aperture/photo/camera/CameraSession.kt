@@ -39,6 +39,7 @@ import com.aperture.photo.imaging.PhotoRenderer
 import com.aperture.photo.imaging.Recipe
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
 internal class CameraSession(
@@ -514,7 +515,9 @@ internal class CameraSession(
         val targetX = x.coerceIn(0f, 1f)
         val targetY = y.coerceIn(0f, 1f)
         val point = view.meteringPointFactory.createPoint(targetX * view.width, targetY * view.height)
-        val afAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).build()
+        val afAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF)
+            .setAutoCancelDuration(FocusFeedback.CameraLockMillis, TimeUnit.MILLISECONDS)
+            .build()
         val aeAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).build()
         val autofocusSupported = runCatching {
             current.cameraInfo.isFocusMeteringSupported(afAction)
@@ -522,7 +525,8 @@ internal class CameraSession(
         val exposureMeteringSupported = runCatching {
             current.cameraInfo.isFocusMeteringSupported(aeAction)
         }.getOrDefault(false)
-        val requested = focusFeedback.request(targetX, targetY, autofocusSupported, exposureMeteringSupported)
+        val requested = focusFeedback.request(targetX, targetY, autofocusSupported, exposureMeteringSupported,
+            SystemClock.elapsedRealtime())
         onFocus(requested)
         if (!autofocusSupported && !exposureMeteringSupported) return
         try {
@@ -625,6 +629,23 @@ internal class CameraSession(
         } catch (_: Exception) {
             completed(false)
         }
+    }
+
+    fun takeSteadyPhoto(
+        file: File, reading: SceneReading, mode: ShootingMode, focusRequestId: Int, zoomRatio: Float,
+        completed: (Boolean) -> Unit
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        val currentZoom = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
+        if (closed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            activeCapabilities?.frameAnalysis != true || shootingMode != mode ||
+            view.display?.rotation != boundRotation || currentZoom != zoomRatio ||
+            view.previewStreamState.value != PreviewView.StreamState.STREAMING ||
+            !sceneFreshness.isCurrent(reading, now) || !focusFeedback.canAuthorizeCapture(focusRequestId, now)) {
+            completed(false)
+            return
+        }
+        takePhoto(file, completed)
     }
 
     private fun unbind() {

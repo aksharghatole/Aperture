@@ -57,4 +57,15 @@ class SteadinessTrackerTest {
         assertFalse(tracker.hasStaleSamples(200))
         assertTrue(tracker.hasStaleSamples(351))
     }
+
+    @Test fun recoveredSteadinessStillExposesMotionDuringCountdown() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        for (time in 0L..1_000L step 100) tracker.quiet(time)
+        assertTrue(tracker.stayedQuietSince(1_000))
+        tracker.sample(MotionChannel.ROTATION, 1_050, .5f, 0f, 0f)
+        for (time in 1_100L..2_000L step 100) tracker.quiet(time)
+        assertEquals(Steadiness.STEADY, tracker.status(2_000))
+        assertFalse(tracker.stayedQuietSince(1_000))
+    }
 }

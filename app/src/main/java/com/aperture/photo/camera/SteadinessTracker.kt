@@ -50,6 +50,9 @@ internal class SteadinessTracker {
     fun canCapture(armedAt: Long, now: Long, framingStable: Boolean, focusReady: Boolean): Boolean =
         framingStable && focusReady && sensorsReady(armedAt, now)
 
+    fun stayedQuietSince(since: Long): Boolean =
+        available && channels.values.all { channel -> channel.quietSince?.let { it <= since } == true }
+
     fun hasStaleSamples(now: Long): Boolean = channels.values.any { channel ->
         channel.last?.let { now < it || now - it > MaxGapMillis } == true
     }

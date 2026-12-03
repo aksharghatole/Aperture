@@ -76,6 +76,25 @@ class AccessibleCameraControlsTest {
         compose.onNodeWithContentDescription("Cancel auto capture").assertHasClickAction().assertIsDisplayed()
     }
 
+    @Test fun autoCountdownKeepsTheSameAccessibleCancelAction() {
+        val armed = mutableStateOf(true)
+        val counting = mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                CameraShutterBar(ready = true, busy = false, shutterEnabled = true,
+                    steadyArmed = armed.value, countdown = null, canFlip = false, flipEnabled = false,
+                    onOpenLibrary = {}, onShutter = { armed.value = false }, onFlip = {},
+                    steadyCountdown = counting.value)
+            }
+        }
+        val cancel = compose.onNodeWithContentDescription("Cancel auto capture")
+        cancel.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Armed"))
+        compose.runOnIdle { counting.value = true }
+        cancel.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 second remaining"))
+            .performClick()
+        compose.onNodeWithContentDescription("Shutter").assertHasClickAction()
+    }
+
     @Test fun visualFrameChangesDoNotChangeStableScreenReaderHint() {
         val visual = mutableStateOf("Rotate clockwise · 9°")
         val cue = mutableStateOf<CompositionCue?>(CompositionCue.CLOCKWISE)
