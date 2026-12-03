@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+
+## 0.3.10
+
 - Gate the opt-in one-shot auto capture on three fresh aligned framing samples, successful tap autofocus, and current motion-sensor evidence; cancel on stale sensor readings. Subject motion is not measured.
 
 ## 0.3.9
