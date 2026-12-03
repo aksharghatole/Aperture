@@ -30,7 +30,8 @@ data class Recipe(
     val grainIntensity: Float = 0f,
     val grainSize: Float = 0f,
     val tint: Float = 0f,
-    val noiseReduction: Float = 0f
+    val noiseReduction: Float = 0f,
+    val sharpening: Float = 0f
 )
 
 /** Use the capture look and keep the edited preview's geometry for a like-for-like comparison. */

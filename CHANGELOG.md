@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add manual, reversible Darkroom sharpening with local-range halo protection and a warning about noise and unrecoverable detail.
+
 ## 0.3.14
 
 - Add a manual, non-destructive edge-aware denoise control with scanline-bounded processing and memory estimates; preview warns that fine texture can soften.

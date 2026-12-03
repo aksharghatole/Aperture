@@ -56,6 +56,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Offer reversible warmth and tint corrections from sufficiently numerous, spatially distributed low-chroma source samples; withhold them on low-support or colorful images and disclose that intentional casts can look similar ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Add manual edge-aware denoise as a reversible recipe edit, stream four scanlines, account for their memory, and disclose possible fine-texture softening; no automatic noise diagnosis ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
+- [x] Add manual local-contrast sharpening with nearby-channel bounds to limit halos, export memory accounting, and clear warnings that noise may increase and missing detail is not restored ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
@@ -105,5 +106,5 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Cache recent thumbnails within a memory budget and restore the Library scroll position.
 
 - Add perspective, HSL, and color grading.
-- Add local adjustment masks, sharpening, and noise reduction. Explore Camera2 RAW capability and DNG decode and export on supported hardware.
+- Add local adjustment masks. Manual sharpening and noise reduction are available as reversible recipe edits. Explore Camera2 RAW capability and DNG decode and export on supported hardware.
 - Profile GPU processing, full-resolution memory use, and compatibility on Android 10+ devices.

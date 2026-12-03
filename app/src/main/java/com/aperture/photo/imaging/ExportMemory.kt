@@ -17,12 +17,13 @@ internal object ExportMemory {
         require(maxEdge == null || maxEdge > 0)
         val original = ImageSize(width, height)
         val requested = ExportPlan.create(original, recipe, maxEdge)
-        if (estimate(requested, recipe.noiseReduction > 0f) <= budget) return requested
+        val scanlinePasses = scanlinePasses(recipe)
+        if (estimate(requested, scanlinePasses) <= budget) return requested
 
         var edge = requested.output.longest
         while (edge > 1) {
             edge = (edge / 2).coerceAtLeast(1)
-            if (estimate(ExportPlan.create(original, recipe, edge), recipe.noiseReduction > 0f) <= budget) {
+            if (estimate(ExportPlan.create(original, recipe, edge), scanlinePasses) <= budget) {
                 throw ExportMemoryException(edge)
             }
         }
@@ -34,16 +35,20 @@ internal object ExportMemory {
 
     fun estimate(width: Int, height: Int, recipe: Recipe, sample: Int = 1): Long {
         val sampled = ImageSize(ceil(width.toDouble() / sample).toInt(), ceil(height.toDouble() / sample).toInt())
-        return estimate(ExportPlan.create(sampled, recipe, null), recipe.noiseReduction > 0f)
+        return estimate(ExportPlan.create(sampled, recipe, null), scanlinePasses(recipe))
     }
 
-    fun estimate(plan: ExportPlan, includeDenoiseRows: Boolean = false): Long {
+    private fun scanlinePasses(recipe: Recipe) =
+        (if (recipe.noiseReduction > 0f) 1 else 0) + (if (recipe.sharpening > 0f) 1 else 0)
+
+    fun estimate(plan: ExportPlan, scanlinePasses: Int = 0): Long {
+        require(scanlinePasses in 0..2)
         // Decoders can return 8-byte wide-gamut pixels. The render target uses ARGB_8888.
         val sampledPixels = plan.decode.width.toDouble() * plan.decode.height
         val workspace = (BaseWorkspaceBytes + sampledPixels * 4).coerceAtMost(MaxWorkspaceBytes.toDouble())
         // Denoising streams four scanlines instead of allocating another full-resolution bitmap.
-        val denoiseRows = if (includeDenoiseRows) plan.output.width.toLong() * 16L else 0L
+        val filterRows = plan.output.width.toLong() * 16L * scanlinePasses
         return (sampledPixels * 8 + plan.output.width.toDouble() * plan.output.height * 4 +
-            workspace + denoiseRows).toLong()
+            workspace + filterRows).toLong()
     }
 }
