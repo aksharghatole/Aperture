@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.14
+
 - Add a manual, non-destructive edge-aware denoise control with scanline-bounded processing and memory estimates; preview warns that fine texture can soften.
 
 ## 0.3.13
