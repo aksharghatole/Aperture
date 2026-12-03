@@ -62,6 +62,9 @@ import com.aperture.photo.camera.CameraOperatingMode
 import com.aperture.photo.camera.CameraCapabilities
 import com.aperture.photo.camera.CameraControlPolicy
 import com.aperture.photo.camera.ExposureRequestSource
+import com.aperture.photo.camera.CreativeIntention
+import com.aperture.photo.camera.CreativeIntentionEvidenceTracker
+import com.aperture.photo.camera.CreativeIntentionPolicy
 import com.aperture.photo.camera.ExposureCompensation
 import com.aperture.photo.camera.ExposureAssistMode
 import com.aperture.photo.camera.ExposureSuggestion
@@ -90,6 +93,7 @@ import com.aperture.photo.camera.Scene
 import com.aperture.photo.camera.SceneReading
 import kotlinx.coroutines.delay
 import com.aperture.photo.camera.ShootingMode
+import com.aperture.photo.camera.IntentionCameraCapabilities
 import com.aperture.photo.camera.VolumeShutterPolicy
 import com.aperture.photo.imaging.Film
 import com.aperture.photo.library.Photo
@@ -123,8 +127,12 @@ internal fun CameraScreen(
     val haptics = LocalHapticFeedback.current
     var granted by remember { mutableStateOf(cameraPermission(context)) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    var film by rememberSaveable { mutableStateOf(Film.CLEAN) }
     val cameraPreferences = remember(context) { context.getSharedPreferences("camera", Context.MODE_PRIVATE) }
+    var creativeIntention by remember(cameraPreferences) {
+        mutableStateOf(CreativeIntention.fromPreference(
+            cameraPreferences.getString(CreativeIntention.PreferenceKey, null)))
+    }
+    var film by rememberSaveable { mutableStateOf(creativeIntention.defaultFilm ?: Film.CLEAN) }
     var guide by remember {
         mutableStateOf(runCatching {
             CompositionGuide.valueOf(cameraPreferences.getString("composition_guide", CompositionGuide.AUTO.name)!!)
@@ -160,6 +168,8 @@ internal fun CameraScreen(
     val captureMessage = operations.captureMessage
     var retry by remember { mutableIntStateOf(0) }
     var session by remember { mutableStateOf<CameraSession?>(null) }
+    val intentionEvidenceTracker = remember(session, creativeIntention) { CreativeIntentionEvidenceTracker() }
+    var intentionEvidence by remember(intentionEvidenceTracker) { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(CameraZoom()) }
     var exposure by remember { mutableStateOf<ExposureCompensation?>(null) }
     var previewSettings by remember { mutableStateOf<PreviewSettings?>(null) }
@@ -185,15 +195,48 @@ internal fun CameraScreen(
     var assistMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val stability = remember(session, mode, zoom.ratio, exposure?.index, assistMode, autoArmed) { ExposureStability() }
     var suggestion by remember(stability) { mutableStateOf<ExposureSuggestion?>(null) }
+    val intentionCapabilities = IntentionCameraCapabilities(
+        exposureCompensationSupported = exposure?.supported,
+        tapFocusSupported = cameraCapabilities?.autofocusMetering
+    )
+    val intentionDecision = CreativeIntentionPolicy.resolve(
+        creativeIntention, film, intentionCapabilities, intentionEvidence)
     val assistAllowed = granted && ready && analysisAvailable && !busy && pendingShutter == null &&
         !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !assistUpdating && steadyShot == null
-    val suggestedIndex = suggestion?.let { SmartExposure.target(it, exposure) }
+        && intentionDecision.exposureCompensationAdviceAllowed
+    val suggestedIndex = suggestion?.takeIf { intentionDecision.exposureCompensationAdviceAllowed }
+        ?.let { SmartExposure.target(it, exposure) }
+
+    LaunchedEffect(intentionEvidenceTracker, reading, creativeIntention) {
+        intentionEvidence = intentionEvidenceTracker.update(
+            creativeIntention, reading, SystemClock.elapsedRealtime())
+    }
+
+    fun selectCreativeIntention(next: CreativeIntention) {
+        if (creativeIntention == next) return
+        creativeIntention = next
+        cameraPreferences.edit().putString(CreativeIntention.PreferenceKey, next.name).apply()
+        steadyShot = null
+        autoArmed = false
+        assistUpdating = false
+        exposureRequestId++
+        session?.invalidateExposureRequests()
+        stability.clear()
+        suggestion = null
+        intentionEvidenceTracker.clear()
+        intentionEvidence = false
+        val decision = CreativeIntentionPolicy.resolve(next, film, intentionCapabilities, false)
+        if (film != decision.recipe.film) film = decision.recipe.film
+        operations.clearCaptureMessage()
+    }
 
     fun selectCameraOperatingMode(next: CameraOperatingMode) {
         if (cameraOperatingMode == next) return
         cameraOperatingMode = next
         session?.setOperatingMode(next)
         cameraPreferences.edit().putString(CameraOperatingMode.PreferenceKey, next.name).apply()
+        exposureRequestId++
+        assistUpdating = false
         steadyShot = null
         stability.clear()
         suggestion = null
@@ -204,18 +247,22 @@ internal fun CameraScreen(
         val active = session
         val current = exposure
         if (active == null || current?.supported != true || current.index == 0) {
-            autoArmed = ready && analysisAvailable
+            autoArmed = ready && analysisAvailable && intentionDecision.exposureCompensationAdviceAllowed
             return
         }
         if (!CameraControlPolicy.allowsExposureChange(next, current.supported, autoCorrectionArmed = false,
                 source = ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO)) return
         assistUpdating = true
         exposureError = false
+        val requestId = ++exposureRequestId
+        val selectedIntention = creativeIntention
         active.setExposureCompensationIndex(0, ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO) { success ->
-            if (session === active && cameraOperatingMode == next) {
+            if (requestId == exposureRequestId && session === active && cameraOperatingMode == next &&
+                creativeIntention == selectedIntention) {
                 assistUpdating = false
                 exposureError = !success
-                autoArmed = success && ready && analysisAvailable
+                autoArmed = success && ready && analysisAvailable &&
+                    intentionDecision.exposureCompensationAdviceAllowed
                 assistMessage = if (success) null else "Could not reset manual exposure. Use Pro controls."
             }
         }
@@ -276,14 +323,16 @@ internal fun CameraScreen(
             suggestedIndex?.let { applyExposureAdvice(it) }
         }
     }
-    LaunchedEffect(session, ready, cameraOperatingMode) {
+    LaunchedEffect(session, ready, cameraOperatingMode, creativeIntention,
+        intentionEvidence, analysisAvailable, intentionDecision.exposureCompensationAdviceAllowed) {
         if (!ready) {
             if (assistUpdating) exposureRequestId++
             assistUpdating = false
             autoArmed = false
             assistMessage = null
-        } else if (cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO && analysisAvailable) {
-            autoArmed = true
+        } else {
+            autoArmed = cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO &&
+                analysisAvailable && intentionDecision.exposureCompensationAdviceAllowed
         }
     }
     val steadyAllowed = granted && ready && !busy && !assistUpdating && !autoArmed &&
@@ -338,6 +387,9 @@ internal fun CameraScreen(
     }
     fun changeMode(next: ShootingMode) {
         if (mode != next) {
+            exposureRequestId++
+            assistUpdating = false
+            session?.invalidateExposureRequests()
             steadyShot = null
             reading = null
             autoArmed = false
@@ -515,6 +567,7 @@ internal fun CameraScreen(
                             connection.setFilm(film)
                             connection.shootingMode = mode
                             connection.sceneAssist = sceneAssist
+                            connection.portraitDetectionEnabled = creativeIntention == CreativeIntention.PORTRAIT
                         }
                     }
                 }
@@ -638,6 +691,18 @@ internal fun CameraScreen(
                     }, label = { Text(item.title) })
                 }
             }
+            Text("Creative intention", style = MaterialTheme.typography.titleSmall)
+            CreativeIntentionPicker(selected = creativeIntention, enabled = !busy && pendingShutter == null,
+                onSelect = ::selectCreativeIntention, modifier = Modifier.fillMaxWidth())
+            Text(intentionDecision.status, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            intentionDecision.suggestedMode?.takeIf { it != mode }?.let { suggestedMode ->
+                TextButton(enabled = ready && !busy && pendingShutter == null,
+                    onClick = { changeMode(suggestedMode) }) {
+                    Text("Use ${suggestedMode.title} framing")
+                }
+            }
+            Text("Shooting mode", style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Scene suggestions", style = MaterialTheme.typography.titleSmall)
@@ -697,7 +762,12 @@ internal fun CameraScreen(
                 Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodySmall)
             }
-            FilmPicker(film) { steadyShot = null; film = it; operations.clearCaptureMessage() }
+            FilmPicker(film) {
+                steadyShot = null
+                selectCreativeIntention(CreativeIntention.ANALOG)
+                film = it
+                operations.clearCaptureMessage()
+            }
             Text("Camera mode", style = MaterialTheme.typography.titleSmall)
             CameraOperatingModePicker(cameraOperatingMode,
                 enabled = ready && !busy && pendingShutter == null && !assistUpdating,

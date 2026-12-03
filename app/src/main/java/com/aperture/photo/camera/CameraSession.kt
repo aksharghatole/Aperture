@@ -83,6 +83,7 @@ internal class CameraSession(
     private var film = Film.CLEAN
     @Volatile var shootingMode = ShootingMode.STREET
     @Volatile var sceneAssist = false
+    @Volatile var portraitDetectionEnabled = false
 
     private val lifecycleObserver = LifecycleEventObserver { _, event ->
         if (event == Lifecycle.Event.ON_PAUSE) invalidateRequestsForPause()
@@ -158,10 +159,11 @@ internal class CameraSession(
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
             val analysisUseCase = ImageAnalysis.Builder().setTargetRotation(rotation)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist }) { mode, assist, scene ->
+            val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist }, { portraitDetectionEnabled }) { mode, assist, portrait, scene ->
                 main.execute {
                     if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                         analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
+                        portrait == portraitDetectionEnabled &&
                         view.display?.rotation == rotation) onScene(scene)
                 }
             }
@@ -209,6 +211,10 @@ internal class CameraSession(
     fun setOperatingMode(mode: CameraOperatingMode) {
         if (operatingMode == mode) return
         operatingMode = mode
+        invalidateExposureRequests()
+    }
+
+    fun invalidateExposureRequests() {
         exposureRequestGeneration++
     }
 
