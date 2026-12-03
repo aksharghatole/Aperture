@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.13
+
 - Give Darkroom curve sliders spoken labels and current-value announcements, with keyboard/semantics progress regression coverage.
 
 ## 0.3.12
