@@ -49,6 +49,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Cache active-lens camera capabilities and gate supported controls at the session boundary; invalidate outstanding control callbacks on mode/lifecycle/rebind changes and expire scene evidence after 800 ms. Physical camera verification remains open in [#114](https://github.com/aksharghatole/Aperture/issues/114).
 - Complete physical-device validation for native 3A, focus/metering, flash/torch, and preview-to-capture consistency ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 - [x] Evaluate a scene-trained Places365 candidate and document why its 22.8 MB asset and non-Android-10 benchmark are not sufficient for adoption ([evaluation](docs/scene-recognition-model-evaluation.md)).
+- [x] Preserve native face-detector confidence in scene readings and reject Portrait suggestions without valid threshold-passing confidence.
 - Expand offline scene recognition with an Android 10-budgeted, redistributable model, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).

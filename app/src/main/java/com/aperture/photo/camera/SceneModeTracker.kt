@@ -8,8 +8,12 @@ internal enum class SceneModeSuggestion(val mode: ShootingMode, val reason: Stri
 /** Conservative suggestions, not general object recognition or automatic mode switching. */
 internal object SceneModePolicy {
     fun classify(scene: Scene): SceneModeSuggestion? {
-        if (scene.portraitEyes != null || scene.portraitGroup != null)
+        val portraitThreshold = if (scene.portraitGroup != null) PortraitFraming.MinGroupConfidence
+            else PortraitFraming.MinSingleConfidence
+        if ((scene.portraitEyes != null || scene.portraitGroup != null) &&
+            scene.portraitConfidence?.let { it.isFinite() && it in portraitThreshold..1f } == true) {
             return SceneModeSuggestion.PEOPLE
+        }
         if (scene.brightness in 0..55 && scene.shadowFraction in .65f..1f &&
             scene.highlightFraction in 0f..0.12f)
             return SceneModeSuggestion.DIM

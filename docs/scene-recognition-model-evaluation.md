@@ -17,7 +17,7 @@ The model is semantically relevant and offline, but it is too large to adopt wit
 
 ## Current behavior and safeguards
 
-The shipped analyzer remains deliberately narrow: frontal-face evidence comes from Android's local face detector, and dim-light evidence comes from measured preview luma. Luma heuristics are not scene recognition. Suggestions require three fresh, consistent samples and explicit photographer confirmation; there are no landscape, architecture, food, macro, street, action, pet, backlight, or document labels yet.
+The shipped analyzer remains deliberately narrow: frontal-face evidence comes from Android's local face detector, and dim-light evidence comes from measured preview luma. The native detector's confidence now travels with face readings and the Portrait suggestion is rejected if that confidence is absent, invalid, or below the detector's single-face/group threshold. Luma heuristics are not scene recognition. Suggestions require three fresh, consistent samples and explicit photographer confirmation; there are no landscape, architecture, food, macro, street, action, pet, backlight, or document labels yet.
 
 ## Requirements for the next candidate
 

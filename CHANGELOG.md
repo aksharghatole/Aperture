@@ -34,6 +34,8 @@
 - Gate exposure requests by the active operating mode and request source so Auto evidence, Guided confirmation, Pro controls, and the return-to-Auto reset cannot authorize each other's changes.
 
 ## Unreleased
+- Preserve native face-detector confidence through scene analysis and require valid confidence above the existing single-face or group threshold before offering Portrait mode.
+
 - Added library shot comparison for 2–6 selected photos, with original previews, tonal measurements and a candidate only when coarse layouts match and extreme tones clearly improve. No automatic deletion or changes.
 
 - Adapted camera shutter actions to narrow layouts and exposed stable, throttled screen-reader framing hints without duplicating app voice cues.
