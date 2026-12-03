@@ -34,7 +34,8 @@ internal fun AutoEnhanceDialog(source: Bitmap, base: Recipe, dismiss: () -> Unit
                     (source.width * scale).roundToInt().coerceAtLeast(1),
                     (source.height * scale).roundToInt().coerceAtLeast(1), true)
                 val baseline = PhotoRenderer.render(small, base)
-                EnhancementInput(small, baseline, AutoEnhance.propose(samplePhotoReview(baseline)))
+                EnhancementInput(small, baseline,
+                    AutoEnhance.propose(samplePhotoReview(baseline), samplePhotoReview(small)))
             }
         }
     }
@@ -75,8 +76,9 @@ internal fun AutoEnhanceDialog(source: Bitmap, base: Recipe, dismiss: () -> Unit
                             if (candidate.contrast != base.contrast) Text("Contrast adjusted")
                             if (candidate.shadows != base.shadows) Text("Shadows lifted")
                             if (candidate.highlights != base.highlights) Text("Highlights reduced")
+                            if (candidate.warmth != base.warmth) Text("Warmth corrected from possible neutral pixels")
                         }
-                        Text("A small tonal correction based on the preview. It cannot recover missing source detail. Film, crop, color and other edits stay intact.",
+                        Text("Small tonal suggestions use the current edit. The optional warmth estimate uses distributed low-chroma pixels from the source; intentional color casts can make it wrong and is omitted for non-Clean film recipes. Compare before and after. No missing source detail can be recovered. Film, crop and other edits stay intact.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

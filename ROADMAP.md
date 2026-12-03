@@ -54,6 +54,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - [x] Gate the opt-in one-shot capture on three fresh, aligned framing samples, successful tap autofocus, and continuing gyroscope/linear-acceleration steadiness; subject motion remains unavailable ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
+- [x] Offer a reversible warmth-only correction from sufficiently numerous, spatially distributed low-chroma source samples; withhold it on low-support, colorful, or ambiguous images ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.

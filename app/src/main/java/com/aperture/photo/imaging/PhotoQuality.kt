@@ -6,7 +6,9 @@ import kotlin.math.roundToInt
 internal data class PhotoReview(
     val sampleCount: Int, val meanLuma: Int, val nearBlackPercent: Int,
     val nearWhitePercent: Int, val channelClippingPercent: Int,
-    val tonalSpan: Int, val detailPercent: Int?, val findings: List<String>
+    val tonalSpan: Int, val detailPercent: Int?, val findings: List<String>,
+    /** Conservative warmth adjustment inferred from distributed low-chroma source pixels. */
+    val neutralWarmthCorrection: Float? = null
 )
 
 /** Measurements of a bounded, evenly sampled rendered preview, not the original sensor data.
@@ -21,6 +23,9 @@ internal object PhotoQuality {
         var dark = 0
         var bright = 0
         var clipped = 0
+        var neutralSamples = 0
+        val neutralWarmthHistogram = IntArray(49)
+        val neutralRegions = BooleanArray(16)
         for ((index, pixel) in pixels.withIndex()) {
             // Ignore translucent pixels rather than assuming a compositing background.
             if (pixel ushr 24 != 255) continue
@@ -35,6 +40,15 @@ internal object PhotoQuality {
             if (y <= 5) dark++
             if (y >= 250) bright++
             if (maxOf(r, g, b) >= 250) clipped++
+            val spread = maxOf(r, g, b) - minOf(r, g, b)
+            val warmthDelta = r - b
+            if (y in 48..220 && spread <= NeutralSpread && warmthDelta in -24..24) {
+                neutralSamples++
+                neutralWarmthHistogram[warmthDelta + 24]++
+                val x = index % width
+                val py = index / width
+                neutralRegions[(py * 4 / height) * 4 + (x * 4 / width)] = true
+            }
         }
         if (count < 64) return null
         fun percent(n: Int, d: Int = count) = (100.0 * n / d).roundToInt()
@@ -65,6 +79,8 @@ internal object PhotoQuality {
         val black = percent(dark)
         val white = percent(bright)
         val channels = percent(clipped)
+        val neutralWarmth = estimateNeutralWarmth(neutralWarmthHistogram, neutralSamples,
+            count, neutralRegions)
         val findings = buildList {
             if (black >= 10) add("Many sampled pixels are near black. Inspect shadows; try a small exposure increase if detail matters.")
             if (white >= 10) add("Many sampled pixels are near white. Inspect highlights; reducing exposure may help remaining detail but cannot recover lost source detail.")
@@ -73,8 +89,34 @@ internal object PhotoQuality {
             if (mean >= 195 && white < 10) add("The preview is predominantly bright. Check whether this suits the subject.")
             if (span <= 45) add("The tonal range is narrow. Consider a gentle contrast change if the image feels flat.")
             if (detail != null && detail < 3) add("Few strong transitions are visible at this sample scale. Zoom in to inspect focus; smooth subjects and intentional softness can also produce this result.")
+            if (neutralWarmth != null) add("Distributed low-chroma pixels show a possible mild color cast; intentional color can produce this pattern.")
             if (isEmpty()) add("No strong tonal or low-detail warning from these samples. Inspect the photo at higher zoom before exporting.")
         }
-        return PhotoReview(count, mean, black, white, channels, span, detail, findings)
+        return PhotoReview(count, mean, black, white, channels, span, detail, findings, neutralWarmth)
     }
+
+    private fun estimateNeutralWarmth(
+        histogram: IntArray, sampleCount: Int, totalCount: Int, regions: BooleanArray
+    ): Float? {
+        if (sampleCount < maxOf(MinNeutralSamples, (totalCount * MinNeutralFraction).toInt())) return null
+        if (regions.count { it } < MinNeutralRegions) return null
+        val target = (sampleCount - 1) / 2
+        var cumulative = 0
+        var median = 0
+        for (index in histogram.indices) {
+            cumulative += histogram[index]
+            if (cumulative > target) { median = index - 24; break }
+        }
+        if (kotlin.math.abs(median) !in MinCastDelta..MaxCastDelta) return null
+        return (-median / WarmthChannelDelta).coerceIn(-MaxWarmthCorrection, MaxWarmthCorrection)
+    }
+
+    private const val NeutralSpread = 24
+    private const val MinNeutralSamples = 48
+    private const val MinNeutralFraction = .04
+    private const val MinNeutralRegions = 4
+    private const val MinCastDelta = 4
+    private const val MaxCastDelta = 20
+    private const val WarmthChannelDelta = 50f
+    private const val MaxWarmthCorrection = .3f
 }
