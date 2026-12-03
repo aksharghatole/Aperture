@@ -60,6 +60,7 @@ import com.aperture.photo.camera.CameraFlashMode
 import com.aperture.photo.camera.CameraFlashState
 import com.aperture.photo.camera.CameraOperatingMode
 import com.aperture.photo.camera.CameraCapabilities
+import com.aperture.photo.camera.HdrState
 import com.aperture.photo.camera.CameraControlPolicy
 import com.aperture.photo.camera.ExposureRequestSource
 import com.aperture.photo.camera.CreativeIntention
@@ -181,6 +182,7 @@ internal fun CameraScreen(
     var focusFeedback by remember { mutableStateOf<FocusFeedback?>(null) }
     var flashState by remember { mutableStateOf<CameraFlashState?>(null) }
     var cameraCapabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
+    var hdrState by remember { mutableStateOf(HdrState()) }
     var pendingShutter by remember { mutableStateOf<PendingShutter?>(null) }
     var timerRequestId by remember { mutableIntStateOf(0) }
     var analysisAvailable by remember { mutableStateOf(false) }
@@ -570,7 +572,7 @@ internal fun CameraScreen(
                             { next -> previewSettings = next?.takeIf {
                                 ready && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                                     it.fresh(SystemClock.elapsedRealtime())
-                            } }, { cameraCapabilities = it })
+                            } }, { cameraCapabilities = it }, { hdrState = it })
                         connection.setOperatingMode(cameraOperatingMode)
                         session = connection
                         onDispose {
@@ -634,6 +636,12 @@ internal fun CameraScreen(
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
                         Modifier.matchParentSize().then(viewfinderGestures))
                     focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
+                    if (hdrState.active) {
+                        Text("HDR", color = Color.White, fontSize = 12.sp,
+                            modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                                .background(Color.Black.copy(alpha = .75f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
                     if (diagnosticsEnabled && analysisAvailable) {
                         ExposureDiagnosticsOverlay(scene?.exposureDiagnostics,
                             Modifier.align(Alignment.TopEnd).padding(10.dp))
@@ -790,17 +798,22 @@ internal fun CameraScreen(
             }
             Text("Camera mode", style = MaterialTheme.typography.titleSmall)
             CameraOperatingModePicker(cameraOperatingMode,
-                enabled = ready && !busy && pendingShutter == null && !assistUpdating,
+                enabled = ready && !hdrState.active && !busy && pendingShutter == null && !assistUpdating,
                 onSelect = ::selectCameraOperatingMode)
-            Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
-            if (cameraOperatingMode == CameraOperatingMode.PRO) {
+            if (!hdrState.active) Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
+            HdrControl(hdrState, ready, !busy && pendingShutter == null && steadyShot == null &&
+                !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject) { enabled ->
+                operations.clearCaptureMessage()
+                session?.setHdrEnabled(enabled)
+            }
+            if (cameraOperatingMode == CameraOperatingMode.PRO && !hdrState.active) {
                 Text(cameraCapabilities?.proControlSummary() ?: "Checking the active lens capabilities…",
                     style = MaterialTheme.typography.bodySmall)
                 cameraCapabilities?.hardwareSummary()?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (assistMode != ExposureAssistMode.MANUAL) {
+            if (assistMode != ExposureAssistMode.MANUAL && !hdrState.active) {
                 Text(when {
                     !analysisAvailable -> "Scene analysis unavailable on this lens."
                     !ready -> "Waiting for the camera."
@@ -966,7 +979,7 @@ internal fun CameraScreen(
             if (exposureError) {
                 Text("Camera exposure update failed.", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
             }
-            TextButton(enabled = ready && !busy && pendingShutter == null && !aligningReference && !markingSubject,
+            TextButton(enabled = ready && !hdrState.active && !busy && pendingShutter == null && !aligningReference && !markingSubject,
                 onClick = { steadyShot = null; session?.focus(.5f, .5f) }) { Text("Focus center") }
             TextButton(modifier = Modifier.semantics {
                 stateDescription = if (volumeShutterEnabled) "On" else "Off"
