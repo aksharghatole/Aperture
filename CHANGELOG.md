@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+
+## 0.3.11
+
 - Add an optional, reversible warmth correction to Auto Enhance when distributed low-chroma source pixels support it; show uncertainty and do not adjust ambiguous or strongly colored images.
 
 ## 0.3.10
