@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.15
+
 - Add manual, reversible Darkroom sharpening with local-range halo protection and a warning about noise and unrecoverable detail.
 
 ## 0.3.14
