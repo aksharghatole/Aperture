@@ -48,7 +48,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Add persisted creative intentions with reversible film recipes, capability-gated exposure advice, stable evidence for Portrait and Night, explicit framing suggestions, and stale-request cancellation on switches ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
 - [x] Cache active-lens camera capabilities and gate supported controls at the session boundary; invalidate outstanding control callbacks on mode/lifecycle/rebind changes and expire scene evidence after 800 ms. Physical camera verification remains open in [#114](https://github.com/aksharghatole/Aperture/issues/114).
 - Complete physical-device validation for native 3A, focus/metering, flash/torch, and preview-to-capture consistency ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
-- Expand offline scene recognition with licensed models, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
+- [x] Evaluate a scene-trained Places365 candidate and document why its 22.8 MB asset and non-Android-10 benchmark are not sufficient for adoption ([evaluation](docs/scene-recognition-model-evaluation.md)).
+- Expand offline scene recognition with an Android 10-budgeted, redistributable model, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
