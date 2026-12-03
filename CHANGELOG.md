@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7
+
+- Add persisted Natural, Cinematic, Action, Detail, Portrait, Night, and Analog intentions with reversible film recipes, explicit shooting-mode suggestions, capability-gated exposure guidance, and stable offline evidence for Portrait and Night. Unsupported physical controls remain under native camera automation.
+
 ## 0.3.6
 
 - Offer a direct post-capture route to the reversible Auto Enhance preview in Darkroom, with explicit Apply or Cancel and no automatic change to the original.

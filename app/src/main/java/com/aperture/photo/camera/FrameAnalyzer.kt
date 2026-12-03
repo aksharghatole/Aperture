@@ -8,11 +8,13 @@ internal class FrameAnalyzer(
     private val mirrored: Boolean,
     private val shootingMode: () -> ShootingMode,
     private val sceneAssist: () -> Boolean,
-    private val onScene: (ShootingMode, Boolean, SceneReading?) -> Unit
+    private val portraitDetectionEnabled: () -> Boolean,
+    private val onScene: (ShootingMode, Boolean, Boolean, SceneReading?) -> Unit
 ) : ImageAnalysis.Analyzer {
     private var lastFrame = 0L
     private var previousMode: ShootingMode? = null
     private var previousAssist = false
+    private var previousPortraitDetection = false
     private val samples = IntArray(Size * Size)
     private val detailTracker = DetailTracker()
     private val faceTracker = PortraitTracker()
@@ -21,11 +23,13 @@ internal class FrameAnalyzer(
     override fun analyze(image: ImageProxy) {
         val mode = shootingMode()
         val assist = sceneAssist()
+        val portraitDetection = portraitDetectionEnabled()
         try {
             val now = SystemClock.elapsedRealtime()
-            val detectFaces = mode == ShootingMode.PORTRAIT || assist
+            val detectFaces = mode == ShootingMode.PORTRAIT || assist || portraitDetection
             val interval = if (detectFaces) 350 else 200
-            val changed = mode != previousMode || assist != previousAssist
+            val changed = mode != previousMode || assist != previousAssist ||
+                portraitDetection != previousPortraitDetection
             if (!changed && now - lastFrame < interval) return
             if (now - lastFrame >= SceneReading.MaxAgeMillis || changed) {
                 detailTracker.update(null)
@@ -34,6 +38,7 @@ internal class FrameAnalyzer(
             lastFrame = now
             previousMode = mode
             previousAssist = assist
+            previousPortraitDetection = portraitDetection
             val crop = image.cropRect
             val plane = image.planes.firstOrNull()
             val frame = plane?.let {
@@ -41,7 +46,7 @@ internal class FrameAnalyzer(
                     crop.left, crop.top, crop.right, crop.bottom, image.imageInfo.rotationDegrees)
             }
             if (frame == null || !frame.isValid) {
-                invalidate(mode, assist)
+                invalidate(mode, assist, portraitDetection)
                 return
             }
             for (y in 0 until Size) {
@@ -55,18 +60,18 @@ internal class FrameAnalyzer(
             } else null
             val tracked = scene.copy(focus = detailTracker.update(scene.focus), portraitEyes = portrait?.eyes,
                 portraitGroup = portrait?.group)
-            onScene(mode, assist, SceneReading(tracked, now))
+            onScene(mode, assist, portraitDetection, SceneReading(tracked, now))
         } catch (_: RuntimeException) {
-            invalidate(mode, assist)
+            invalidate(mode, assist, portraitDetection)
         } finally {
             image.close()
         }
     }
 
-    private fun invalidate(mode: ShootingMode, assist: Boolean) {
+    private fun invalidate(mode: ShootingMode, assist: Boolean, portraitDetection: Boolean) {
         detailTracker.update(null)
         faceTracker.update(null)
-        onScene(mode, assist, null)
+        onScene(mode, assist, portraitDetection, null)
     }
 
     private companion object { const val Size = 40 }

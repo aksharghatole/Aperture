@@ -45,9 +45,9 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Invalidate pending focus, exposure, and flash results when the camera screen pauses; suppress delayed scene/settings callbacks while backgrounded.
 - [x] Show observed exposure/zoom ranges and Camera2 manual-sensor/white-balance metadata without presenting those hardware capabilities as active manual controls.
 - [x] Offer a post-capture shortcut to a reversible Auto Enhance preview for the newly saved photo.
+- [x] Add persisted creative intentions with reversible film recipes, capability-gated exposure advice, stable evidence for Portrait and Night, explicit framing suggestions, and stale-request cancellation on switches ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
 - Unify native 3A, focus/metering, capability discovery and settings arbitration ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 - Expand offline scene recognition with licensed models, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
-- Add creative-intention recipes that change only reversible processing and supported capture strategy ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
