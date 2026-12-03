@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SceneModeTrackerTest {
     private val dim = Scene(40, .8f, .03f, null)
-    private val face = dim.copy(portraitEyes = FocusRegion(.4f, .3f))
+    private val face = dim.copy(portraitEyes = FocusRegion(.4f, .3f), portraitConfidence = .8f)
     private val mixed = dim.copy(highlightFraction = .25f)
     private val normal = Scene(125, .15f, .05f, null)
 
@@ -16,6 +16,23 @@ class SceneModeTrackerTest {
         assertNull(SceneModePolicy.classify(mixed))
         assertNull(SceneModePolicy.classify(normal))
         assertNull(SceneModePolicy.classify(normal.copy(focus = FocusRegion(.5f,.5f))))
+    }
+
+    @Test fun portraitSuggestionRequiresTheNativeDetectorConfidence() {
+        val portrait = normal.copy(portraitEyes = FocusRegion(.4f, .3f))
+        assertNull(SceneModePolicy.classify(portrait))
+        assertNull(SceneModePolicy.classify(portrait.copy(portraitConfidence = .64f)))
+        assertNull(SceneModePolicy.classify(portrait.copy(portraitConfidence = Float.NaN)))
+        assertNull(SceneModePolicy.classify(portrait.copy(portraitConfidence = Float.POSITIVE_INFINITY)))
+        assertEquals(SceneModeSuggestion.PEOPLE,
+            SceneModePolicy.classify(portrait.copy(portraitConfidence = .65f)))
+
+        val group = normal.copy(portraitEyes = null,
+            portraitGroup = PortraitGroup(.2f, .2f, .8f, .8f, FocusRegion(.5f, .4f)),
+            portraitConfidence = .74f)
+        assertNull(SceneModePolicy.classify(group))
+        assertEquals(SceneModeSuggestion.PEOPLE,
+            SceneModePolicy.classify(group.copy(portraitConfidence = .75f)))
     }
 
     @Test fun requiresFreshDistinctConsistentSamples() {

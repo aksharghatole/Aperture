@@ -20,16 +20,22 @@ data class PortraitGroup internal constructor(
 
 internal data class DetectedEyes(val confidence: Float, val x: Float, val y: Float, val spanX: Float, val spanY: Float)
 
-internal data class PortraitReading(val eyes: FocusRegion? = null, val group: PortraitGroup? = null)
+internal data class PortraitReading(
+    val eyes: FocusRegion? = null,
+    val group: PortraitGroup? = null,
+    val confidence: Float
+)
 
 internal object PortraitFraming {
     const val MaxGroupSize = 4
     const val EdgeMargin = .025f
+    const val MinSingleConfidence = .65f
+    const val MinGroupConfidence = .75f
 
     fun validate(detected: List<DetectedEyes>, mirrored: Boolean): List<DetectedEyes>? {
         if (detected.size !in 1..MaxGroupSize) return null
         val isGroup = detected.size > 1
-        val minConfidence = if (isGroup) .75f else .65f
+        val minConfidence = if (isGroup) MinGroupConfidence else MinSingleConfidence
         if (detected.any { eye ->
             eye.confidence !in minConfidence..1f || eye.x !in 0f..1f || eye.y !in 0f..1f ||
                 eye.spanX !in 0.035f..0.65f || !eye.spanY.isFinite() || eye.spanY <= 0f ||
@@ -73,14 +79,14 @@ internal class PortraitTracker {
         if (measured == null || measured.size < 2) {
             groupStreak = 0
             return measured?.singleOrNull()?.let { single.update(FocusRegion(it.x, it.y)) }?.let {
-                PortraitReading(eyes = it)
+                PortraitReading(eyes = it, confidence = measured.single().confidence)
             }
         }
         groupStreak = if (last != null && sameGroup(last, measured)) {
             (groupStreak + 1).coerceAtMost(RequiredFrames)
         } else 1
         return if (groupStreak == RequiredFrames) PortraitFraming.groupBounds(measured)?.let {
-            PortraitReading(group = it)
+            PortraitReading(group = it, confidence = measured.minOf(DetectedEyes::confidence))
         } else null
     }
 

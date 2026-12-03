@@ -35,7 +35,9 @@ data class Scene(
     val focus: FocusRegion?,
     val portraitEyes: FocusRegion? = null,
     val exposureDiagnostics: ExposureDiagnostics? = null,
-    val portraitGroup: PortraitGroup? = null
+    val portraitGroup: PortraitGroup? = null,
+    /** Native face-detector confidence for the evidence above; null when no face was accepted. */
+    val portraitConfidence: Float? = null
 )
 
 /** Finds a dominant cluster of detail in the preview. This is not object recognition. */
