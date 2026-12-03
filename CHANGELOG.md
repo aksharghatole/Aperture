@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give Darkroom curve sliders spoken labels and current-value announcements, with keyboard/semantics progress regression coverage.
+
 ## 0.3.12
 
 - Add an adjustable tint control and an optional, reversible green/magenta correction when distributed low-chroma source pixels support it; preserve prior edit histories and withhold uncertain estimates.

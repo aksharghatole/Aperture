@@ -15,6 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.aperture.photo.imaging.RgbCurves
 import com.aperture.photo.imaging.ToneCurve
@@ -86,7 +89,11 @@ internal fun EditorCurves(
 }
 
 @Composable
-private fun CurveSlider(label: String, value: Int, change: (Int) -> Unit) {
+internal fun CurveSlider(label: String, value: Int, change: (Int) -> Unit) {
     Text("$label $value", style = MaterialTheme.typography.labelMedium)
-    Slider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) }, valueRange = 0f..255f)
+    Slider(value = value.toFloat(), onValueChange = { change(it.roundToInt()) }, valueRange = 0f..255f,
+        modifier = Modifier.semantics {
+            contentDescription = label
+            stateDescription = value.toString()
+        })
 }
