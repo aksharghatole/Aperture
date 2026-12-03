@@ -13,12 +13,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.aperture.photo.ui.LabeledEditSlider
+import com.aperture.photo.ui.CurveSlider
 import com.aperture.photo.ui.ScreenHeader
+import kotlin.math.roundToInt
 import org.junit.Rule
 import org.junit.Test
 
@@ -54,5 +57,21 @@ class AccessibleControlsTest {
         slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         compose.onNodeWithText("Exposure · " + String.format(java.util.Locale.getDefault(), "%.2f", 1f))
             .assertIsDisplayed()
+    }
+
+    @Test fun curveSlidersExposeChannelValueAndProgressAction() {
+        compose.setContent {
+            MaterialTheme {
+                var value by remember { mutableFloatStateOf(128f) }
+                CurveSlider("Midtone", value.roundToInt()) { value = it.toFloat() }
+            }
+        }
+        val slider = compose.onNodeWithContentDescription("Midtone")
+        slider.assertIsDisplayed()
+        slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "128"))
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(200f) }
+        compose.onNodeWithContentDescription("Midtone")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "200"))
+        compose.onNodeWithText("Midtone 200").assertIsDisplayed()
     }
 }
