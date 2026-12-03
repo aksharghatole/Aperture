@@ -114,7 +114,8 @@ internal fun CameraScreen(
     reference: CameraReferenceState,
     latest: Photo?,
     onVolumeShutterChanged: (((() -> Boolean)?) -> Unit),
-    openLibrary: () -> Unit
+    openLibrary: () -> Unit,
+    onOpenLatestCaptureEnhance: (Photo) -> Unit = {}
 ) {
     val library = operations.library
     val context = LocalContext.current
@@ -595,6 +596,13 @@ internal fun CameraScreen(
                             announceStatus = captureMessage != null && !markingSubject && steadyShot == null,
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .75f))
                                 .padding(horizontal = 14.dp, vertical = 8.dp))
+                        val capturedPhoto = operations.latestCapturedPhoto
+                        if (captureMessage == "Photo saved to library" && capturedPhoto != null) {
+                            TextButton(onClick = {
+                                operations.clearCaptureMessage()
+                                onOpenLatestCaptureEnhance(capturedPhoto)
+                            }) { Text("Review enhancement") }
+                        }
                     }
                 } else if (error == null) {
                     if (busy) Text("Finishing capture…", Modifier.align(Alignment.Center))
@@ -1023,7 +1031,7 @@ internal fun CameraScreen(
 
     LaunchedEffect(captureMessage) {
         if (!busy && captureMessage != null) {
-            kotlinx.coroutines.delay(2900)
+            kotlinx.coroutines.delay(if (captureMessage == "Photo saved to library") 6_000 else 2_900)
             operations.clearCaptureMessage()
         }
     }

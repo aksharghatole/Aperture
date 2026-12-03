@@ -44,6 +44,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Enforce exposure authorization in the CameraSession layer and invalidate stale requests when the operating mode changes.
 - [x] Invalidate pending focus, exposure, and flash results when the camera screen pauses; suppress delayed scene/settings callbacks while backgrounded.
 - [x] Show observed exposure/zoom ranges and Camera2 manual-sensor/white-balance metadata without presenting those hardware capabilities as active manual controls.
+- [x] Offer a post-capture shortcut to a reversible Auto Enhance preview for the newly saved photo.
 - Unify native 3A, focus/metering, capability discovery and settings arbitration ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 - Expand offline scene recognition with licensed models, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Add creative-intention recipes that change only reversible processing and supported capture strategy ([#111](https://github.com/aksharghatole/Aperture/issues/111)).

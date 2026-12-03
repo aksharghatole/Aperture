@@ -1,6 +1,6 @@
 # Aperture
 
-Aperture is an offline photography app for Android. Choose Intelligent Auto, Guided, or Pro camera assistance, use film looks while shooting, then make reversible edits in the on-device darkroom.
+Aperture is an offline photography app for Android. Choose Intelligent Auto, Guided, or Pro camera assistance, use film looks while shooting, then make reversible edits in the on-device darkroom. After a shot, open a suggested Auto Enhance preview directly from the camera and choose whether to apply it.
 
 - Frame a shot with composition and level guides, guided exposure, optional scene-mode suggestions and a shooting coach for seven photography modes.
 - Browse your photos and adjust color, crop, curves, and more.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6
+
+- Offer a direct post-capture route to the reversible Auto Enhance preview in Darkroom, with explicit Apply or Cancel and no automatic change to the original.
+
 ## 0.3.5
 
 - Show CameraX exposure and zoom ranges plus Camera2-reported manual-sensor and white-balance metadata in Pro mode, clearly labeling manual sensor and white-balance options as hardware metadata while controls remain automatic.

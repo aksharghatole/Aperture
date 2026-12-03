@@ -376,7 +376,14 @@ fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, desc
 }
 
 @Composable
-internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () -> Unit, onDeleted: () -> Unit) {
+internal fun EditorScreen(
+    photo: Photo,
+    operations: PhotoOperations,
+    back: () -> Unit,
+    onDeleted: () -> Unit,
+    startWithAutoEnhance: Boolean = false,
+    onAutoEnhancePromptConsumed: () -> Unit = {}
+) {
     val library = operations.library
     var isFavorite by remember(photo, library) { mutableStateOf(photo.file.name in library.favoriteNames()) }
     val context = LocalContext.current
@@ -426,6 +433,12 @@ internal fun EditorScreen(photo: Photo, operations: PhotoOperations, back: () ->
     var showHistogram by rememberSaveable { mutableStateOf(false) }
     var showReview by rememberSaveable(photo.file.name) { mutableStateOf(false) }
     var showEnhance by remember(photo.file.name) { mutableStateOf(false) }
+    LaunchedEffect(startWithAutoEnhance, editsLoaded, source) {
+        if (startWithAutoEnhance && editsLoaded) {
+            if (source != null && savedEditProblem == null) showEnhance = true
+            onAutoEnhancePromptConsumed()
+        }
+    }
     if (showReview) {
         val reviewImage = displayedImage
         if (reviewImage != null) PhotoReviewDialog(reviewImage,

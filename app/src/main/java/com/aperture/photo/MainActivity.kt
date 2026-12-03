@@ -71,14 +71,21 @@ class MainActivity : ComponentActivity() {
             val screenState = rememberSaveableStateHolder()
             var inLibrary by rememberSaveable { mutableStateOf(false) }
             var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectedPhotoOverride by remember { mutableStateOf<Photo?>(null) }
+            var autoEnhancePhotoName by rememberSaveable { mutableStateOf<String?>(null) }
             var photos by remember(library) { mutableStateOf<List<Photo>?>(null) }
             LaunchedEffect(library, operations.libraryRevision) {
                 photos = withContext(Dispatchers.IO) { library.all() }
             }
-            val selected = photos?.firstOrNull { it.file.name == selectedName }
+            val selected = selectedPhotoOverride?.takeIf { it.file.name == selectedName }
+                ?: photos?.firstOrNull { it.file.name == selectedName }
 
             BackHandler(inLibrary) {
-                if (selectedName != null) selectedName = null else inLibrary = false
+                if (selectedName != null) {
+                    selectedName = null
+                    selectedPhotoOverride = null
+                    autoEnhancePhotoName = null
+                } else inLibrary = false
             }
 
             MaterialTheme(colorScheme = darkColorScheme(
@@ -94,22 +101,43 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         when {
-                            selected != null -> EditorScreen(selected, operations, { selectedName = null }) {
-                                operations.libraryChanged()
-                                selectedName = null
-                            }
+                            selected != null -> EditorScreen(
+                                photo = selected,
+                                operations = operations,
+                                back = {
+                                    selectedName = null
+                                    selectedPhotoOverride = null
+                                    autoEnhancePhotoName = null
+                                },
+                                onDeleted = {
+                                    operations.libraryChanged()
+                                    selectedName = null
+                                    selectedPhotoOverride = null
+                                    autoEnhancePhotoName = null
+                                },
+                                startWithAutoEnhance = autoEnhancePhotoName == selected.file.name,
+                                onAutoEnhancePromptConsumed = { autoEnhancePhotoName = null }
+                            )
                             inLibrary && photos == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                             inLibrary -> screenState.SaveableStateProvider("library") {
                                 LibraryScreen(photos.orEmpty(), operations, { inLibrary = false }) {
+                                    selectedPhotoOverride = it
                                     selectedName = it.file.name
                                 }
                             }
                             else -> screenState.SaveableStateProvider("camera") {
-                                CameraScreen(operations, reference, photos?.firstOrNull(), { volumeShutter = it }) {
-                                    if (!operations.captureBusy) {
-                                        inLibrary = true
+                                CameraScreen(
+                                    operations = operations,
+                                    reference = reference,
+                                    latest = photos?.firstOrNull(),
+                                    onVolumeShutterChanged = { volumeShutter = it },
+                                    openLibrary = { if (!operations.captureBusy) inLibrary = true },
+                                    onOpenLatestCaptureEnhance = { photo ->
+                                        selectedPhotoOverride = photo
+                                        selectedName = photo.file.name
+                                        autoEnhancePhotoName = photo.file.name
                                     }
-                                }
+                                )
                             }
                         }
                     }
