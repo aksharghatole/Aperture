@@ -17,12 +17,14 @@ internal object ExportMemory {
         require(maxEdge == null || maxEdge > 0)
         val original = ImageSize(width, height)
         val requested = ExportPlan.create(original, recipe, maxEdge)
-        if (estimate(requested) <= budget) return requested
+        if (estimate(requested, recipe.noiseReduction > 0f) <= budget) return requested
 
         var edge = requested.output.longest
         while (edge > 1) {
             edge = (edge / 2).coerceAtLeast(1)
-            if (estimate(ExportPlan.create(original, recipe, edge)) <= budget) throw ExportMemoryException(edge)
+            if (estimate(ExportPlan.create(original, recipe, edge), recipe.noiseReduction > 0f) <= budget) {
+                throw ExportMemoryException(edge)
+            }
         }
         throw ExportMemoryException(null)
     }
@@ -32,13 +34,16 @@ internal object ExportMemory {
 
     fun estimate(width: Int, height: Int, recipe: Recipe, sample: Int = 1): Long {
         val sampled = ImageSize(ceil(width.toDouble() / sample).toInt(), ceil(height.toDouble() / sample).toInt())
-        return estimate(ExportPlan.create(sampled, recipe, null))
+        return estimate(ExportPlan.create(sampled, recipe, null), recipe.noiseReduction > 0f)
     }
 
-    fun estimate(plan: ExportPlan): Long {
+    fun estimate(plan: ExportPlan, includeDenoiseRows: Boolean = false): Long {
         // Decoders can return 8-byte wide-gamut pixels. The render target uses ARGB_8888.
         val sampledPixels = plan.decode.width.toDouble() * plan.decode.height
         val workspace = (BaseWorkspaceBytes + sampledPixels * 4).coerceAtMost(MaxWorkspaceBytes.toDouble())
-        return (sampledPixels * 8 + plan.output.width.toDouble() * plan.output.height * 4 + workspace).toLong()
+        // Denoising streams four scanlines instead of allocating another full-resolution bitmap.
+        val denoiseRows = if (includeDenoiseRows) plan.output.width.toLong() * 16L else 0L
+        return (sampledPixels * 8 + plan.output.width.toDouble() * plan.output.height * 4 +
+            workspace + denoiseRows).toLong()
     }
 }

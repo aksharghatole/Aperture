@@ -3,7 +3,7 @@ package com.aperture.photo.imaging
 /** Versioned local format. Each line after the header represents one complete edit. */
 internal object EditHistoryCodec {
     fun encode(history: EditHistory): String = buildString {
-        append("6,").append(history.cursor)
+        append("7,").append(history.cursor)
         for (recipe in history.snapshots) {
             append('\n').append(recipe.film.name)
             append(',').append(recipe.exposure).append(',').append(recipe.contrast)
@@ -16,7 +16,7 @@ internal object EditHistoryCodec {
                 append(',').append(curve.black).append(',').append(curve.midtone).append(',').append(curve.white)
             }
             append(',').append(recipe.grainIntensity).append(',').append(recipe.grainSize)
-            append(',').append(recipe.tint)
+            append(',').append(recipe.tint).append(',').append(recipe.noiseReduction)
         }
     }
 
@@ -45,6 +45,7 @@ internal object EditHistoryCodec {
         "4" -> 25
         "5" -> 27
         "6" -> 28
+        "7" -> 29
         else -> null
     }
 
@@ -82,9 +83,11 @@ internal object EditHistoryCodec {
         val grainIntensity = if (fieldCount >= 27) parts[25].toFloatOrNull() ?: return null else 0f
         val grainSize = if (fieldCount >= 27) parts[26].toFloatOrNull() ?: return null else 0f
         val tint = if (fieldCount >= 28) parts[27].toFloatOrNull() ?: return null else 0f
-        if (grainIntensity !in 0f..1f || grainSize !in 0f..1f || tint !in -1f..1f) return null
+        val noiseReduction = if (fieldCount >= 29) parts[28].toFloatOrNull() ?: return null else 0f
+        if (grainIntensity !in 0f..1f || grainSize !in 0f..1f || tint !in -1f..1f ||
+            noiseReduction !in 0f..1f) return null
         return Recipe(film, exposure, contrast, saturation, warmth, vignette, turns, crop, shadows,
-            highlights, curves, grainIntensity, grainSize, tint)
+            highlights, curves, grainIntensity, grainSize, tint, noiseReduction)
     }
 
     const val MaxEncodedSize = 12_288

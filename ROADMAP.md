@@ -55,6 +55,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Gate the opt-in one-shot capture on three fresh, aligned framing samples, successful tap autofocus, and continuing gyroscope/linear-acceleration steadiness; subject motion remains unavailable ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Offer reversible warmth and tint corrections from sufficiently numerous, spatially distributed low-chroma source samples; withhold them on low-support or colorful images and disclose that intentional casts can look similar ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
+- [x] Add manual edge-aware denoise as a reversible recipe edit, stream four scanlines, account for their memory, and disclose possible fine-texture softening; no automatic noise diagnosis ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
