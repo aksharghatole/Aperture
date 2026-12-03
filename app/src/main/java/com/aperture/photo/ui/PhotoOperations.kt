@@ -52,6 +52,8 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
         private set
     var captureMessage by mutableStateOf<String?>(null)
         private set
+    var latestCapturedPhoto by mutableStateOf<Photo?>(null)
+        private set
     var editorExport by mutableStateOf<EditorExport?>(null)
         private set
     var batchProgress by mutableStateOf<BatchProgress?>(null)
@@ -179,7 +181,9 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
             if (completed) return
             completed = true
             if (saved) {
-                val committed = runCatching { library.commitCapture(pending, film) }.isSuccess
+                val committedPhoto = runCatching { library.commitCapture(pending, film) }.getOrNull()
+                val committed = committedPhoto != null
+                if (committedPhoto != null) latestCapturedPhoto = committedPhoto
                 captureMessage = if (committed) "Photo saved to library" else "Could not save the photo"
                 if (committed) libraryChanged()
             } else {

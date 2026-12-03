@@ -19,6 +19,31 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OperationLifecycleTest {
+    @Test fun savedCaptureIsRetainedForPostCaptureEnhancement() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val operations = ViewModelProvider(activity)[PhotoOperations::class.java]
+                val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+                val captured = arrayOfNulls<com.aperture.photo.library.Photo>(1)
+                try {
+                    bitmap.eraseColor(Color.rgb(92, 108, 124))
+                    operations.capture(Film.AMBER) { pending, complete ->
+                        pending.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+                        complete(true)
+                    }
+                    captured[0] = operations.latestCapturedPhoto
+                    assertNotNull(captured[0])
+                    assertEquals(Film.AMBER, captured[0]?.film)
+                    assertEquals("Photo saved to library", operations.captureMessage)
+                    assertTrue(captured[0]?.file?.isFile == true)
+                } finally {
+                    bitmap.recycle()
+                    captured[0]?.let(operations.library::delete)
+                }
+            }
+        }
+    }
+
     @Test fun interruptedCaptureReportsFailureAndCleansUpAfterRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var retained: PhotoOperations
