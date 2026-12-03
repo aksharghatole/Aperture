@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+## 0.3.9
+- Preserve native face-detector confidence through scene analysis and require valid confidence above the existing single-face or group threshold before offering Portrait mode.
+- Evaluate a Places365 scene classifier and document why its 22.8 MB model asset and lack of Android 10 measurements make it unsuitable for bundling yet.
+
 ## 0.3.8
 
 - Gate focus, zoom, flash/torch and exposure controls on the active lens capability snapshot. Invalidate pending control callbacks on camera mode changes and expire preview evidence after 800 ms so stale samples cannot authorize exposure guidance.
@@ -33,9 +39,7 @@
 
 - Gate exposure requests by the active operating mode and request source so Auto evidence, Guided confirmation, Pro controls, and the return-to-Auto reset cannot authorize each other's changes.
 
-## Unreleased
-- Preserve native face-detector confidence through scene analysis and require valid confidence above the existing single-face or group threshold before offering Portrait mode.
-
+## Previous Unreleased
 - Added library shot comparison for 2–6 selected photos, with original previews, tonal measurements and a candidate only when coarse layouts match and extreme tones clearly improve. No automatic deletion or changes.
 
 - Adapted camera shutter actions to narrow layouts and exposed stable, throttled screen-reader framing hints without duplicating app voice cues.
