@@ -42,10 +42,17 @@ internal class SteadinessTracker {
         val end = channels.values.minOf { it.last!! }
         return if (end - quiet.max() >= HoldMillis) Steadiness.STEADY else Steadiness.MOVING
     }
-    fun canCapture(armedAt: Long, now: Long): Boolean =
+    private fun sensorsReady(armedAt: Long, now: Long): Boolean =
         now >= armedAt && now - armedAt in HoldMillis until ShotTimeoutMillis &&
             status(now) == Steadiness.STEADY &&
             channels.values.minOf { it.last!! } - armedAt >= HoldMillis
+
+    fun canCapture(armedAt: Long, now: Long, framingStable: Boolean, focusReady: Boolean): Boolean =
+        framingStable && focusReady && sensorsReady(armedAt, now)
+
+    fun hasStaleSamples(now: Long): Boolean = channels.values.any { channel ->
+        channel.last?.let { now < it || now - it > MaxGapMillis } == true
+    }
     companion object {
         const val HoldMillis = 900L
         const val MaxGapMillis = 250L

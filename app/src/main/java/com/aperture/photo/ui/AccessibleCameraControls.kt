@@ -44,7 +44,7 @@ internal fun CameraShutterBar(
         val shutterSize = (panelWidth / 3).coerceAtMost(66.dp).coerceAtLeast(48.dp)
         val shutterColor = MaterialTheme.colorScheme.primary.copy(alpha = if (ready) 1f else .36f)
         val description = when {
-            steadyArmed -> "Cancel steady shot"
+            steadyArmed -> "Cancel auto capture"
             countdown != null -> "Cancel timer"
             else -> "Shutter"
         }

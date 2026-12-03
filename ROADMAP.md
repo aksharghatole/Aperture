@@ -52,6 +52,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Preserve native face-detector confidence in scene readings and reject Portrait suggestions without valid threshold-passing confidence.
 - Expand offline scene recognition with an Android 10-budgeted, redistributable model, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
+- [x] Gate the opt-in one-shot capture on three fresh, aligned framing samples, successful tap autofocus, and continuing gyroscope/linear-acceleration steadiness; subject motion remains unavailable ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
