@@ -763,7 +763,8 @@ internal fun EditorScreen(
                 EditControl("Vignette", recipe.vignette, 0f..1f) { draft = (draft ?: history.current).copy(vignette = it) },
                 EditControl("Grain", recipe.grainIntensity, 0f..1f) { draft = (draft ?: history.current).copy(grainIntensity = it) },
                 EditControl("Grain size", recipe.grainSize, 0f..1f) { draft = (draft ?: history.current).copy(grainSize = it) },
-                EditControl("Denoise", recipe.noiseReduction, 0f..1f) { draft = (draft ?: history.current).copy(noiseReduction = it) }
+                EditControl("Denoise", recipe.noiseReduction, 0f..1f) { draft = (draft ?: history.current).copy(noiseReduction = it) },
+                EditControl("Sharpen", recipe.sharpening, 0f..1f) { draft = (draft ?: history.current).copy(sharpening = it) }
             )
             val tool = controls.first { it.label == selectedTool }
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -777,6 +778,11 @@ internal fun EditorScreen(
                 onFinished = { draft?.let(::commit) })
             if (tool.label == "Denoise") Text(
                 "Denoise can soften fine texture. Compare the preview at full zoom before applying.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (tool.label == "Sharpen") Text(
+                "Sharpening can emphasize noise and artifacts; it cannot restore missing detail.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
