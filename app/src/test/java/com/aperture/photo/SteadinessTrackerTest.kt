@@ -16,12 +16,14 @@ class SteadinessTrackerTest {
         tracker.sample(MotionChannel.ROTATION, 100, 0f, 0f, 0f)
         assertEquals(Steadiness.WAITING, tracker.status(100))
         for (t in 200L..1000L step 100) tracker.quiet(t)
-        assertFalse(tracker.canCapture(200, 1000))
+        assertFalse(tracker.canCapture(200, 1000, framingStable = true, focusReady = true))
         tracker.quiet(1100)
         assertEquals(Steadiness.STEADY, tracker.status(1100))
-        assertTrue(tracker.canCapture(200, 1100))
-        assertFalse(tracker.canCapture(300, 1100))
-        assertFalse(tracker.canCapture(200, 1400))
+        assertTrue(tracker.canCapture(200, 1100, framingStable = true, focusReady = true))
+        assertFalse(tracker.canCapture(200, 1100, framingStable = false, focusReady = true))
+        assertFalse(tracker.canCapture(200, 1100, framingStable = true, focusReady = false))
+        assertFalse(tracker.canCapture(300, 1100, framingStable = true, focusReady = true))
+        assertFalse(tracker.canCapture(200, 1400, framingStable = true, focusReady = true))
     }
     @Test fun movementAndGapsResetHold() {
         val tracker = SteadinessTracker()
@@ -41,9 +43,18 @@ class SteadinessTrackerTest {
         val tracker = SteadinessTracker()
         tracker.start(true)
         for (t in 10000L..11000L step 100) tracker.quiet(t)
-        assertFalse(tracker.canCapture(1000, 11000))
+        assertFalse(tracker.canCapture(1000, 11000, framingStable = true, focusReady = true))
         tracker.sample(MotionChannel.ROTATION, 11001, Float.NaN, 0f, 0f)
         assertEquals(Steadiness.WAITING, tracker.status(11001))
-        assertFalse(tracker.canCapture(10000, 11001))
+        assertFalse(tracker.canCapture(10000, 11001, framingStable = true, focusReady = true))
+    }
+
+    @Test fun detectsStoppedSensorStreamsAfterTheyHaveStarted() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        assertFalse(tracker.hasStaleSamples(100))
+        tracker.sample(MotionChannel.ROTATION, 100, 0f, 0f, 0f)
+        assertFalse(tracker.hasStaleSamples(200))
+        assertTrue(tracker.hasStaleSamples(351))
     }
 }

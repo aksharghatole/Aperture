@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Gate the opt-in one-shot auto capture on three fresh aligned framing samples, successful tap autofocus, and current motion-sensor evidence; cancel on stale sensor readings. Subject motion is not measured.
 
 ## 0.3.9
 - Preserve native face-detector confidence through scene analysis and require valid confidence above the existing single-face or group threshold before offering Portrait mode.

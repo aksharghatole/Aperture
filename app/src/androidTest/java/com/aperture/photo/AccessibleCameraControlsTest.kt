@@ -73,7 +73,7 @@ class AccessibleCameraControlsTest {
         }
         compose.onNodeWithText("Photos").assertHasClickAction().assertIsDisplayed()
         compose.onNodeWithText("Flip").assertHasClickAction().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Cancel steady shot").assertHasClickAction().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cancel auto capture").assertHasClickAction().assertIsDisplayed()
     }
 
     @Test fun visualFrameChangesDoNotChangeStableScreenReaderHint() {
