@@ -46,7 +46,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Show observed exposure/zoom ranges and Camera2 manual-sensor/white-balance metadata without presenting those hardware capabilities as active manual controls.
 - [x] Offer a post-capture shortcut to a reversible Auto Enhance preview for the newly saved photo.
 - [x] Add persisted creative intentions with reversible film recipes, capability-gated exposure advice, stable evidence for Portrait and Night, explicit framing suggestions, and stale-request cancellation on switches ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
-- Unify native 3A, focus/metering, capability discovery and settings arbitration ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
+- [x] Cache active-lens camera capabilities and gate supported controls at the session boundary; invalidate outstanding control callbacks on mode/lifecycle/rebind changes and expire scene evidence after 800 ms. Physical camera verification remains open in [#114](https://github.com/aksharghatole/Aperture/issues/114).
+- Complete physical-device validation for native 3A, focus/metering, flash/torch, and preview-to-capture consistency ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 - Expand offline scene recognition with licensed models, confidence and fallback behavior ([#113](https://github.com/aksharghatole/Aperture/issues/113)).
 - Measure subject motion only where temporal evidence and device performance support it; add opt-in, one-shot auto capture with cancellation and timeout ([#116](https://github.com/aksharghatole/Aperture/issues/116)).
 - Add evidence-based white balance, denoise, sharpening, and HDR only when supported ([#115](https://github.com/aksharghatole/Aperture/issues/115)).

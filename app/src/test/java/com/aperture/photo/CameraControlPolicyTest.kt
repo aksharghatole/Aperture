@@ -1,6 +1,7 @@
 package com.aperture.photo
 
 import com.aperture.photo.camera.CameraControlPolicy
+import com.aperture.photo.camera.CameraCapabilities
 import com.aperture.photo.camera.CameraOperatingMode
 import com.aperture.photo.camera.ExposureRequestSource
 import org.junit.Assert.assertFalse
@@ -8,6 +9,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraControlPolicyTest {
+    @Test fun capabilityGatesRejectUnknownAndPartialHardwareSupport() {
+        assertFalse(CameraControlPolicy.allowsTapFocus(null))
+        assertFalse(CameraControlPolicy.allowsZoom(null))
+        assertFalse(CameraControlPolicy.allowsFlash(null))
+
+        val partial = CameraCapabilities(autofocusMetering = true, autoExposureMetering = false)
+        assertTrue(CameraControlPolicy.allowsTapFocus(partial))
+        assertFalse(CameraControlPolicy.allowsZoom(partial))
+        assertFalse(CameraControlPolicy.allowsFlash(partial))
+        assertTrue(CameraControlPolicy.allowsZoom(CameraCapabilities(zoom = true)))
+        assertTrue(CameraControlPolicy.allowsFlash(CameraCapabilities(flash = true)))
+    }
+
     @Test fun automaticEvidenceIsBoundedToArmedIntelligentAuto() {
         assertTrue(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.AUTO_EVIDENCE, armed = true))
         assertFalse(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.AUTO_EVIDENCE))
