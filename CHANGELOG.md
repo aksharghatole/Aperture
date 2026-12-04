@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.18
+
+- Match a reference overlay to nearby position and scale in the viewfinder using offline grayscale comparisons. Keep manual alignment available when the scene lacks detail or has more than one plausible match.
+
 ## 0.3.17
 
 - Add a cancellable one-second countdown to the opt-in auto shutter. Recheck framing, phone steadiness, and recent tap focus before capture.

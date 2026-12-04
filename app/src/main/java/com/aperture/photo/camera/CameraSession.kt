@@ -95,6 +95,7 @@ internal class CameraSession(
     private var preview: Preview? = null
     private var capture: ImageCapture? = null
     private var analysis: ImageAnalysis? = null
+    private var referenceFrames: ReferenceFrameSampler? = null
     private var closed = false
     private var canFlip = false
     private var front = false
@@ -246,7 +247,9 @@ internal class CameraSession(
             }
             val analysisUseCase = ImageAnalysis.Builder().setTargetRotation(rotation)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist }, { portraitDetectionEnabled }) { mode, assist, portrait, scene ->
+            val referenceSampler = ReferenceFrameSampler()
+            val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist },
+                { portraitDetectionEnabled }, referenceSampler) { mode, assist, portrait, scene ->
                 main.execute {
                     if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                         analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
@@ -259,6 +262,7 @@ internal class CameraSession(
                 observeZoom()
                 analysis = analysisUseCase
                 analysisUseCase.setAnalyzer(analyzer, sceneAnalyzer)
+                referenceFrames = referenceSampler
             } catch (_: IllegalArgumentException) {
                 // Some camera devices only support the preview and still-capture combination.
                 available.unbind(previewUseCase, captureUseCase, analysisUseCase)
@@ -316,6 +320,7 @@ internal class CameraSession(
     }
 
     private fun invalidateRequestsForPause() {
+        referenceFrames?.cancel()
         mainHandler.removeCallbacks(hdrStartupTimeout)
         hdrCaptureGuard.invalidate()
         hdrPreviewReady = false
@@ -330,6 +335,18 @@ internal class CameraSession(
         onSettings(null)
         onReady(false, canFlip, analysis != null)
     }
+
+    suspend fun sampleReferencePreview(): ReferenceRaster? {
+        val frames = referenceFrames ?: return null
+        if (!canSampleReference()) return null
+        val sample = frames.nextFrame()
+        return sample.takeIf { referenceFrames === frames && canSampleReference() }
+    }
+
+    private fun canSampleReference(): Boolean =
+        !closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            view.previewStreamState.value == PreviewView.StreamState.STREAMING &&
+            view.display?.rotation == boundRotation
 
     private fun reportExposure(current: Camera?) {
         val state = current?.cameraInfo?.exposureState
@@ -649,6 +666,8 @@ internal class CameraSession(
     }
 
     private fun unbind() {
+        referenceFrames?.cancel()
+        referenceFrames = null
         mainHandler.removeCallbacks(hdrStartupTimeout)
         hdrCaptureGuard.invalidate()
         hdrPreviewReady = false

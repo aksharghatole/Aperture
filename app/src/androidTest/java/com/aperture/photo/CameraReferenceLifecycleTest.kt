@@ -1,6 +1,7 @@
 package com.aperture.photo
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -23,6 +24,7 @@ class CameraReferenceLifecycleTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val input = File.createTempFile("reference-test", ".png", context.cacheDir)
         val bitmap = Bitmap.createBitmap(1600, 100, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
         try {
             input.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         } finally {
@@ -40,12 +42,15 @@ class CameraReferenceLifecycleTest {
                 scenario.onActivity {
                     assertNotNull(reference.error.orEmpty(), reference.image)
                     assertTrue(reference.image!!.width <= 1280)
+                    assertNotNull(reference.matchImage)
                     reference.opacity = .6f
                     reference.alignment = alignment
                 }
+                val raster = reference.matchImage
                 scenario.recreate()
                 scenario.onActivity {
                     assertSame(reference, ViewModelProvider(it)[CameraReferenceState::class.java])
+                    assertSame(raster, reference.matchImage)
                     assertEquals(.6f, reference.opacity, 0f)
                     assertEquals(alignment, reference.alignment)
                     assertTrue(input.delete())
@@ -55,9 +60,11 @@ class CameraReferenceLifecycleTest {
                 scenario.onActivity {
                     assertNotNull(reference.error)
                     assertNotNull(reference.image)
+                    assertSame(raster, reference.matchImage)
                     assertEquals(alignment, reference.alignment)
                     reference.remove()
                     assertNull(reference.image)
+                    assertNull(reference.matchImage)
                     assertNull(reference.error)
                     assertEquals(ReferenceAlignment.Centered, reference.alignment)
                 }
