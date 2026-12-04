@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.19
+
+- Match small rotations of the reference overlay along with position and scale. Adjust the overlay angle manually with the Rotation slider or a two-finger twist.
+
 ## 0.3.18
 
 - Match a reference overlay to nearby position and scale in the viewfinder using offline grayscale comparisons. Keep manual alignment available when the scene lacks detail or has more than one plausible match.

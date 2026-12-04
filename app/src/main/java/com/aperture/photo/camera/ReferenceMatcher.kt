@@ -35,10 +35,12 @@ internal sealed interface ReferenceMatch {
     enum class Uncertain : ReferenceMatch { LOW_DETAIL, WEAK, AMBIGUOUS, SEARCH_LIMIT }
 }
 
-/** Searches modest 2D translations and uniform scale using local, mean-centered luminance. */
+/** Searches modest 2D translations, uniform scale and rotation using local luminance. */
 internal object ReferenceMatcher {
     private data class Tile(val x: Int, val y: Int, val pattern: FloatArray)
-    private data class Candidate(val x: Float, val y: Float, val scale: Float, val score: Float, val supported: Boolean)
+    private data class Candidate(
+        val x: Float, val y: Float, val scale: Float, val degrees: Float, val score: Float, val supported: Boolean
+    )
 
     fun match(reference: ReferenceRaster, preview: ReferenceRaster, checkCancelled: () -> Unit = {}): ReferenceMatch {
         val tiles = (0 until 4).flatMap { y ->
@@ -50,25 +52,29 @@ internal object ReferenceMatcher {
         if (tiles.size < MinTiles || !distributed(tiles)) return ReferenceMatch.Uncertain.LOW_DETAIL
 
         // Match the centered cover transform used by the ghost overlay.
-        val refWidth = maxOf(1f, reference.aspect / preview.aspect)
+        val refWidth = maxOf(preview.aspect, reference.aspect)
         val refHeight = maxOf(1f, preview.aspect / reference.aspect)
         val patch = FloatArray(PointsPerTile)
-        fun evaluate(x: Float, y: Float, scale: Float): Candidate {
+        fun evaluate(x: Float, y: Float, scale: Float, degrees: Float): Candidate {
             checkCancelled()
             val width = refWidth * scale
             val height = refHeight * scale
+            val rotation = ScreenRotation(-degrees)
+            val duDx = rotation.cosine * preview.aspect / width
+            val duDy = -rotation.sine / width
+            val dvDx = rotation.sine * preview.aspect / height
+            val dvDy = rotation.cosine / height
             var total = 0f
             var inliers = 0
             var regions = 0
-            for (tile in tiles) {
+            tileLoop@ for (tile in tiles) {
                 for (i in patch.indices) {
-                    val u = .5f + (coordinate(tile.x, i % 5) - .5f - x) / width
-                    val v = .5f + (coordinate(tile.y, i / 5) - .5f - y) / height
-                    if (u !in 0f..1f || v !in 0f..1f) {
-                        patch[i] = Float.NaN
-                    } else {
-                        patch[i] = reference.sample(u, v)
-                    }
+                    val dx = coordinate(tile.x, i % 5) - .5f - x
+                    val dy = coordinate(tile.y, i / 5) - .5f - y
+                    val u = .5f + duDx * dx + duDy * dy
+                    val v = .5f + dvDx * dx + dvDy * dy
+                    if (u !in 0f..1f || v !in 0f..1f) continue@tileLoop
+                    patch[i] = reference.sample(u, v)
                 }
                 if (!normalize(patch)) continue
                 val correlation = patch.indices.fold(0f) { sum, i -> sum + patch[i] * tile.pattern[i] }
@@ -78,30 +84,33 @@ internal object ReferenceMatcher {
                     regions = regions or (1 shl quadrant(tile))
                 }
             }
-            return Candidate(x, y, scale, total / tiles.size,
+            return Candidate(x, y, scale, degrees, total / tiles.size,
                 inliers >= MinTiles && Integer.bitCount(regions) >= 3)
         }
 
         val coarse = buildList {
-            for (s in -2..2) for (y in -4..4) for (x in -4..4) {
-                add(evaluate(x * .04f, y * .04f, 1f + s * .1f))
+            for (a in -2..2) for (s in -2..2) for (y in -4..4) for (x in -4..4) {
+                add(evaluate(x * .04f, y * .04f, 1f + s * .1f, a * 5f))
             }
         }
         val seed = coarse.maxBy { it.score }
         var best = seed
-        for (s in -2..2) for (y in -2..2) for (x in -2..2) {
-            val candidate = evaluate(seed.x + x * .01f, seed.y + y * .01f, seed.scale + s * .025f)
+        for (a in -2..2) for (s in -2..2) for (y in -2..2) for (x in -2..2) {
+            val candidate = evaluate(seed.x + x * .01f, seed.y + y * .01f,
+                seed.scale + s * .025f, seed.degrees + a * 1.25f)
             if (candidate.score > best.score) best = candidate
         }
         if (!best.supported || best.score < .60f) return ReferenceMatch.Uncertain.WEAK
-        if (abs(best.x) > .16f || abs(best.y) > .16f || best.scale !in .80f..1.20f) {
+        if (abs(best.x) > .16f || abs(best.y) > .16f || best.scale !in .80f..1.20f ||
+            abs(best.degrees) > MaxMatchDegrees) {
             return ReferenceMatch.Uncertain.SEARCH_LIMIT
         }
         if (coarse.any {
-                (abs(it.x - best.x) >= .08f || abs(it.y - best.y) >= .08f || abs(it.scale - best.scale) >= .15f) &&
+                (abs(it.x - best.x) >= .08f || abs(it.y - best.y) >= .08f ||
+                    abs(it.scale - best.scale) >= .15f || abs(it.degrees - best.degrees) >= MaxMatchDegrees) &&
                     it.score >= best.score - .09f
             }) return ReferenceMatch.Uncertain.AMBIGUOUS
-        return ReferenceMatch.Aligned(ReferenceAlignment.of(best.x, best.y, best.scale))
+        return ReferenceMatch.Aligned(ReferenceAlignment.of(best.x, best.y, best.scale, best.degrees))
     }
 
     private fun coordinate(tile: Int, point: Int) = (tile * 5 + point + .5f) / 20f
@@ -123,4 +132,5 @@ internal object ReferenceMatcher {
 
     private const val PointsPerTile = 25
     private const val MinTiles = 7
+    const val MaxMatchDegrees = 10f
 }

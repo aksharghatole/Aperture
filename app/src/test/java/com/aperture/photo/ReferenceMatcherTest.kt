@@ -5,6 +5,7 @@ import com.aperture.photo.camera.ReferenceMatch
 import com.aperture.photo.camera.ReferenceMatcher
 import com.aperture.photo.camera.ReferenceRaster
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -25,6 +26,30 @@ class ReferenceMatcherTest {
         assertEquals(expected.x, actual.x, .025f)
         assertEquals(expected.y, actual.y, .025f)
         assertEquals(expected.scale, actual.scale, .05f)
+        assertEquals(0f, actual.rotationDegrees, 1.25f)
+    }
+
+    @Test fun findsBothRotationDirectionsAlongWithPositionAndScaleInRectangularPreviews() {
+        for ((aspect, degrees) in listOf(.7f to -7.5f, 1.5f to 8.75f)) {
+            val reference = textured(23, 1.15f)
+            val expected = ReferenceAlignment.of(.03f, -.02f, 1.15f, degrees)
+            val preview = render(reference, aspect, expected) { _, _, value -> value.roundToInt() }
+            val result = ReferenceMatcher.match(reference, preview)
+            assertTrue("$degrees degrees: $result", result is ReferenceMatch.Aligned)
+            val actual = (result as ReferenceMatch.Aligned).alignment
+            assertEquals(expected.rotationDegrees, actual.rotationDegrees, 1.25f)
+            assertEquals(expected.x, actual.x, .02f)
+            assertEquals(expected.y, actual.y, .02f)
+            assertEquals(expected.scale, actual.scale, .05f)
+        }
+    }
+
+    @Test fun rotationOutsideSearchRangeFallsBackToManualAlignment() {
+        val reference = textured(31)
+        val preview = render(reference, 1f, ReferenceAlignment.of(0f, 0f, 1.2f, 12.5f)) {
+            _, _, value -> value.roundToInt()
+        }
+        assertEquals(ReferenceMatch.Uncertain.SEARCH_LIMIT, ReferenceMatcher.match(reference, preview))
     }
 
     @Test fun alignsWhenOnePartOfTheSceneIsOccluded() {
@@ -73,11 +98,16 @@ class ReferenceMatcherTest {
         reference: ReferenceRaster, aspect: Float, alignment: ReferenceAlignment,
         pixel: (x: Int, y: Int, value: Float) -> Int
     ): ReferenceRaster {
-        val width = maxOf(1f, reference.aspect / aspect) * alignment.scale
+        val width = maxOf(aspect, reference.aspect) * alignment.scale
         val height = maxOf(1f, aspect / reference.aspect) * alignment.scale
+        val angle = alignment.rotationDegrees * PI / 180
+        val cosine = cos(angle).toFloat()
+        val sine = sin(angle).toFloat()
         return raster(aspect) { u, v ->
-            val x = (u - .5f - alignment.x) / width + .5f
-            val y = (v - .5f - alignment.y) / height + .5f
+            val dx = (u - .5f - alignment.x) * aspect
+            val dy = v - .5f - alignment.y
+            val x = (cosine * dx + sine * dy) / width + .5f
+            val y = (-sine * dx + cosine * dy) / height + .5f
             val luma = if (x in 0f..1f && y in 0f..1f) reference.sample(x, y) else 110f
             pixel((u * 96).toInt(), (v * 96).toInt(), luma).toFloat()
         }

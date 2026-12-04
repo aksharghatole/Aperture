@@ -18,14 +18,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.aperture.photo.camera.ReferenceAlignment
 import kotlin.math.roundToInt
@@ -54,13 +57,21 @@ internal fun CameraReferenceDialog(
                     val current = reference.alignment
                     ReferenceSlider("Opacity", reference.opacity, 0.1f..0.8f) { reference.opacity = it }
                     ReferenceSlider("Scale", current.scale, ReferenceAlignment.ScaleRange) {
-                        reference.alignment = ReferenceAlignment.of(reference.alignment.x, reference.alignment.y, it)
+                        val value = reference.alignment
+                        reference.alignment = ReferenceAlignment.of(value.x, value.y, it, value.rotationDegrees)
                     }
                     ReferenceSlider("Horizontal position", current.x, ReferenceAlignment.OffsetRange) {
-                        reference.alignment = ReferenceAlignment.of(it, reference.alignment.y, reference.alignment.scale)
+                        val value = reference.alignment
+                        reference.alignment = ReferenceAlignment.of(it, value.y, value.scale, value.rotationDegrees)
                     }
                     ReferenceSlider("Vertical position", current.y, ReferenceAlignment.OffsetRange) {
-                        reference.alignment = ReferenceAlignment.of(reference.alignment.x, it, reference.alignment.scale)
+                        val value = reference.alignment
+                        reference.alignment = ReferenceAlignment.of(value.x, it, value.scale, value.rotationDegrees)
+                    }
+                    ReferenceSlider("Rotation", current.rotationDegrees, ReferenceAlignment.RotationRange,
+                        valueLabel = "${current.rotationDegrees.roundToInt()}°") {
+                        val value = reference.alignment
+                        reference.alignment = ReferenceAlignment.of(value.x, value.y, value.scale, it)
                     }
                     TextButton(onClick = align, enabled = canAlign && !reference.loading) {
                         Text("Align in viewfinder")
@@ -97,8 +108,8 @@ internal fun ReferenceAlignmentControls(
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(status ?: if (matching) "Comparing the viewfinder…" else if (canMatch) {
-            "Hold the same scene in view, or drag and pinch to align."
-        } else "Match unavailable. Drag and pinch to align.",
+            "Hold the same scene in view, or drag, pinch, and twist to align."
+        } else "Match unavailable. Drag, pinch, and twist to align.",
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall)
@@ -111,10 +122,16 @@ internal fun ReferenceAlignmentControls(
 }
 
 @Composable
-private fun ReferenceSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
-    Text("$label ${(value * 100).roundToInt()}%")
+private fun ReferenceSlider(
+    label: String, value: Float, range: ClosedFloatingPointRange<Float>,
+    valueLabel: String = "${(value * 100).roundToInt()}%", change: (Float) -> Unit
+) {
+    Text("$label $valueLabel")
     Slider(value = value, onValueChange = change, valueRange = range,
-        modifier = Modifier.semantics { contentDescription = label })
+        modifier = Modifier.semantics {
+            contentDescription = label
+            stateDescription = valueLabel
+        })
 }
 
 @Composable
@@ -127,8 +144,11 @@ internal fun CameraReferenceOverlay(
     val painter = remember(image) { BitmapPainter(image) }
     Canvas(modifier) {
         val bounds = alignment.bounds(image.width, image.height, size.width, size.height)
-        translate(bounds.left, bounds.top) {
-            with(painter) { draw(Size(bounds.width, bounds.height), alpha = opacity) }
+        val center = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
+        rotate(alignment.rotationDegrees, center) {
+            translate(bounds.left, bounds.top) {
+                with(painter) { draw(Size(bounds.width, bounds.height), alpha = opacity) }
+            }
         }
     }
 }

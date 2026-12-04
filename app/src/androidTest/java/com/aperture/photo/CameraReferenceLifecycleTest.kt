@@ -38,7 +38,7 @@ class CameraReferenceLifecycleTest {
                     reference.load(Uri.fromFile(input))
                 }
                 awaitLoad(scenario, reference)
-                val alignment = ReferenceAlignment.of(.25f, -.1f, 1.5f)
+                val alignment = ReferenceAlignment.of(.25f, -.1f, 1.5f, -8f)
                 scenario.onActivity {
                     assertNotNull(reference.error.orEmpty(), reference.image)
                     assertTrue(reference.image!!.width <= 1280)

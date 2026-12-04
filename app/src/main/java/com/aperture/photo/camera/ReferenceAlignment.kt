@@ -1,17 +1,31 @@
 package com.aperture.photo.camera
 
+import kotlin.math.cos
+import kotlin.math.sin
+
 /** Offsets are fractions of the current viewfinder width and height. */
 @ConsistentCopyVisibility
-internal data class ReferenceAlignment private constructor(val x: Float, val y: Float, val scale: Float) {
-    fun transform(pivotX: Float, pivotY: Float, panX: Float, panY: Float, zoom: Float): ReferenceAlignment {
+internal data class ReferenceAlignment private constructor(
+    val x: Float, val y: Float, val scale: Float, val rotationDegrees: Float
+) {
+    fun transform(
+        pivotX: Float, pivotY: Float, panX: Float, panY: Float, zoom: Float,
+        rotationChange: Float = 0f, viewAspect: Float = 1f
+    ): ReferenceAlignment {
         if (!pivotX.isFinite() || !pivotY.isFinite() || !panX.isFinite() || !panY.isFinite() ||
-            !zoom.isFinite() || zoom <= 0f) return this
+            !zoom.isFinite() || zoom <= 0f || !rotationChange.isFinite() ||
+            !viewAspect.isFinite() || viewAspect <= 0f) return this
         val nextScale = (scale * zoom).coerceIn(ScaleRange)
         val ratio = nextScale / scale
+        val nextRotation = (rotationDegrees + rotationChange).coerceIn(RotationRange)
+        val rotation = ScreenRotation(nextRotation - rotationDegrees)
+        // Work in view-height units so a twist preserves the pivot in rectangular viewfinders.
+        val dx = (x - pivotX) * viewAspect
+        val dy = y - pivotY
         return of(
-            pivotX + (x - pivotX) * ratio + panX,
-            pivotY + (y - pivotY) * ratio + panY,
-            nextScale
+            pivotX + (rotation.cosine * dx - rotation.sine * dy) * ratio / viewAspect + panX,
+            pivotY + (rotation.sine * dx + rotation.cosine * dy) * ratio + panY,
+            nextScale, nextRotation
         )
     }
 
@@ -26,12 +40,20 @@ internal data class ReferenceAlignment private constructor(val x: Float, val y: 
     companion object {
         val OffsetRange = -0.5f..0.5f
         val ScaleRange = .5f..3f
-        val Centered = ReferenceAlignment(0f, 0f, 1f)
+        val RotationRange = -30f..30f
+        val Centered = ReferenceAlignment(0f, 0f, 1f, 0f)
 
-        fun of(x: Float, y: Float, scale: Float) = ReferenceAlignment(
-            x.coerceIn(OffsetRange), y.coerceIn(OffsetRange), scale.coerceIn(ScaleRange)
-        )
+        fun of(x: Float, y: Float, scale: Float, rotationDegrees: Float = 0f) =
+            ReferenceAlignment(x.coerceIn(OffsetRange), y.coerceIn(OffsetRange), scale.coerceIn(ScaleRange),
+                rotationDegrees.coerceIn(RotationRange))
     }
 }
 
 internal data class ReferenceBounds(val left: Float, val top: Float, val width: Float, val height: Float)
+
+/** Positive angles turn clockwise in view coordinates, where y increases downward. */
+internal class ScreenRotation(degrees: Float) {
+    private val radians = Math.toRadians(degrees.toDouble())
+    val cosine = cos(radians).toFloat()
+    val sine = sin(radians).toFloat()
+}

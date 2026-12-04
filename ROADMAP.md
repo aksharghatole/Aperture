@@ -60,7 +60,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Add manual local-contrast sharpening with nearby-channel bounds to limit halos, export memory accounting, and clear warnings that noise may increase and missing detail is not restored ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Offer opt-in still HDR through the CameraX extension when the active camera reports support. Restore standard capture if the extension fails to start ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Match a reference overlay's position and scale using bounded offline comparison of local grayscale patches. Show uncertainty and keep the manual overlay when evidence is weak ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
-- Measure reference matching on supported phones and expand to lighting, color, rotation and perspective only where scene evidence supports them ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- [x] Match small clockwise and counterclockwise rotation of the reference overlay. Offer a Rotation slider and twist gesture for manual alignment ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- Measure reference matching on supported phones and expand to lighting, color, and perspective only where scene evidence supports them ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
 
