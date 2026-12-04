@@ -584,7 +584,7 @@ internal fun CameraScreen(
             }
             result == ReferenceMatch.Uncertain.LOW_DETAIL -> "Too little detail across the viewfinder."
             result == ReferenceMatch.Uncertain.AMBIGUOUS -> "Several alignments look similar. Align manually."
-            result == ReferenceMatch.Uncertain.SEARCH_LIMIT -> "The offset or scale exceeds the match range."
+            result == ReferenceMatch.Uncertain.SEARCH_LIMIT -> "The position, scale, or rotation is outside the match range."
             else -> "No reliable match. Try a closer framing or align manually."
         }
         referenceMatchRequest = null
@@ -686,14 +686,15 @@ internal fun CameraScreen(
                     }
                     val viewfinderGestures = if (aligningReference) {
                         Modifier.pointerInput(reference) {
-                            detectTransformGestures { center, pan, zoomChange, _ ->
+                            detectTransformGestures { center, pan, zoomChange, rotationChange ->
                                 val width = size.width.toFloat()
                                 val height = size.height.toFloat()
                                 if (width > 0 && height > 0) {
                                     cancelReferenceMatch()
                                     reference.alignment = reference.alignment.transform(
                                         center.x / width - .5f, center.y / height - .5f,
-                                        pan.x / width, pan.y / height, zoomChange
+                                        pan.x / width, pan.y / height, zoomChange,
+                                        rotationChange, viewAspect = width / height
                                     )
                                 }
                             }

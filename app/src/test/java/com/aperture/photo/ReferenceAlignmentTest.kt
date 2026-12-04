@@ -31,4 +31,13 @@ class ReferenceAlignmentTest {
             maxZoom.transform(0f, 0f, 2f, -2f, .1f))
         assertSame(maxZoom, maxZoom.transform(0f, 0f, 0f, 0f, Float.NaN))
     }
+
+    @Test fun twistUsesTheActualClampedRotationAroundTheTouchPointOnAWideScreen() {
+        val start = ReferenceAlignment.of(.2f, 0f, 1f, 20f)
+        val result = start.transform(0f, 0f, 0f, 0f, 1f, rotationChange = 20f, viewAspect = 2f)
+        assertEquals(30f, result.rotationDegrees, 0f)
+        assertEquals(.19696f, result.x, .0001f)
+        assertEquals(.06946f, result.y, .0001f)
+        assertSame(start, start.transform(0f, 0f, 0f, 0f, 1f, rotationChange = Float.NaN))
+    }
 }

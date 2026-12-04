@@ -1,17 +1,46 @@
 package com.aperture.photo
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.aperture.photo.camera.ReferenceAlignment
 import com.aperture.photo.ui.ReferenceAlignmentControls
+import com.aperture.photo.ui.CameraReferenceOverlay
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class ReferenceAlignmentControlsTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun overlayRotatesClockwiseAroundItsTranslatedCenter() {
+        val source = Bitmap.createBitmap(100, 60, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.BLACK)
+        for (y in 18..25) for (x in 68..75) source.setPixel(x, y, Color.WHITE)
+        val image = source.asImageBitmap()
+        compose.setContent {
+            CameraReferenceOverlay(image, ReferenceAlignment.of(.07f, .10f, 1f, 30f), opacity = 1f,
+                modifier = Modifier.size(160.dp, 96.dp).testTag("reference"))
+        }
+        val rendered = compose.onNodeWithTag("reference").captureToImage().asAndroidBitmap()
+        fun redAt(u: Float, v: Float) =
+            Color.red(rendered.getPixel((u * rendered.width).toInt(), (v * rendered.height).toInt()))
+        assertTrue(redAt(.80f, .67f) > 220)
+        assertTrue(redAt(.79f, .47f) < 30)
+    }
 
     @Test fun exposesUncertaintyAndAllowsExitDuringComparison() {
         val aligning = mutableStateOf(true)
