@@ -31,7 +31,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.aperture.photo.camera.ReferenceAlignment
+import com.aperture.photo.camera.ReferenceAppearance
+import com.aperture.photo.camera.ReferenceDifference
+import com.aperture.photo.imaging.Film
 import kotlin.math.roundToInt
+
+internal fun ReferenceAppearance.previewNote(film: Film): String? {
+    if (film != Film.CLEAN) return null
+    val differences = listOfNotNull(
+        when (brightness) {
+            ReferenceDifference.LOWER -> "darker"
+            ReferenceDifference.HIGHER -> "brighter"
+            null -> null
+        },
+        when (warmColor) {
+            ReferenceDifference.LOWER -> "cooler"
+            ReferenceDifference.HIGHER -> "warmer"
+            null -> null
+        }
+    )
+    return differences.takeIf { it.isNotEmpty() }
+        ?.let { "Matched areas in the preview look ${it.joinToString(" and ")} than the reference." }
+}
 
 @Composable
 internal fun CameraReferenceDialog(

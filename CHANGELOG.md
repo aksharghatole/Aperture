@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.20
+
+- Compare brightness and warm or cool color in matched areas of a reference photo with the Clean camera preview. Show a cue when several matching areas agree.
+
 ## 0.3.19
 
 - Match small rotations of the reference overlay along with position and scale. Adjust the overlay angle manually with the Rotation slider or a two-finger twist.

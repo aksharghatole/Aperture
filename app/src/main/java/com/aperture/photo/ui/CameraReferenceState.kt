@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aperture.photo.camera.ReferenceAlignment
+import com.aperture.photo.camera.ReferenceColorRange
 import com.aperture.photo.camera.ReferenceRaster
 import com.aperture.photo.imaging.PhotoRenderer
 import kotlinx.coroutines.CancellationException
@@ -83,14 +84,18 @@ internal class CameraReferenceState(application: Application) : AndroidViewModel
         } finally {
             if (small !== this) small.recycle()
         }
+        val colors = IntArray(pixels.size)
+        val alternateLuma = IntArray(pixels.size)
         for (index in pixels.indices) {
             val pixel = pixels[index]
             if (pixel ushr 24 != 255) return null
             val red = pixel ushr 16 and 255
             val green = pixel ushr 8 and 255
             val blue = pixel and 255
+            colors[index] = ReferenceColorRange.rgb(red, blue)
+            alternateLuma[index] = (77 * red + 150 * green + 29 * blue + 128) shr 8
             pixels[index] = (54 * red + 183 * green + 19 * blue + 128) shr 8
         }
-        return ReferenceRaster(w, h, pixels, width.toFloat() / height)
+        return ReferenceRaster(w, h, pixels, width.toFloat() / height, colors, alternateLuma)
     }
 }

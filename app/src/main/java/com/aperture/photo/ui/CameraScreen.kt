@@ -174,6 +174,7 @@ internal fun CameraScreen(
         referenceMatchRequest = null
         referenceMatchStatus = null
     }
+    LaunchedEffect(film) { cancelReferenceMatch() }
     var reading by remember { mutableStateOf<SceneReading?>(null) }
     val scene = reading?.scene
     val roll = if (granted) deviceRoll() else null
@@ -580,7 +581,7 @@ internal fun CameraScreen(
                 "Preview unavailable. Hold still and try again."
             result is ReferenceMatch.Aligned -> {
                 reference.alignment = result.alignment
-                "Strong match. Overlay aligned."
+                listOfNotNull("Strong match. Overlay aligned.", result.appearance.previewNote(film)).joinToString(" ")
             }
             result == ReferenceMatch.Uncertain.LOW_DETAIL -> "Too little detail across the viewfinder."
             result == ReferenceMatch.Uncertain.AMBIGUOUS -> "Several alignments look similar. Align manually."

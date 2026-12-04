@@ -29,7 +29,15 @@ internal class LumaFrame(
         (right - 1L) * pixelStride < rowStride &&
         start + (bottom - 1L) * rowStride + (right - 1L) * pixelStride < plane.limit()
 
-    fun sample(x: Int, y: Int, sampleWidth: Int, sampleHeight: Int, mirrored: Boolean = false): Int {
+    fun sample(x: Int, y: Int, sampleWidth: Int, sampleHeight: Int, mirrored: Boolean = false): Int =
+        sampleAt(x, y, sampleWidth, sampleHeight, mirrored) { col, row ->
+            plane.get(start + row * rowStride + col * pixelStride).toInt() and 255
+        }
+
+    inline fun sampleAt(
+        x: Int, y: Int, sampleWidth: Int, sampleHeight: Int, mirrored: Boolean,
+        read: (column: Int, row: Int) -> Int
+    ): Int {
         check(isValid)
         require(x in 0 until sampleWidth && y in 0 until sampleHeight)
         val column = if (mirrored) sampleWidth - 1 - x else x
@@ -49,6 +57,6 @@ internal class LumaFrame(
         }
         val row = top + (sourceY * cropHeight).toInt()
         val col = left + (sourceX * cropWidth).toInt()
-        return plane.get(start + row * rowStride + col * pixelStride).toInt() and 255
+        return read(col, row)
     }
 }
