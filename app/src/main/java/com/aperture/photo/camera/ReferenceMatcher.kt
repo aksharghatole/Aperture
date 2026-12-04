@@ -8,22 +8,36 @@ internal class ReferenceRaster(
     val width: Int,
     val height: Int,
     private val pixels: IntArray,
-    val aspect: Float = width.toFloat() / height
+    val aspect: Float = width.toFloat() / height,
+    private val colors: IntArray? = null,
+    private val alternateLuma: IntArray? = null
 ) {
     init {
         require(width in 1..MaxEdge && height in 1..MaxEdge && pixels.size == width * height)
         require(aspect.isFinite() && aspect > 0f)
+        require(colors == null || colors.size == pixels.size)
+        require(alternateLuma == null || alternateLuma.size == pixels.size)
     }
 
-    fun sample(u: Float, v: Float): Float {
+    fun colorAt(u: Float, v: Float): Int? {
+        val x = (u * width).toInt().coerceIn(0, width - 1)
+        val y = (v * height).toInt().coerceIn(0, height - 1)
+        return colors?.get(y * width + x)
+    }
+
+    fun sample(u: Float, v: Float): Float = samplePlane(pixels, u, v)
+
+    fun sampleAlternateLuma(u: Float, v: Float): Float = samplePlane(alternateLuma ?: pixels, u, v)
+
+    private fun samplePlane(plane: IntArray, u: Float, v: Float): Float {
         val x = (u * width - .5f).coerceIn(0f, width - 1f)
         val y = (v * height - .5f).coerceIn(0f, height - 1f)
         val left = x.toInt()
         val top = y.toInt()
         val right = (left + 1).coerceAtMost(width - 1)
         val bottom = (top + 1).coerceAtMost(height - 1)
-        val upper = pixels[top * width + left] * (1f - (x - left)) + pixels[top * width + right] * (x - left)
-        val lower = pixels[bottom * width + left] * (1f - (x - left)) + pixels[bottom * width + right] * (x - left)
+        val upper = plane[top * width + left] * (1f - (x - left)) + plane[top * width + right] * (x - left)
+        val lower = plane[bottom * width + left] * (1f - (x - left)) + plane[bottom * width + right] * (x - left)
         return upper * (1f - (y - top)) + lower * (y - top)
     }
 
@@ -31,7 +45,7 @@ internal class ReferenceRaster(
 }
 
 internal sealed interface ReferenceMatch {
-    data class Aligned(val alignment: ReferenceAlignment) : ReferenceMatch
+    data class Aligned(val alignment: ReferenceAlignment, val appearance: ReferenceAppearance) : ReferenceMatch
     enum class Uncertain : ReferenceMatch { LOW_DETAIL, WEAK, AMBIGUOUS, SEARCH_LIMIT }
 }
 
@@ -55,7 +69,11 @@ internal object ReferenceMatcher {
         val refWidth = maxOf(preview.aspect, reference.aspect)
         val refHeight = maxOf(1f, preview.aspect / reference.aspect)
         val patch = FloatArray(PointsPerTile)
-        fun evaluate(x: Float, y: Float, scale: Float, degrees: Float): Candidate {
+        val refUs = FloatArray(PointsPerTile)
+        val refVs = FloatArray(PointsPerTile)
+        fun evaluate(
+            x: Float, y: Float, scale: Float, degrees: Float, appearance: ReferenceAppearanceComparison? = null
+        ): Candidate {
             checkCancelled()
             val width = refWidth * scale
             val height = refHeight * scale
@@ -75,13 +93,27 @@ internal object ReferenceMatcher {
                     val v = .5f + dvDx * dx + dvDy * dy
                     if (u !in 0f..1f || v !in 0f..1f) continue@tileLoop
                     patch[i] = reference.sample(u, v)
+                    if (appearance != null) {
+                        refUs[i] = u
+                        refVs[i] = v
+                    }
                 }
                 if (!normalize(patch)) continue
                 val correlation = patch.indices.fold(0f) { sum, i -> sum + patch[i] * tile.pattern[i] }
                 total += ((correlation - .35f) / .65f).coerceIn(0f, 1f)
                 if (correlation >= .80f) {
                     inliers++
-                    regions = regions or (1 shl quadrant(tile))
+                    val region = quadrant(tile)
+                    regions = regions or (1 shl region)
+                    appearance?.addTile(region, List(PointsPerTile) { i ->
+                        val u = coordinate(tile.x, i % 5)
+                        val v = coordinate(tile.y, i / 5)
+                        ReferenceAppearancePoint(
+                            reference.sample(refUs[i], refVs[i]), reference.sampleAlternateLuma(refUs[i], refVs[i]),
+                            preview.sample(u, v),
+                            reference.colorAt(refUs[i], refVs[i]), preview.colorAt(u, v)
+                        )
+                    })
                 }
             }
             return Candidate(x, y, scale, degrees, total / tiles.size,
@@ -110,7 +142,11 @@ internal object ReferenceMatcher {
                     abs(it.scale - best.scale) >= .15f || abs(it.degrees - best.degrees) >= MaxMatchDegrees) &&
                     it.score >= best.score - .09f
             }) return ReferenceMatch.Uncertain.AMBIGUOUS
-        return ReferenceMatch.Aligned(ReferenceAlignment.of(best.x, best.y, best.scale, best.degrees))
+        val appearance = ReferenceAppearanceComparison()
+        evaluate(best.x, best.y, best.scale, best.degrees, appearance)
+        return ReferenceMatch.Aligned(
+            ReferenceAlignment.of(best.x, best.y, best.scale, best.degrees), appearance.result()
+        )
     }
 
     private fun coordinate(tile: Int, point: Int) = (tile * 5 + point + .5f) / 20f

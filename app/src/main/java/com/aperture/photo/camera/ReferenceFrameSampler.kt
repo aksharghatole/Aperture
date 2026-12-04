@@ -19,14 +19,27 @@ internal class ReferenceFrameSampler {
         }
     }
 
-    fun offer(frame: LumaFrame, mirrored: Boolean) {
+    fun offer(
+        frame: LumaFrame, mirrored: Boolean,
+        colorPlanes: () -> Pair<ReferenceChromaPlane, ReferenceChromaPlane>? = { null }
+    ) {
         val request = pending.get() ?: return
         val factor = ReferenceRaster.MaxEdge.toFloat() / maxOf(frame.width, frame.height)
         val width = (frame.width * factor).roundToInt().coerceIn(1, ReferenceRaster.MaxEdge)
         val height = (frame.height * factor).roundToInt().coerceIn(1, ReferenceRaster.MaxEdge)
-        val pixels = IntArray(width * height) { i -> frame.sample(i % width, i / width, width, height, mirrored) }
+        val planes = colorPlanes()?.takeIf { (cb, cr) -> cb.valid && cr.valid }
+        val color = planes?.let { IntArray(width * height) }
+        val pixels = IntArray(width * height) { i ->
+            if (planes != null && color != null) {
+                val (cb, cr) = planes
+                color[i] = frame.sampleAt(i % width, i / width, width, height, mirrored) { column, row ->
+                    ReferenceColorRange.preview(cb.sample(column, row), cr.sample(column, row))
+                }
+            }
+            frame.sample(i % width, i / width, width, height, mirrored)
+        }
         if (pending.compareAndSet(request, null)) {
-            request.complete(ReferenceRaster(width, height, pixels, frame.width.toFloat() / frame.height))
+            request.complete(ReferenceRaster(width, height, pixels, frame.width.toFloat() / frame.height, color))
         }
     }
 

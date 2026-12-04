@@ -1,6 +1,9 @@
 package com.aperture.photo
 
 import com.aperture.photo.camera.ReferenceAlignment
+import com.aperture.photo.camera.ReferenceAppearance
+import com.aperture.photo.camera.ReferenceColorRange
+import com.aperture.photo.camera.ReferenceDifference
 import com.aperture.photo.camera.ReferenceMatch
 import com.aperture.photo.camera.ReferenceMatcher
 import com.aperture.photo.camera.ReferenceRaster
@@ -14,6 +17,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReferenceMatcherTest {
+    @Test fun usesOnlyAlignedInlierPatchesForAppearance() {
+        val texture = textured(52)
+        val neutral = ReferenceColorRange.rgb(96, 96)
+        val warmer = ReferenceColorRange.preview(105, 150)
+        val cooler = ReferenceColorRange.preview(151, 105)
+        fun isOccluded(index: Int) = index % 96 < 24 && index / 96 < 24
+        val refPixels = IntArray(96 * 96) { i ->
+            (45f + texture.sample((i % 96 + .5f) / 96, (i / 96 + .5f) / 96) * .65f).roundToInt()
+        }
+        val reference = ReferenceRaster(96, 96, refPixels, colors = IntArray(refPixels.size) { neutral })
+        val preview = ReferenceRaster(96, 96,
+            IntArray(refPixels.size) { i -> if (isOccluded(i)) 45 else refPixels[i] + 34 },
+            colors = IntArray(refPixels.size) { i -> if (isOccluded(i)) cooler else warmer })
+        val result = ReferenceMatcher.match(reference, preview)
+        assertTrue(result.toString(), result is ReferenceMatch.Aligned)
+        assertEquals(ReferenceAppearance(ReferenceDifference.HIGHER, ReferenceDifference.HIGHER),
+            (result as ReferenceMatch.Aligned).appearance)
+    }
+
     @Test fun findsPositionAndScaleAcrossAspectRatiosAndExposureChanges() {
         val reference = textured(23, 1.25f)
         val expected = ReferenceAlignment.of(.05f, -.03f, 1.1f)

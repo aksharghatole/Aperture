@@ -1,5 +1,6 @@
 package com.aperture.photo.camera
 
+import android.graphics.ImageFormat
 import android.os.SystemClock
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -50,7 +51,17 @@ internal class FrameAnalyzer(
                 invalidate(mode, assist, portraitDetection)
                 return
             }
-            referenceFrames.offer(frame, mirrored)
+            referenceFrames.offer(frame, mirrored) {
+                val planes = image.planes
+                if (image.format != ImageFormat.YUV_420_888 || planes.size != 3) null
+                else {
+                    fun chroma(index: Int): ReferenceChromaPlane {
+                        val plane = planes[index]
+                        return ReferenceChromaPlane(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride)
+                    }
+                    chroma(1) to chroma(2)
+                }
+            }
             for (y in 0 until Size) {
                 for (x in 0 until Size) {
                     samples[y * Size + x] = frame.sample(x, y, Size, Size, mirrored)
