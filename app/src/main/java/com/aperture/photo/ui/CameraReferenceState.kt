@@ -1,6 +1,7 @@
 package com.aperture.photo.ui
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -12,16 +13,20 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aperture.photo.camera.ReferenceAlignment
+import com.aperture.photo.camera.ReferenceRaster
 import com.aperture.photo.imaging.PhotoRenderer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** Holds one downsampled reference for the lifetime of the activity's camera session. */
 internal class CameraReferenceState(application: Application) : AndroidViewModel(application) {
     var image by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var matchImage by mutableStateOf<ReferenceRaster?>(null)
         private set
     var opacity by mutableFloatStateOf(.35f)
     var alignment by mutableStateOf(ReferenceAlignment.Centered)
@@ -38,10 +43,13 @@ internal class CameraReferenceState(application: Application) : AndroidViewModel
         error = null
         decodeJob = viewModelScope.launch {
             try {
-                image = withContext(Dispatchers.IO) {
+                val (overlay, raster) = withContext(Dispatchers.IO) {
                     val source = ImageDecoder.createSource(getApplication<Application>().contentResolver, uri)
-                    PhotoRenderer.decode(source, maxEdge = 1280).asImageBitmap()
+                    val decoded = PhotoRenderer.decode(source, maxEdge = 1280)
+                    decoded.asImageBitmap() to decoded.toReferenceRaster()
                 }
+                image = overlay
+                matchImage = raster
                 alignment = ReferenceAlignment.Centered
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -58,8 +66,31 @@ internal class CameraReferenceState(application: Application) : AndroidViewModel
     fun remove() {
         decodeJob?.cancel()
         image = null
+        matchImage = null
         alignment = ReferenceAlignment.Centered
         opacity = .35f
         error = null
+    }
+
+    private fun Bitmap.toReferenceRaster(): ReferenceRaster? {
+        val scale = (ReferenceRaster.MaxEdge.toFloat() / maxOf(width, height)).coerceAtMost(1f)
+        val w = (width * scale).roundToInt().coerceAtLeast(1)
+        val h = (height * scale).roundToInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(this, w, h, true)
+        val pixels = IntArray(w * h)
+        try {
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+        } finally {
+            if (small !== this) small.recycle()
+        }
+        for (index in pixels.indices) {
+            val pixel = pixels[index]
+            if (pixel ushr 24 != 255) return null
+            val red = pixel ushr 16 and 255
+            val green = pixel ushr 8 and 255
+            val blue = pixel and 255
+            pixels[index] = (54 * red + 183 * green + 19 * blue + 128) shr 8
+        }
+        return ReferenceRaster(w, h, pixels, width.toFloat() / height)
     }
 }

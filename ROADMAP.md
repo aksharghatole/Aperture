@@ -59,7 +59,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Add manual edge-aware denoise as a reversible recipe edit, stream four scanlines, account for their memory, and disclose possible fine-texture softening; no automatic noise diagnosis ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Add manual local-contrast sharpening with nearby-channel bounds to limit halos, export memory accounting, and clear warnings that noise may increase and missing detail is not restored ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
 - [x] Offer opt-in still HDR through the CameraX extension when the active camera reports support. Restore standard capture if the extension fails to start ([#115](https://github.com/aksharghatole/Aperture/issues/115)).
-- Recreate reference photos with local matching and visible uncertainty; never invent perspective or distance ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- [x] Match a reference overlay's position and scale using bounded offline comparison of local grayscale patches. Show uncertainty and keep the manual overlay when evidence is weak ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- Measure reference matching on supported phones and expand to lighting, color, rotation and perspective only where scene evidence supports them ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
 
@@ -82,7 +83,6 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Extend offline subject detection beyond single frontal faces and refine framing in other shooting modes.
 - Validate lighting and background metrics against representative scenes. Gate distance or translation cues on evidence from calibrated depth or motion when supported.
 - [x] Add optional spoken and haptic cues backed by stable preview evidence.
-- Add automatic reference image alignment and opt-in automatic capture.
 
 ## AnalogLab
 

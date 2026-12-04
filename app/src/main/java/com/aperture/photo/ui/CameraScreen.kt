@@ -83,6 +83,8 @@ import com.aperture.photo.camera.FramingStabilityTracker
 import com.aperture.photo.camera.FocusStatus
 import com.aperture.photo.camera.FocusFeedback
 import com.aperture.photo.camera.ReferenceAlignment
+import com.aperture.photo.camera.ReferenceMatch
+import com.aperture.photo.camera.ReferenceMatcher
 import com.aperture.photo.camera.SelfTimer
 import com.aperture.photo.camera.SelfTimerCountdown
 import com.aperture.photo.camera.SelfTimerStep
@@ -95,6 +97,9 @@ import com.aperture.photo.camera.ManualSubject
 import com.aperture.photo.camera.Scene
 import com.aperture.photo.camera.SceneReading
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import com.aperture.photo.camera.ShootingMode
 import com.aperture.photo.camera.IntentionCameraCapabilities
 import com.aperture.photo.camera.VolumeShutterPolicy
@@ -163,6 +168,12 @@ internal fun CameraScreen(
     var manualSubject by remember { mutableStateOf<ManualSubject?>(null) }
     var referenceDialogOpen by rememberSaveable { mutableStateOf(false) }
     var aligningReference by remember { mutableStateOf(false) }
+    var referenceMatchRequest by remember { mutableStateOf<Any?>(null) }
+    var referenceMatchStatus by remember { mutableStateOf<String?>(null) }
+    fun cancelReferenceMatch() {
+        referenceMatchRequest = null
+        referenceMatchStatus = null
+    }
     var reading by remember { mutableStateOf<SceneReading?>(null) }
     val scene = reading?.scene
     val roll = if (granted) deviceRoll() else null
@@ -466,6 +477,7 @@ internal fun CameraScreen(
         }
         if (!ready || !granted || busy || assistUpdating) return
         val active = session ?: return
+        cancelReferenceMatch()
         steadyMessage = null
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (timerSeconds == 0) operations.capture(film, active::takePhoto)
@@ -475,7 +487,10 @@ internal fun CameraScreen(
     BackHandler(enabled = busy || steadyShot != null || pendingShutter != null || aligningReference || markingSubject) {
         if (steadyShot != null) cancelSteadyShot()
         else if (pendingShutter != null) pendingShutter = null
-        else if (aligningReference) aligningReference = false
+        else if (aligningReference) {
+            cancelReferenceMatch()
+            aligningReference = false
+        }
         else if (markingSubject) markingSubject = false
     }
 
@@ -541,10 +556,45 @@ internal fun CameraScreen(
         }
     }
 
+    LaunchedEffect(referenceMatchRequest, aligningReference, session, reference.matchImage) {
+        val request = referenceMatchRequest ?: return@LaunchedEffect
+        if (!aligningReference) return@LaunchedEffect
+        val active = session
+        val input = reference.matchImage
+        if (active == null || input == null) {
+            referenceMatchRequest = null
+            referenceMatchStatus = "Preview unavailable."
+            return@LaunchedEffect
+        }
+        val sample = active.sampleReferencePreview()
+        val sampledAt = SystemClock.elapsedRealtime()
+        val result = sample?.let { withContext(Dispatchers.Default) {
+            ReferenceMatcher.match(input, it) { ensureActive() }
+        } }
+        if (referenceMatchRequest !== request || !aligningReference || !ready || session !== active ||
+            reference.matchImage !== input || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            return@LaunchedEffect
+        }
+        referenceMatchStatus = when {
+            result == null || SystemClock.elapsedRealtime() - sampledAt >= SceneReading.MaxAgeMillis ->
+                "Preview unavailable. Hold still and try again."
+            result is ReferenceMatch.Aligned -> {
+                reference.alignment = result.alignment
+                "Strong match. Overlay aligned."
+            }
+            result == ReferenceMatch.Uncertain.LOW_DETAIL -> "Too little detail across the viewfinder."
+            result == ReferenceMatch.Uncertain.AMBIGUOUS -> "Several alignments look similar. Align manually."
+            result == ReferenceMatch.Uncertain.SEARCH_LIMIT -> "The offset or scale exceeds the match range."
+            else -> "No reliable match. Try a closer framing or align manually."
+        }
+        referenceMatchRequest = null
+    }
+
     DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) granted = cameraPermission(context)
             else if (event == Lifecycle.Event.ON_PAUSE) {
+                cancelReferenceMatch()
                 pendingShutter = null
                 steadyShot = null
                 steadyMessage = null
@@ -582,6 +632,7 @@ internal fun CameraScreen(
                                 canFlip = flip
                                 analysisAvailable = hasAnalysis
                                 if (!active) {
+                                    cancelReferenceMatch()
                                     steadyShot = null
                                     reading = null
                                     previewSettings = null
@@ -591,6 +642,7 @@ internal fun CameraScreen(
                                 }
                         }, {
                             if (zoom.ratio != it.ratio) {
+                                cancelReferenceMatch()
                                 manualSubject = null
                                 reading = null
                                 autoArmed = false
@@ -605,6 +657,7 @@ internal fun CameraScreen(
                         connection.setOperatingMode(cameraOperatingMode)
                         session = connection
                         onDispose {
+                            cancelReferenceMatch()
                             steadyShot = null
                             connection.close()
                             previewSettings = null
@@ -637,6 +690,7 @@ internal fun CameraScreen(
                                 val width = size.width.toFloat()
                                 val height = size.height.toFloat()
                                 if (width > 0 && height > 0) {
+                                    cancelReferenceMatch()
                                     reference.alignment = reference.alignment.transform(
                                         center.x / width - .5f, center.y / height - .5f,
                                         pan.x / width, pan.y / height, zoomChange
@@ -686,13 +740,26 @@ internal fun CameraScreen(
                         }
                     }
                     if (aligningReference) {
-                        Row(Modifier.align(Alignment.BottomCenter).padding(8.dp)
-                            .background(Color(0xf21b201d), RoundedCornerShape(16.dp)).padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("Drag or pinch", fontSize = 12.sp)
-                            TextButton(onClick = { reference.alignment = ReferenceAlignment.Centered }) { Text("Reset") }
-                            TextButton(onClick = { aligningReference = false }) { Text("Done") }
-                        }
+                        ReferenceAlignmentControls(
+                            canMatch = analysisAvailable && reference.matchImage != null,
+                            enabled = !busy && pendingShutter == null,
+                            matching = referenceMatchRequest != null,
+                            status = referenceMatchStatus,
+                            onMatch = {
+                                referenceMatchStatus = null
+                                referenceMatchRequest = Any()
+                            },
+                            onReset = {
+                                cancelReferenceMatch()
+                                reference.alignment = ReferenceAlignment.Centered
+                            },
+                            onDone = {
+                                cancelReferenceMatch()
+                                aligningReference = false
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                                .background(Color(0xf21b201d), RoundedCornerShape(16.dp))
+                        )
                     } else Column(Modifier.align(Alignment.BottomCenter).padding(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         val hint = if (markingSubject) "Tap the subject to mark it · Back to cancel"
@@ -932,6 +999,7 @@ internal fun CameraScreen(
                         if (anchor != it && steadyShot != null) cancelSteadyShot()
                         anchor = it
                     }, mark = {
+                        cancelReferenceMatch()
                         aligningReference = false
                         steadyShot = null
                         markingSubject = true
@@ -1060,6 +1128,7 @@ internal fun CameraScreen(
                     letterSpacing = (-1).sp, maxLines = 1)
                 Row {
                     if (granted) TextButton(enabled = !busy, onClick = {
+                        cancelReferenceMatch()
                         steadyShot = null
                         aligningReference = false
                         markingSubject = false
@@ -1151,6 +1220,7 @@ internal fun CameraScreen(
     if (granted && referenceDialogOpen) {
         CameraReferenceDialog(reference, ready, dismiss = { referenceDialogOpen = false }) {
             referenceDialogOpen = false
+            cancelReferenceMatch()
             aligningReference = true
         }
     }

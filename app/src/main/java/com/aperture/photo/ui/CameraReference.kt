@@ -3,7 +3,10 @@ package com.aperture.photo.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -14,12 +17,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.aperture.photo.camera.ReferenceAlignment
 import kotlin.math.roundToInt
 
@@ -75,6 +82,32 @@ internal fun CameraReferenceDialog(
             }
         }
     )
+}
+
+@Composable
+internal fun ReferenceAlignmentControls(
+    canMatch: Boolean,
+    enabled: Boolean,
+    matching: Boolean,
+    status: String?,
+    onMatch: () -> Unit,
+    onReset: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(status ?: if (matching) "Comparing the viewfinder…" else if (canMatch) {
+            "Hold the same scene in view, or drag and pinch to align."
+        } else "Match unavailable. Drag and pinch to align.",
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            if (canMatch) TextButton(onClick = onMatch, enabled = enabled && !matching) { Text("Match overlay") }
+            TextButton(onClick = onReset) { Text("Reset") }
+            TextButton(onClick = onDone) { Text("Done") }
+        }
+    }
 }
 
 @Composable

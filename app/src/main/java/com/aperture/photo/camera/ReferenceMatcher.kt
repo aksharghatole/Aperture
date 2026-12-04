@@ -1,0 +1,126 @@
+package com.aperture.photo.camera
+
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/** Small upright grayscale snapshot. The aspect ratio describes the original image or crop. */
+internal class ReferenceRaster(
+    val width: Int,
+    val height: Int,
+    private val pixels: IntArray,
+    val aspect: Float = width.toFloat() / height
+) {
+    init {
+        require(width in 1..MaxEdge && height in 1..MaxEdge && pixels.size == width * height)
+        require(aspect.isFinite() && aspect > 0f)
+    }
+
+    fun sample(u: Float, v: Float): Float {
+        val x = (u * width - .5f).coerceIn(0f, width - 1f)
+        val y = (v * height - .5f).coerceIn(0f, height - 1f)
+        val left = x.toInt()
+        val top = y.toInt()
+        val right = (left + 1).coerceAtMost(width - 1)
+        val bottom = (top + 1).coerceAtMost(height - 1)
+        val upper = pixels[top * width + left] * (1f - (x - left)) + pixels[top * width + right] * (x - left)
+        val lower = pixels[bottom * width + left] * (1f - (x - left)) + pixels[bottom * width + right] * (x - left)
+        return upper * (1f - (y - top)) + lower * (y - top)
+    }
+
+    companion object { const val MaxEdge = 128 }
+}
+
+internal sealed interface ReferenceMatch {
+    data class Aligned(val alignment: ReferenceAlignment) : ReferenceMatch
+    enum class Uncertain : ReferenceMatch { LOW_DETAIL, WEAK, AMBIGUOUS, SEARCH_LIMIT }
+}
+
+/** Searches modest 2D translations and uniform scale using local, mean-centered luminance. */
+internal object ReferenceMatcher {
+    private data class Tile(val x: Int, val y: Int, val pattern: FloatArray)
+    private data class Candidate(val x: Float, val y: Float, val scale: Float, val score: Float, val supported: Boolean)
+
+    fun match(reference: ReferenceRaster, preview: ReferenceRaster, checkCancelled: () -> Unit = {}): ReferenceMatch {
+        val tiles = (0 until 4).flatMap { y ->
+            (0 until 4).mapNotNull { x ->
+                val pattern = FloatArray(PointsPerTile) { i -> preview.sample(coordinate(x, i % 5), coordinate(y, i / 5)) }
+                if (normalize(pattern)) Tile(x, y, pattern) else null
+            }
+        }
+        if (tiles.size < MinTiles || !distributed(tiles)) return ReferenceMatch.Uncertain.LOW_DETAIL
+
+        // Match the centered cover transform used by the ghost overlay.
+        val refWidth = maxOf(1f, reference.aspect / preview.aspect)
+        val refHeight = maxOf(1f, preview.aspect / reference.aspect)
+        val patch = FloatArray(PointsPerTile)
+        fun evaluate(x: Float, y: Float, scale: Float): Candidate {
+            checkCancelled()
+            val width = refWidth * scale
+            val height = refHeight * scale
+            var total = 0f
+            var inliers = 0
+            var regions = 0
+            for (tile in tiles) {
+                for (i in patch.indices) {
+                    val u = .5f + (coordinate(tile.x, i % 5) - .5f - x) / width
+                    val v = .5f + (coordinate(tile.y, i / 5) - .5f - y) / height
+                    if (u !in 0f..1f || v !in 0f..1f) {
+                        patch[i] = Float.NaN
+                    } else {
+                        patch[i] = reference.sample(u, v)
+                    }
+                }
+                if (!normalize(patch)) continue
+                val correlation = patch.indices.fold(0f) { sum, i -> sum + patch[i] * tile.pattern[i] }
+                total += ((correlation - .35f) / .65f).coerceIn(0f, 1f)
+                if (correlation >= .80f) {
+                    inliers++
+                    regions = regions or (1 shl quadrant(tile))
+                }
+            }
+            return Candidate(x, y, scale, total / tiles.size,
+                inliers >= MinTiles && Integer.bitCount(regions) >= 3)
+        }
+
+        val coarse = buildList {
+            for (s in -2..2) for (y in -4..4) for (x in -4..4) {
+                add(evaluate(x * .04f, y * .04f, 1f + s * .1f))
+            }
+        }
+        val seed = coarse.maxBy { it.score }
+        var best = seed
+        for (s in -2..2) for (y in -2..2) for (x in -2..2) {
+            val candidate = evaluate(seed.x + x * .01f, seed.y + y * .01f, seed.scale + s * .025f)
+            if (candidate.score > best.score) best = candidate
+        }
+        if (!best.supported || best.score < .60f) return ReferenceMatch.Uncertain.WEAK
+        if (abs(best.x) > .16f || abs(best.y) > .16f || best.scale !in .80f..1.20f) {
+            return ReferenceMatch.Uncertain.SEARCH_LIMIT
+        }
+        if (coarse.any {
+                (abs(it.x - best.x) >= .08f || abs(it.y - best.y) >= .08f || abs(it.scale - best.scale) >= .15f) &&
+                    it.score >= best.score - .09f
+            }) return ReferenceMatch.Uncertain.AMBIGUOUS
+        return ReferenceMatch.Aligned(ReferenceAlignment.of(best.x, best.y, best.scale))
+    }
+
+    private fun coordinate(tile: Int, point: Int) = (tile * 5 + point + .5f) / 20f
+    private fun quadrant(tile: Tile) = tile.x / 2 + (tile.y / 2) * 2
+    private fun distributed(tiles: List<Tile>) = tiles.map(::quadrant).distinct().size >= 3
+
+    private fun normalize(pattern: FloatArray): Boolean {
+        val mean = pattern.average().toFloat()
+        var energy = 0f
+        for (index in pattern.indices) {
+            pattern[index] -= mean
+            energy += pattern[index] * pattern[index]
+        }
+        if (!energy.isFinite() || energy < pattern.size * 64f) return false
+        val length = sqrt(energy)
+        for (index in pattern.indices) pattern[index] /= length
+        return true
+    }
+
+    private const val PointsPerTile = 25
+    private const val MinTiles = 7
+}

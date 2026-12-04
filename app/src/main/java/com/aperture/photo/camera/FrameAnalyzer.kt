@@ -9,6 +9,7 @@ internal class FrameAnalyzer(
     private val shootingMode: () -> ShootingMode,
     private val sceneAssist: () -> Boolean,
     private val portraitDetectionEnabled: () -> Boolean,
+    private val referenceFrames: ReferenceFrameSampler,
     private val onScene: (ShootingMode, Boolean, Boolean, SceneReading?) -> Unit
 ) : ImageAnalysis.Analyzer {
     private var lastFrame = 0L
@@ -49,6 +50,7 @@ internal class FrameAnalyzer(
                 invalidate(mode, assist, portraitDetection)
                 return
             }
+            referenceFrames.offer(frame, mirrored)
             for (y in 0 until Size) {
                 for (x in 0 until Size) {
                     samples[y * Size + x] = frame.sample(x, y, Size, Size, mirrored)
