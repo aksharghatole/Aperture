@@ -62,7 +62,8 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Match a reference overlay's position and scale using bounded offline comparison of local grayscale patches. Show uncertainty and keep the manual overlay when evidence is weak ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 - [x] Match small clockwise and counterclockwise rotation of the reference overlay. Offer a Rotation slider and twist gesture for manual alignment ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 - [x] Compare brightness and red-to-blue balance in geometrically matching patches. Only report consistent differences with the Clean preview ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
-- Measure reference matching on supported phones and expand beyond broad brightness and warmth comparisons to lighting direction, color palettes, and perspective where evidence supports them ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- [x] Correct modest perspective distortion in the reference overlay when held back patches and multiple image regions confirm an improved match ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- Measure reference matching on supported phones and expand beyond broad brightness and warmth comparisons to lighting direction and color palettes where evidence supports them ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
 

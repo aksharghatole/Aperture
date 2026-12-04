@@ -72,7 +72,10 @@ internal object ReferenceMatcher {
         val refUs = FloatArray(PointsPerTile)
         val refVs = FloatArray(PointsPerTile)
         fun evaluate(
-            x: Float, y: Float, scale: Float, degrees: Float, appearance: ReferenceAppearanceComparison? = null
+            x: Float, y: Float, scale: Float, degrees: Float,
+            perspective: ReferencePerspective? = null,
+            appearance: ReferenceAppearanceComparison? = null,
+            tileScores: FloatArray? = null
         ): Candidate {
             checkCancelled()
             val width = refWidth * scale
@@ -85,12 +88,19 @@ internal object ReferenceMatcher {
             var total = 0f
             var inliers = 0
             var regions = 0
+            tileScores?.fill(Float.NaN)
             tileLoop@ for (tile in tiles) {
+                val tileIndex = tile.y * 4 + tile.x
+                tileScores?.set(tileIndex, 0f)
                 for (i in patch.indices) {
                     val dx = coordinate(tile.x, i % 5) - .5f - x
                     val dy = coordinate(tile.y, i / 5) - .5f - y
-                    val u = .5f + duDx * dx + duDy * dy
-                    val v = .5f + dvDx * dx + dvDy * dy
+                    val centeredX = duDx * dx + duDy * dy
+                    val centeredY = dvDx * dx + dvDy * dy
+                    val factor = perspective?.inverseFactor(centeredX, centeredY) ?: 1f
+                    if (factor <= 0f || !factor.isFinite()) continue@tileLoop
+                    val u = .5f + centeredX * factor
+                    val v = .5f + centeredY * factor
                     if (u !in 0f..1f || v !in 0f..1f) continue@tileLoop
                     patch[i] = reference.sample(u, v)
                     if (appearance != null) {
@@ -100,7 +110,9 @@ internal object ReferenceMatcher {
                 }
                 if (!normalize(patch)) continue
                 val correlation = patch.indices.fold(0f) { sum, i -> sum + patch[i] * tile.pattern[i] }
-                total += ((correlation - .35f) / .65f).coerceIn(0f, 1f)
+                val score = ((correlation - .35f) / .65f).coerceIn(0f, 1f)
+                total += score
+                tileScores?.set(tileIndex, score)
                 if (correlation >= .80f) {
                     inliers++
                     val region = quadrant(tile)
@@ -143,9 +155,17 @@ internal object ReferenceMatcher {
                     it.score >= best.score - .09f
             }) return ReferenceMatch.Uncertain.AMBIGUOUS
         val appearance = ReferenceAppearanceComparison()
-        evaluate(best.x, best.y, best.scale, best.degrees, appearance)
+        val baseline = FloatArray(16)
+        evaluate(best.x, best.y, best.scale, best.degrees, tileScores = baseline)
+        val perspective = ReferencePerspectiveFit.refine(baseline) { correction, scores ->
+            evaluate(best.x, best.y, best.scale, best.degrees, correction, tileScores = scores)
+        }?.takeIf { correction ->
+            val candidate = evaluate(best.x, best.y, best.scale, best.degrees, correction)
+            candidate.supported && candidate.score >= .60f
+        }
+        evaluate(best.x, best.y, best.scale, best.degrees, perspective, appearance)
         return ReferenceMatch.Aligned(
-            ReferenceAlignment.of(best.x, best.y, best.scale, best.degrees), appearance.result()
+            ReferenceAlignment.of(best.x, best.y, best.scale, best.degrees, perspective), appearance.result()
         )
     }
 

@@ -11,6 +11,8 @@ Camera controls are gated by the active lens's reported capabilities. Physical l
 
 To match a reference setup, choose **Reference → Align in viewfinder → Match overlay** while pointing at the same scene. Aperture compares local grayscale detail offline and can adjust the overlay’s position, scale, and rotation within 10° in either direction. Drag, pinch, and twist to align manually, or use the sliders in **Reference**. Captures contain the camera image only.
 
+A strong match can also correct small differences in perspective when details across the image support the correction. Use **Remove perspective correction** in **Reference** to keep the other alignment settings.
+
 After a strong match with the **Clean** look, Aperture can also tell you whether corresponding areas in the camera preview look brighter, darker, warmer, or cooler than the reference. These comparisons describe image appearance and leave camera settings to you.
 
 After successful tap focus, **Auto capture** can arm one shot on cameras with preview analysis and supported motion sensors. Keep the phone still and framing aligned through the one-second countdown. Tap the shutter or press Back to cancel. Camera steadiness comes from phone sensors. Subject motion remains unmeasured.

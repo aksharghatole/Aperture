@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.21
+
+- Correct small perspective differences in a reference overlay when the correction improves a strong match across multiple areas, including patches held back from fitting. Remove the correction from **Reference** to keep the position, scale, and rotation alone.
+
 ## 0.3.20
 
 - Compare brightness and warm or cool color in matched areas of a reference photo with the Clean camera preview. Show a cue when several matching areas agree.

@@ -581,7 +581,9 @@ internal fun CameraScreen(
                 "Preview unavailable. Hold still and try again."
             result is ReferenceMatch.Aligned -> {
                 reference.alignment = result.alignment
-                listOfNotNull("Strong match. Overlay aligned.", result.appearance.previewNote(film)).joinToString(" ")
+                val status = if (result.alignment.perspective == null) "Strong match. Overlay aligned."
+                    else "Strong match. Overlay perspective adjusted."
+                listOfNotNull(status, result.appearance.previewNote(film)).joinToString(" ")
             }
             result == ReferenceMatch.Uncertain.LOW_DETAIL -> "Too little detail across the viewfinder."
             result == ReferenceMatch.Uncertain.AMBIGUOUS -> "Several alignments look similar. Align manually."

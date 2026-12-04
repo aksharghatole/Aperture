@@ -6,7 +6,8 @@ import kotlin.math.sin
 /** Offsets are fractions of the current viewfinder width and height. */
 @ConsistentCopyVisibility
 internal data class ReferenceAlignment private constructor(
-    val x: Float, val y: Float, val scale: Float, val rotationDegrees: Float
+    val x: Float, val y: Float, val scale: Float, val rotationDegrees: Float,
+    val perspective: ReferencePerspective?
 ) {
     fun transform(
         pivotX: Float, pivotY: Float, panX: Float, panY: Float, zoom: Float,
@@ -25,7 +26,7 @@ internal data class ReferenceAlignment private constructor(
         return of(
             pivotX + (rotation.cosine * dx - rotation.sine * dy) * ratio / viewAspect + panX,
             pivotY + (rotation.sine * dx + rotation.cosine * dy) * ratio + panY,
-            nextScale, nextRotation
+            nextScale, nextRotation, perspective
         )
     }
 
@@ -41,11 +42,14 @@ internal data class ReferenceAlignment private constructor(
         val OffsetRange = -0.5f..0.5f
         val ScaleRange = .5f..3f
         val RotationRange = -30f..30f
-        val Centered = ReferenceAlignment(0f, 0f, 1f, 0f)
+        val Centered = ReferenceAlignment(0f, 0f, 1f, 0f, null)
 
-        fun of(x: Float, y: Float, scale: Float, rotationDegrees: Float = 0f) =
+        fun of(
+            x: Float, y: Float, scale: Float, rotationDegrees: Float = 0f,
+            perspective: ReferencePerspective? = null
+        ) =
             ReferenceAlignment(x.coerceIn(OffsetRange), y.coerceIn(OffsetRange), scale.coerceIn(ScaleRange),
-                rotationDegrees.coerceIn(RotationRange))
+                rotationDegrees.coerceIn(RotationRange), perspective)
     }
 }
 
