@@ -1,5 +1,6 @@
 package com.aperture.photo.ui
 
+import android.graphics.Matrix
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -21,9 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -79,23 +82,32 @@ internal fun CameraReferenceDialog(
                     ReferenceSlider("Opacity", reference.opacity, 0.1f..0.8f) { reference.opacity = it }
                     ReferenceSlider("Scale", current.scale, ReferenceAlignment.ScaleRange) {
                         val value = reference.alignment
-                        reference.alignment = ReferenceAlignment.of(value.x, value.y, it, value.rotationDegrees)
+                        reference.alignment = ReferenceAlignment.of(value.x, value.y, it, value.rotationDegrees,
+                            value.perspective)
                     }
                     ReferenceSlider("Horizontal position", current.x, ReferenceAlignment.OffsetRange) {
                         val value = reference.alignment
-                        reference.alignment = ReferenceAlignment.of(it, value.y, value.scale, value.rotationDegrees)
+                        reference.alignment = ReferenceAlignment.of(it, value.y, value.scale, value.rotationDegrees,
+                            value.perspective)
                     }
                     ReferenceSlider("Vertical position", current.y, ReferenceAlignment.OffsetRange) {
                         val value = reference.alignment
-                        reference.alignment = ReferenceAlignment.of(value.x, it, value.scale, value.rotationDegrees)
+                        reference.alignment = ReferenceAlignment.of(value.x, it, value.scale, value.rotationDegrees,
+                            value.perspective)
                     }
                     ReferenceSlider("Rotation", current.rotationDegrees, ReferenceAlignment.RotationRange,
                         valueLabel = "${current.rotationDegrees.roundToInt()}°") {
                         val value = reference.alignment
-                        reference.alignment = ReferenceAlignment.of(value.x, value.y, value.scale, it)
+                        reference.alignment = ReferenceAlignment.of(value.x, value.y, value.scale, it, value.perspective)
                     }
                     TextButton(onClick = align, enabled = canAlign && !reference.loading) {
                         Text("Align in viewfinder")
+                    }
+                    if (current.perspective != null) {
+                        TextButton(onClick = {
+                            val value = reference.alignment
+                            reference.alignment = ReferenceAlignment.of(value.x, value.y, value.scale, value.rotationDegrees)
+                        }) { Text("Remove perspective correction") }
                     }
                     TextButton(onClick = { reference.alignment = ReferenceAlignment.Centered }) {
                         Text("Reset alignment")
@@ -163,12 +175,40 @@ internal fun CameraReferenceOverlay(
     modifier: Modifier = Modifier
 ) {
     val painter = remember(image) { BitmapPainter(image) }
+    val warp = remember(alignment.perspective) {
+        alignment.perspective?.let { perspective ->
+            val corners = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
+            val corrected = FloatArray(corners.size)
+            for (index in corners.indices step 2) {
+                val x = corners[index] - .5f
+                val y = corners[index + 1] - .5f
+                val factor = perspective.forwardFactor(x, y)
+                corrected[index] = .5f + x * factor
+                corrected[index + 1] = .5f + y * factor
+            }
+            Matrix().takeIf { it.setPolyToPoly(corners, 0, corrected, 0, 4) }
+        }
+    }
     Canvas(modifier) {
         val bounds = alignment.bounds(image.width, image.height, size.width, size.height)
         val center = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
         rotate(alignment.rotationDegrees, center) {
             translate(bounds.left, bounds.top) {
-                with(painter) { draw(Size(bounds.width, bounds.height), alpha = opacity) }
+                val overlaySize = Size(bounds.width, bounds.height)
+                if (warp == null || bounds.width <= 0f || bounds.height <= 0f) {
+                    with(painter) { draw(overlaySize, alpha = opacity) }
+                } else drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    val checkpoint = native.save()
+                    try {
+                        native.scale(bounds.width, bounds.height)
+                        native.concat(warp)
+                        native.scale(1f / bounds.width, 1f / bounds.height)
+                        with(painter) { draw(overlaySize, alpha = opacity) }
+                    } finally {
+                        native.restoreToCount(checkpoint)
+                    }
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ import com.aperture.photo.camera.ReferenceColorRange
 import com.aperture.photo.camera.ReferenceDifference
 import com.aperture.photo.camera.ReferenceMatch
 import com.aperture.photo.camera.ReferenceMatcher
+import com.aperture.photo.camera.ReferencePerspective
 import com.aperture.photo.camera.ReferenceRaster
 import kotlin.math.PI
 import kotlin.math.cos
@@ -49,6 +50,17 @@ class ReferenceMatcherTest {
         assertEquals(expected.y, actual.y, .025f)
         assertEquals(expected.scale, actual.scale, .05f)
         assertEquals(0f, actual.rotationDegrees, 1.25f)
+        assertEquals(null, actual.perspective)
+    }
+
+    @Test fun appliesSmallPerspectiveCorrectionWhenMatchingDetailsSupportIt() {
+        val reference = textured(61, 1.25f)
+        val expected = ReferenceAlignment.of(0f, 0f, 1.1f, 0f, ReferencePerspective(.18f, -.10f))
+        val preview = render(reference, 1.2f, expected) { _, _, value -> value.roundToInt() }
+        val result = ReferenceMatcher.match(reference, preview)
+        assertTrue(result.toString(), result is ReferenceMatch.Aligned)
+        val actual = (result as ReferenceMatch.Aligned).alignment.perspective
+        assertTrue(result.toString(), actual != null && actual.x > .06f && actual.y < -.02f)
     }
 
     @Test fun findsBothRotationDirectionsAlongWithPositionAndScaleInRectangularPreviews() {
@@ -128,8 +140,13 @@ class ReferenceMatcherTest {
         return raster(aspect) { u, v ->
             val dx = (u - .5f - alignment.x) * aspect
             val dy = v - .5f - alignment.y
-            val x = (cosine * dx + sine * dy) / width + .5f
-            val y = (-sine * dx + cosine * dy) / height + .5f
+            val projectedX = (cosine * dx + sine * dy) / width
+            val projectedY = (-sine * dx + cosine * dy) / height
+            val perspective = alignment.perspective
+            val denominator = if (perspective == null) 1f
+                else 1f - perspective.x * projectedX - perspective.y * projectedY
+            val x = projectedX / denominator + .5f
+            val y = projectedY / denominator + .5f
             val luma = if (x in 0f..1f && y in 0f..1f) reference.sample(x, y) else 110f
             pixel((u * 96).toInt(), (v * 96).toInt(), luma).toFloat()
         }

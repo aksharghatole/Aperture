@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.aperture.photo.camera.ReferenceAlignment
+import com.aperture.photo.camera.ReferencePerspective
 import com.aperture.photo.ui.ReferenceAlignmentControls
 import com.aperture.photo.ui.CameraReferenceOverlay
 import org.junit.Assert.assertTrue
@@ -25,6 +26,23 @@ import org.junit.Test
 
 class ReferenceAlignmentControlsTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun drawsPerspectiveCorrectionInReferenceCoordinates() {
+        val source = Bitmap.createBitmap(100, 60, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.BLACK)
+        for (y in 49..52) for (x in 86..89) source.setPixel(x, y, Color.WHITE)
+        val image = source.asImageBitmap()
+        compose.setContent {
+            CameraReferenceOverlay(image,
+                ReferenceAlignment.of(0f, 0f, 1f, perspective = ReferencePerspective(.18f, .18f)),
+                opacity = 1f, modifier = Modifier.size(160.dp, 96.dp).testTag("projectedReference"))
+        }
+        val rendered = compose.onNodeWithTag("projectedReference").captureToImage().asAndroidBitmap()
+        fun redAt(u: Float, v: Float) =
+            Color.red(rendered.getPixel((u * rendered.width).toInt(), (v * rendered.height).toInt()))
+        assertTrue(redAt(.835f, .81f) > 220)
+        assertTrue(redAt(.88f, .85f) < 30)
+    }
 
     @Test fun overlayRotatesClockwiseAroundItsTranslatedCenter() {
         val source = Bitmap.createBitmap(100, 60, Bitmap.Config.ARGB_8888)
