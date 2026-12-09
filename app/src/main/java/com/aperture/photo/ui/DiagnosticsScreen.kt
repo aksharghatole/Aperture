@@ -74,7 +74,7 @@ private val NotRun = Check(CheckStatus.NOT_RUN)
 private val Running = Check(CheckStatus.RUNNING)
 private val Passed = Check(CheckStatus.PASSED)
 private val Interrupted = Check(CheckStatus.INTERRUPTED, "Camera paused. Run the check again.")
-private val FocusUnavailable = Check(CheckStatus.UNAVAILABLE, "CameraX reports no center autofocus support.")
+private val FocusUnavailable = Check(CheckStatus.UNAVAILABLE, "The active camera does not report support for center autofocus.")
 private val CheckLabels = listOf("Live preview", "Scene analysis", "Center autofocus", "JPEG capture")
 
 private class CameraCheckRun {
