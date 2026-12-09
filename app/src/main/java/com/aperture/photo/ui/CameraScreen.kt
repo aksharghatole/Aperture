@@ -75,6 +75,9 @@ import com.aperture.photo.camera.ShootingCoach
 import com.aperture.photo.camera.SceneModeTracker
 import com.aperture.photo.camera.PreviewSettings
 import com.aperture.photo.camera.ProControlState
+import com.aperture.photo.camera.ProShotAdjustment
+import com.aperture.photo.camera.ProShotAdvice
+import com.aperture.photo.camera.ProShotCoach
 import com.aperture.photo.camera.ProVerification
 import com.aperture.photo.camera.SettingsCoach
 import com.aperture.photo.camera.SceneModeSuggestion
@@ -239,6 +242,10 @@ internal fun CameraScreen(
     var steadyCountdown by remember(steadyShot) { mutableStateOf(false) }
     val latestRoll by rememberUpdatedState(roll)
     val motion = rememberMotionMonitor(granted && ready)
+    val proLightTracker = remember(session, mode, zoom.ratio, exposure?.index, proState.settings, flashState?.mode, latestCapture) {
+        ExposureStability(ProShotCoach::classify)
+    }
+    var proLight by remember(proLightTracker) { mutableStateOf<ExposureSuggestion?>(null) }
     val assistMode = cameraOperatingMode.exposureAssist
     // Allow one automatic correction before rechecking the light for the next shot.
     var autoArmed by rememberSaveable { mutableStateOf(false) }
@@ -258,6 +265,57 @@ internal fun CameraScreen(
         && intentionDecision.exposureCompensationAdviceAllowed && (!autoSceneActive || automaticEvidence == mode)
     val suggestedIndex = suggestion?.takeIf { intentionDecision.exposureCompensationAdviceAllowed }
         ?.let { SmartExposure.target(it, exposure, automatic = assistMode == ExposureAssistMode.AUTO) }
+
+    fun proGuideReady(): Boolean = cameraOperatingMode == CameraOperatingMode.PRO && ready && !hdrState.active &&
+        !operations.captureBusy && pendingShutter == null && steadyShot == null && !proState.updating &&
+        !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject &&
+        !referenceDialogOpen && !cueSettingsOpen && !coachOpen &&
+        owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+
+    val checkProLight = proGuideReady() && analysisAvailable
+    LaunchedEffect(proLightTracker, reading, checkProLight) {
+        if (!checkProLight) proLightTracker.clear()
+        proLight = if (checkProLight) proLightTracker.update(reading, SystemClock.elapsedRealtime(), mode) else null
+    }
+
+    fun proShotAdvice(now: Long, recentMovement: Boolean): ProShotAdvice {
+        if (!proGuideReady()) return ProShotAdvice()
+        val light = SceneReading.accept(reading, now)?.let { ProShotCoach.classify(it.scene, mode) }
+            ?.takeIf { it == proLight }
+        val manualAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF }
+        return ProShotCoach.advise(mode, light, previewSettings, recentMovement, manualExposureActive,
+            cameraCapabilities?.pro?.exposure?.takeIf { manualAllowed }, exposure, now)
+    }
+
+    fun changeProCompensation(target: Int, lockShutter: Boolean = false, updateSlider: Boolean = false) {
+        val active = session ?: return
+        val current = exposure ?: return
+        if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode, current.supported,
+                autoCorrectionArmed = false, source = ExposureRequestSource.PRO_CONTROL)) return
+        if (lockShutter) {
+            assistUpdating = true
+            proLightTracker.clear()
+            proLight = null
+        }
+        if (updateSlider) exposure = current.copy(index = target)
+        exposureError = false
+        val requestId = ++exposureRequestId
+        active.setExposureCompensationIndex(target, ExposureRequestSource.PRO_CONTROL) { success ->
+            if (requestId == exposureRequestId && session === active) {
+                if (lockShutter) assistUpdating = false
+                exposureError = !success
+            }
+        }
+    }
+
+    fun applyProShotAdvice(adjustment: ProShotAdjustment) {
+        val now = SystemClock.elapsedRealtime()
+        if (proShotAdvice(now, motion.tracker.hasRecentMovement(now)).adjustment != adjustment) return
+        when (adjustment) {
+            is ProShotAdjustment.Manual -> session?.setProSettings(proState.settings.copy(exposure = adjustment.exposure))
+            is ProShotAdjustment.Compensation -> changeProCompensation(adjustment.index, lockShutter = true)
+        }
+    }
 
     LaunchedEffect(intentionEvidenceTracker, reading, creativeIntention) {
         intentionEvidence = intentionEvidenceTracker.update(
@@ -897,7 +955,9 @@ internal fun CameraScreen(
                         !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject,
                     manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF },
                     lastCapture = proCapture,
-                    submit = { session?.setProSettings(it) })
+                    submit = { session?.setProSettings(it) },
+                    shotAdvice = proShotAdvice(SystemClock.elapsedRealtime(), motion.recentMovement),
+                    applyShotAdvice = ::applyProShotAdvice)
             }
             if (cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1149,14 +1209,7 @@ internal fun CameraScreen(
                     TextButton(enabled = current.index != 0 && !busy && !assistUpdating && !proUpdating && pendingShutter == null, onClick = {
                         steadyShot = null
                         selectCameraOperatingMode(CameraOperatingMode.PRO)
-                        if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode,
-                                current.supported, autoCorrectionArmed = false,
-                                source = ExposureRequestSource.PRO_CONTROL)) return@TextButton
-                        exposureError = false
-                        val requestId = ++exposureRequestId
-                        session?.setExposureCompensationIndex(0, ExposureRequestSource.PRO_CONTROL) { success ->
-                            if (requestId == exposureRequestId) exposureError = !success
-                        }
+                        changeProCompensation(0)
                     }) { Text("Reset") }
                 }
                 Slider(
@@ -1164,16 +1217,7 @@ internal fun CameraScreen(
                     onValueChange = { value ->
                         steadyShot = null
                         selectCameraOperatingMode(CameraOperatingMode.PRO)
-                        if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode,
-                                current.supported, autoCorrectionArmed = false,
-                                source = ExposureRequestSource.PRO_CONTROL)) return@Slider
-                        val target = current.clamp(value.toInt())
-                        exposure = current.copy(index = target)
-                        exposureError = false
-                        val requestId = ++exposureRequestId
-                        session?.setExposureCompensationIndex(target, ExposureRequestSource.PRO_CONTROL) { success ->
-                            if (requestId == exposureRequestId) exposureError = !success
-                        }
+                        changeProCompensation(current.clamp(value.toInt()), updateSlider = true)
                     },
                     valueRange = current.minIndex.toFloat()..current.maxIndex.toFloat(),
                     steps = (current.maxIndex - current.minIndex - 1).coerceAtLeast(0),

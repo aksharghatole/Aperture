@@ -20,7 +20,14 @@ internal class MotionMonitor {
     val tracker = SteadinessTracker()
     var status by mutableStateOf(Steadiness.UNAVAILABLE)
         private set
-    fun refresh() { status = tracker.status(SystemClock.elapsedRealtime()) }
+    var recentMovement by mutableStateOf(false)
+        private set
+
+    fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        status = tracker.status(now)
+        recentMovement = tracker.hasRecentMovement(now)
+    }
 }
 
 @Composable

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.29
+
+- Add a live shot check under Pro settings. Sustained preview readings can suggest a small exposure adjustment. Measured phone movement at a slow shutter can prompt you to brace the phone or try a supported faster shutter and ISO pair. Tap the suggestion to apply it.
+
 ## 0.3.28
 
 - Add camera-reported ISO, shutter-speed, white-balance preset, and focus-distance controls in Pro mode. Check live and still capture metadata and restore automatic settings after a failed request.

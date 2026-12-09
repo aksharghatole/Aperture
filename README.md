@@ -8,6 +8,8 @@ Choose **Auto scene** in the shooting-mode row to let Intelligent Auto select Po
 
 Select **Pro** to see the active lens’s reported controls. On supported lenses you can lock the preview’s ISO and shutter, try a faster handheld starting point, choose a white-balance preset, or set focus distance. The **Pro settings** panel checks preview confirmation and shows reported settings confirmation for the last capture. Manual exposure uses the reported sensor range up to one second to keep the viewfinder responsive.
 
+While you frame a shot in **Pro**, the settings panel can flag repeated near-white highlights, a dark preview, or phone movement at a slow shutter speed. Tap a suggested exposure or shutter and ISO pair to apply it. The light check uses sampled preview brightness and the steadiness hint uses phone sensors.
+
 - Choose Natural, Cinematic, Action, Detail, Portrait, Night, or Analog creative intention. Portrait and Night suggestions wait for stable offline scene evidence; unsupported controls remain automatic.
 - Frame a shot with composition and level guides, guided exposure, optional scene-mode suggestions and a shooting coach for seven photography modes.
 - Browse your photos and adjust color, crop, curves, and more.

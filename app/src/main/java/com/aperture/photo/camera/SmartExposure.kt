@@ -49,7 +49,9 @@ internal object SmartExposure {
 }
 
 /** Require three distinct, consecutive fresh samples; invalid or stalled readings clear the evidence. */
-internal class ExposureStability {
+internal class ExposureStability(
+    private val classify: (Scene, ShootingMode) -> ExposureSuggestion? = SmartExposure::classify
+) {
     private var previous: ExposureSuggestion? = null
     private var lastAt: Long? = null
     private var count = 0
@@ -65,7 +67,11 @@ internal class ExposureStability {
             return previous.takeIf { count >= 3 }
         if (prior != null && (sample.sampledAtMillis < prior ||
                 sample.sampledAtMillis - prior >= SceneReading.MaxAgeMillis)) clear()
-        val next = SmartExposure.classify(sample.scene, mode)
+        val next = classify(sample.scene, mode)
+        if (next == null) {
+            clear()
+            return null
+        }
         count = if (next == previous) (count + 1).coerceAtMost(3) else 1
         previous = next
         lastAt = sample.sampledAtMillis
