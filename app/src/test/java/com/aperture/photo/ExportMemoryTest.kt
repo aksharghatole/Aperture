@@ -69,6 +69,7 @@ class ExportMemoryTest {
         assertThrows(ExportMemoryException::class.java) {
             ExportMemory.check(4000, 3000, both, null, neutral)
         }
+        assertEquals(Long.MAX_VALUE, ExportMemory.estimate(Int.MAX_VALUE, Int.MAX_VALUE, both))
     }
 
     @Test fun smallImagesCanExportWithLimitedHeapHeadroom() {
