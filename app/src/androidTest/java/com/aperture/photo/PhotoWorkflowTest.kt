@@ -2,13 +2,16 @@ package com.aperture.photo
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.aperture.photo.imaging.CropWindow
 import com.aperture.photo.imaging.EditHistory
 import com.aperture.photo.imaging.ExportMemoryException
+import com.aperture.photo.imaging.ExportSettings
 import com.aperture.photo.imaging.Film
 import com.aperture.photo.imaging.Recipe
 import com.aperture.photo.imaging.PhotoRenderer
@@ -30,6 +33,56 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class PhotoWorkflowTest {
+    @Test fun savedFilmGlowMatchesPreviewFramingInFullResolutionJpeg() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val library = PhotoLibrary(context)
+        val pending = library.beginCapture()
+        val fixture = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+        val photo = try {
+            fixture.eraseColor(Color.rgb(48, 48, 48))
+            Canvas(fixture).drawRect(290f, 210f, 350f, 270f, Paint().apply { color = Color.WHITE })
+            pending.outputStream().use { assertTrue(fixture.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            library.commitCapture(pending, Film.CLEAN)
+        } finally {
+            fixture.recycle()
+            library.discardCapture(pending)
+        }
+
+        try {
+            val original = photo.file.readBytes()
+            val recipe = Recipe(bloom = .85f, halation = 1f)
+            library.saveEdits(photo, EditHistory(Recipe()).commit(recipe))
+            val preview = library.renderSavedPreview(photo, maxEdge = 320)
+            val previewPixel = try {
+                preview.getPixel(177, 120)
+            } finally {
+                preview.recycle()
+            }
+            assertTrue(Color.red(previewPixel) - Color.blue(previewPixel) > 8)
+
+            val uri = library.exportSavedEdits(photo, ExportSettings(quality = 100))
+            try {
+                val exported = checkNotNull(context.contentResolver.openInputStream(uri)).use {
+                    checkNotNull(BitmapFactory.decodeStream(it))
+                }
+                try {
+                    assertEquals(640, exported.width)
+                    assertEquals(480, exported.height)
+                    val pixel = exported.getPixel(354, 240)
+                    assertTrue(Color.red(pixel) - Color.blue(pixel) > 8)
+                    assertEquals(Color.red(previewPixel).toFloat(), Color.red(pixel).toFloat(), 14f)
+                } finally {
+                    exported.recycle()
+                }
+            } finally {
+                context.contentResolver.delete(uri, null, null)
+            }
+            assertArrayEquals(original, photo.file.readBytes())
+        } finally {
+            library.delete(photo)
+        }
+    }
+
     @Test fun beforeAndAfterShareFramingOnImportedAndCapturedPhotos() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val library = PhotoLibrary(context)

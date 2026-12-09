@@ -14,7 +14,7 @@ class EditHistoryCodecTest {
     @Test fun roundTripRestoresCurrentRecipeAndRedoBranch() {
         val initial = Recipe(Film.AMBER)
         val adjusted = initial.copy(exposure = 1f, warmth = -.2f, tint = .3f, noiseReduction = .4f,
-            sharpening = .25f,
+            sharpening = .25f, bloom = .4f, halation = .7f,
             shadows = .6f, highlights = -.5f, curves = RgbCurves(red = ToneCurve(7, 113, 225)))
         val rotated = adjusted.copy(quarterTurns = 1, crop = CropWindow(.1f, .2f, .8f, .9f))
         val original = EditHistory(initial).commit(adjusted).commit(rotated).undo()
@@ -85,6 +85,17 @@ class EditHistoryCodecTest {
         val recipe = EditHistoryCodec.decode(versionSeven)!!.current
         assertEquals(.7f, recipe.noiseReduction)
         assertEquals(0f, recipe.sharpening)
+    }
+
+    @Test fun preservesVersionEightFilesAndValidatesNewGlowStrengths() {
+        val old = Recipe(sharpening = .4f)
+        val compatible = EditHistoryCodec.encode(EditHistory(old))
+        assertTrue(compatible.startsWith("8,0\n"))
+        assertEquals(old, EditHistoryCodec.decode(compatible)?.current)
+        val glow = EditHistoryCodec.encode(EditHistory(old.copy(bloom = .4f, halation = .6f)))
+        assertTrue(glow.startsWith("9,0\n"))
+        assertNull(EditHistoryCodec.decode(glow.replaceAfterLast(',', "1.1")))
+        assertNull(EditHistoryCodec.decode(glow.substringBeforeLast(',')))
     }
 
     @Test fun loadsVersionThreeWithNeutralCurves() {

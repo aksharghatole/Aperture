@@ -16,6 +16,7 @@ class AnalogPresetTest {
         film = Film.AMBER, exposure = .8f, contrast = -.2f, saturation = .4f,
         warmth = -.1f, vignette = .5f, shadows = .3f, highlights = -.6f,
         curves = RgbCurves(red = ToneCurve(5, 115, 220)), grainIntensity = .25f, grainSize = .6f,
+        bloom = .52f, halation = .71f,
         quarterTurns = 3, crop = CropWindow(.1f, .1f, .9f, .7f)
     )
 

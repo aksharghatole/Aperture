@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.25
+
+- Add adjustable **Bloom** and **Halation** in Darkroom. Both use the same highlight diffusion in previews, saved AnalogLab recipes, and JPEG exports, with bounded working memory.
+
 ## 0.3.24
 
 - Choose a reference directly from the Aperture Library, including its saved Darkroom crop, rotation, and look. See the current reference in its settings.

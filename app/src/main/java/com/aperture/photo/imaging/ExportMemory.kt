@@ -17,13 +17,12 @@ internal object ExportMemory {
         require(maxEdge == null || maxEdge > 0)
         val original = ImageSize(width, height)
         val requested = ExportPlan.create(original, recipe, maxEdge)
-        val scanlinePasses = scanlinePasses(recipe)
-        if (estimate(requested, scanlinePasses) <= budget) return requested
+        if (estimate(requested, recipe) <= budget) return requested
 
         var edge = requested.output.longest
         while (edge > 1) {
             edge = (edge / 2).coerceAtLeast(1)
-            if (estimate(ExportPlan.create(original, recipe, edge), scanlinePasses) <= budget) {
+            if (estimate(ExportPlan.create(original, recipe, edge), recipe) <= budget) {
                 throw ExportMemoryException(edge)
             }
         }
@@ -35,8 +34,11 @@ internal object ExportMemory {
 
     fun estimate(width: Int, height: Int, recipe: Recipe, sample: Int = 1): Long {
         val sampled = ImageSize(ceil(width.toDouble() / sample).toInt(), ceil(height.toDouble() / sample).toInt())
-        return estimate(ExportPlan.create(sampled, recipe, null), scanlinePasses(recipe))
+        return estimate(ExportPlan.create(sampled, recipe, null), recipe)
     }
+
+    private fun estimate(plan: ExportPlan, recipe: Recipe): Long = estimate(plan, scanlinePasses(recipe)) +
+        FilmGlowEffect.workspaceBytes(plan.output.width, plan.output.height, recipe.bloom, recipe.halation)
 
     private fun scanlinePasses(recipe: Recipe) =
         (if (recipe.noiseReduction > 0f) 1 else 0) + (if (recipe.sharpening > 0f) 1 else 0)
