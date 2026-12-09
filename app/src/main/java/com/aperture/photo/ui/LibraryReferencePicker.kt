@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aperture.photo.library.Photo
 import com.aperture.photo.library.PhotoLibrary
@@ -47,8 +49,9 @@ internal fun LibraryReferencePicker(
                 itemsIndexed(photos, key = { _, photo -> photo.file.name }) { index, photo ->
                     PhotoThumbnail(photo, library,
                         Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Use as reference") { select(photo) },
-                        "Photo ${index + 1}, ${photo.film.title}")
+                            .clickable(role = Role.Button, onClickLabel = "Use as reference") { select(photo) }
+                            .semantics { contentDescription = "Photo ${index + 1}, ${photo.film.title}" },
+                        description = null)
                 }
             }
         }

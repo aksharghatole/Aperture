@@ -51,7 +51,7 @@ Open **Target** in the camera guide controls to choose Auto, Center, or one of t
 
 ## Library backup and restore
 
-Aperture stores original photos and their saved edit histories in private app storage. Uninstalling the app or losing the device can remove the only copy. In Library, select **Backup & restore → Create backup** and choose a destination in the Android document picker. Store that file somewhere safe, preferably separate from your phone. **Restore** opens an Aperture archive and adds its original photos and saved undo/redo histories. Existing filenames or their sidecars are skipped, including when there is a newer local edit.
+Aperture stores original photos and their saved edit histories in private app storage. Uninstalling the app or losing the device can remove the only copy. In Library, select **More → Backup & restore → Create backup** and choose a destination in the Android document picker. Store that file somewhere safe, preferably separate from your phone. **Restore** opens an Aperture archive and adds its original photos and saved undo/redo histories. Existing filenames or their sidecars are skipped, including when there is a newer local edit.
 
 The versioned `.aperture-backup` archive is uncompressed and not encrypted; use a location you trust. It preserves original bytes (including their metadata) and bounded raw edit sidecars, including unsupported edit versions. It does not include favorites, custom presets, or unsaved editor changes. Automatic cloud backup remains disabled; the user's selected document provider determines where the archive is saved.
 

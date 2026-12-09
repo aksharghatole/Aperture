@@ -364,7 +364,7 @@ private fun ImportResultsDialog(result: ImportResult, dismiss: () -> Unit) {
 private val SelectionSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
 
 @Composable
-fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, description: String) {
+fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, description: String?) {
     var thumbnail by remember(photo, library) { mutableStateOf<ThumbnailPreview?>(null) }
     LaunchedEffect(photo, library) {
         thumbnail = library.thumbnailPreview(photo)
@@ -377,7 +377,7 @@ fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, desc
             Image(image, description, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (preview != null) {
             Text("Preview unavailable", Modifier.padding(6.dp)
-                .semantics { contentDescription = "$description, preview unavailable" },
+                .semantics { if (description != null) contentDescription = "$description, preview unavailable" },
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
