@@ -29,6 +29,8 @@ import com.aperture.photo.camera.ManualExposure
 import com.aperture.photo.camera.PreviewSettings
 import com.aperture.photo.camera.ProControlState
 import com.aperture.photo.camera.ProSettings
+import com.aperture.photo.camera.ProShotAdjustment
+import com.aperture.photo.camera.ProShotAdvice
 import com.aperture.photo.camera.ProVerification
 import com.aperture.photo.camera.SettingsCoach
 import com.aperture.photo.camera.ShootingMode
@@ -39,7 +41,9 @@ import kotlin.math.roundToInt
 internal fun ProSettingsPanel(
     capabilities: CameraCapabilities?, state: ProControlState, sample: PreviewSettings?, mode: ShootingMode,
     enabled: Boolean, manualExposureAllowed: Boolean, lastCapture: ProVerification?,
-    submit: (ProSettings) -> Unit
+    submit: (ProSettings) -> Unit,
+    shotAdvice: ProShotAdvice = ProShotAdvice(),
+    applyShotAdvice: (ProShotAdjustment) -> Unit = {}
 ) {
     val now = SystemClock.elapsedRealtime()
     val preview = sample?.takeIf { it.fresh(now) }
@@ -51,15 +55,24 @@ internal fun ProSettingsPanel(
         capabilities?.hardwareSummary()?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         val observed = listOfNotNull(preview?.iso?.let { "ISO $it" }, preview?.shutterLabel())
         if (observed.isNotEmpty()) Text("Live preview · ${observed.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
+        shotAdvice.lightHint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        shotAdvice.motionHint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        shotAdvice.adjustment?.let { adjustment ->
+            val value = when (adjustment) {
+                is ProShotAdjustment.Manual -> "${shutterLabel(adjustment.exposure.shutterNanos)} · ISO ${adjustment.exposure.iso}"
+                is ProShotAdjustment.Compensation -> "${"%+.1f".format(adjustment.ev)} EV"
+            }
+            TextButton(enabled = controlsEnabled, onClick = { applyShotAdvice(adjustment) }) {
+                Text("${adjustment.intent.title} · $value")
+            }
+        }
 
         val pro = capabilities?.pro
         pro?.exposure?.let { range ->
             val chosen = settings.exposure
             val metered = SettingsCoach.previewExposure(preview, range, now)
-            val suggested = (chosen ?: metered)?.let { SettingsCoach.handheldExposure(mode, it, range) }
             val advice = SettingsCoach.advise(mode, preview, now)
             Text(advice.shutterTarget, style = MaterialTheme.typography.bodySmall)
-            advice.observation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             if (chosen == null) {
                 Text(advice.isoTip, style = MaterialTheme.typography.bodySmall)
                 if (!manualExposureAllowed) {
@@ -93,10 +106,6 @@ internal fun ProSettingsPanel(
                 TextButton(enabled = controlsEnabled, onClick = { submit(settings.copy(exposure = null)) }) {
                     Text("Auto exposure")
                 }
-            }
-            if (suggested != null) TextButton(enabled = controlsEnabled && manualExposureAllowed,
-                onClick = { submit(settings.copy(exposure = suggested)) }) {
-                Text("Try ${shutterLabel(suggested.shutterNanos)} · ISO ${suggested.iso}")
             }
         }
         pro?.whiteBalance?.takeIf { it.isNotEmpty() }?.let { supported ->

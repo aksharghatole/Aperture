@@ -58,6 +58,20 @@ class SteadinessTrackerTest {
         assertTrue(tracker.hasStaleSamples(351))
     }
 
+    @Test fun reportsMeasuredMovementWithoutConfusingItWithTheInitialSteadinessCheck() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        tracker.quiet(100)
+        assertEquals(Steadiness.MOVING, tracker.status(100))
+        assertFalse(tracker.hasRecentMovement(100))
+        tracker.sample(MotionChannel.ROTATION, 150, .2f, 0f, 0f)
+        assertTrue(tracker.hasRecentMovement(150))
+        assertFalse(tracker.hasRecentMovement(401))
+        for (time in 200L..1000L step 50) tracker.quiet(time)
+        assertTrue(tracker.hasRecentMovement(1049))
+        assertFalse(tracker.hasRecentMovement(1050))
+    }
+
     @Test fun recoveredSteadinessStillExposesMotionDuringCountdown() {
         val tracker = SteadinessTracker()
         tracker.start(true)

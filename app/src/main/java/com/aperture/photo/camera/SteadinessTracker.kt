@@ -10,14 +10,22 @@ internal enum class Steadiness(val label: String) {
 
 /** Both sensors must report continuously low motion; subject blur is not measured. */
 internal class SteadinessTracker {
-    private class Channel { var last: Long? = null; var quietSince: Long? = null }
+    private class Channel {
+        var last: Long? = null
+        var quietSince: Long? = null
+        var movedAt: Long? = null
+    }
     private val channels = MotionChannel.entries.associateWith { Channel() }
     var available = false
         private set
     fun start(supported: Boolean) { clear(); available = supported }
     fun clear() {
         available = false
-        channels.values.forEach { it.last = null; it.quietSince = null }
+        channels.values.forEach {
+            it.last = null
+            it.quietSince = null
+            it.movedAt = null
+        }
     }
     fun sample(kind: MotionChannel, at: Long, x: Float, y: Float, z: Float) {
         if (!available) return
@@ -25,14 +33,28 @@ internal class SteadinessTracker {
         val previous = state.last
         if (at < 0 || (previous != null && at < previous) ||
             !x.isFinite() || !y.isFinite() || !z.isFinite()) {
-            state.last = null; state.quietSince = null; return
+            state.last = null
+            state.quietSince = null
+            state.movedAt = null
+            return
         }
         if (previous == at) return
-        if (previous == null || at - previous > MaxGapMillis) state.quietSince = null
+        if (previous == null || at - previous > MaxGapMillis) {
+            state.quietSince = null
+            state.movedAt = null
+        }
         state.last = at
         val magnitude = sqrt(x.toDouble() * x + y.toDouble() * y + z.toDouble() * z)
-        if (magnitude > kind.limit) state.quietSince = null
-        else if (state.quietSince == null) state.quietSince = at
+        if (magnitude > kind.limit) {
+            state.quietSince = null
+            state.movedAt = at
+        } else if (state.quietSince == null) state.quietSince = at
+    }
+
+    fun hasRecentMovement(now: Long): Boolean = available && channels.values.any { channel ->
+        val last = channel.last ?: return@any false
+        val moved = channel.movedAt ?: return@any false
+        now - last in 0..MaxGapMillis && now - moved in 0 until HoldMillis
     }
     fun status(now: Long): Steadiness {
         if (!available) return Steadiness.UNAVAILABLE

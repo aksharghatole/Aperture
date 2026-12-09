@@ -44,6 +44,9 @@ internal object SettingsCoach {
         return ManualExposure(iso, target).takeIf(range::supports)
     }
 
+    fun isSlowForHandheld(mode: ShootingMode, exposureNanos: Long?): Boolean =
+        exposureNanos != null && exposureNanos > 1_000_000_000L / handheldDenominator(mode)
+
     fun advise(mode: ShootingMode, sample: PreviewSettings?, now: Long): SettingsAdvice {
         val minimumDenominator = handheldDenominator(mode)
         val target = if (mode == ShootingMode.NIGHT)
@@ -56,7 +59,7 @@ internal object SettingsCoach {
         val time = fresh?.exposureNanos?.takeIf { it > 0 }
         val iso = fresh?.iso?.takeIf { it > 0 }
         val observation = when {
-            time != null && time > 1_000_000_000L / minimumDenominator ->
+            isSlowForHandheld(mode, time) ->
                 "Preview exposure is slower than the starting point. Add light, steady the phone, or ask the subject to hold still."
             iso != null && iso >= 1600 ->
                 "Preview ISO is elevated. Noise may be more visible; additional light can help."
