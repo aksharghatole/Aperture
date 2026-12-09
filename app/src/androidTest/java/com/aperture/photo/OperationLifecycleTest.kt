@@ -10,12 +10,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.aperture.photo.imaging.Film
 import com.aperture.photo.imaging.Recipe
+import com.aperture.photo.library.Photo
 import com.aperture.photo.library.PhotoLibrary
+import com.aperture.photo.ui.CaptureOutcome
+import com.aperture.photo.ui.CompletedCapture
 import com.aperture.photo.ui.PhotoOperations
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class OperationLifecycleTest {
@@ -24,7 +28,7 @@ class OperationLifecycleTest {
             scenario.onActivity { activity ->
                 val operations = ViewModelProvider(activity)[PhotoOperations::class.java]
                 val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-                val captured = arrayOfNulls<com.aperture.photo.library.Photo>(1)
+                val captured = arrayOfNulls<Photo>(1)
                 try {
                     bitmap.eraseColor(Color.rgb(92, 108, 124))
                     operations.capture(Film.AMBER) { pending, complete ->
@@ -36,12 +40,87 @@ class OperationLifecycleTest {
                     assertEquals(Film.AMBER, captured[0]?.film)
                     assertEquals("Photo saved to library", operations.captureMessage)
                     assertTrue(captured[0]?.file?.isFile == true)
+                    assertNull(operations.library.loadEdits(checkNotNull(captured[0])))
                 } finally {
                     bitmap.recycle()
                     captured[0]?.let(operations.library::delete)
                 }
             }
         }
+    }
+
+    @Test fun automaticCapturePersistsAnUndoableEditAndPreservesTheOriginal() {
+        val bytes = jpeg(Color.rgb(44, 41, 39))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val (operations, result) = captureAndWait(scenario, Film.AMBER, bytes)
+            try {
+                assertEquals(CaptureOutcome.AUTO_EDITED, result.outcome)
+                assertEquals(1, operations.libraryRevision)
+                assertArrayEquals(bytes, result.photo.file.readBytes())
+                val original = Recipe(Film.AMBER)
+                val history = checkNotNull(operations.library.loadEdits(result.photo))
+                assertTrue(history.current.exposure > 0f)
+                assertEquals(original, history.current.copy(exposure = 0f))
+                assertEquals(original, history.undo().current)
+            } finally {
+                operations.library.delete(result.photo)
+            }
+        }
+    }
+
+    @Test fun autoEditKeepsTheCaptureWhenEvidenceOrDecodingIsUnavailable() {
+        val cases = listOf(jpeg(Color.rgb(120, 120, 120)) to CaptureOutcome.NO_AUTO_EDIT,
+            byteArrayOf(1, 2, 3) to CaptureOutcome.AUTO_EDIT_FAILED)
+        for ((bytes, expected) in cases) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val (operations, result) = captureAndWait(scenario, Film.CLEAN, bytes)
+                try {
+                    assertEquals(expected, result.outcome)
+                    assertNull(operations.library.loadEdits(result.photo))
+                    assertArrayEquals(bytes, result.photo.file.readBytes())
+                } finally {
+                    operations.library.delete(result.photo)
+                }
+            }
+        }
+    }
+
+    private fun jpeg(color: Int): ByteArray {
+        val fixture = Bitmap.createBitmap(96, 64, Bitmap.Config.ARGB_8888)
+        return try {
+            fixture.eraseColor(color)
+            ByteArrayOutputStream().use { output ->
+                assertTrue(fixture.compress(Bitmap.CompressFormat.JPEG, 100, output))
+                output.toByteArray()
+            }
+        } finally {
+            fixture.recycle()
+        }
+    }
+
+    private fun captureAndWait(
+        scenario: ActivityScenario<MainActivity>, film: Film, bytes: ByteArray
+    ): Pair<PhotoOperations, CompletedCapture> {
+        lateinit var operations: PhotoOperations
+        scenario.onActivity { activity ->
+            operations = ViewModelProvider(activity)[PhotoOperations::class.java]
+            operations.capture(film, autoEdit = true) { pending, complete ->
+                pending.writeBytes(bytes)
+                complete(true)
+                complete(false)
+            }
+        }
+        scenario.recreate()
+        var result: CompletedCapture? = null
+        val deadline = SystemClock.elapsedRealtime() + 10_000L
+        while (result == null && SystemClock.elapsedRealtime() < deadline) {
+            scenario.onActivity { activity ->
+                assertSame(operations, ViewModelProvider(activity)[PhotoOperations::class.java])
+                if (!operations.captureBusy) result = operations.captureReview
+            }
+            if (result == null) SystemClock.sleep(25L)
+        }
+        return operations to checkNotNull(result) { "Automatic capture did not complete" }
     }
 
     @Test fun interruptedCaptureReportsFailureAndCleansUpAfterRecreation() {

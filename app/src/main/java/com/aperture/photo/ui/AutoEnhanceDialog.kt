@@ -15,6 +15,7 @@ import com.aperture.photo.imaging.AutoEnhance
 import com.aperture.photo.imaging.EnhancePlan
 import com.aperture.photo.imaging.PhotoRenderer
 import com.aperture.photo.imaging.Recipe
+import com.aperture.photo.imaging.samplePhotoReview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt

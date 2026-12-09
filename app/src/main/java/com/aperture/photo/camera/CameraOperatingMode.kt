@@ -8,7 +8,7 @@ internal enum class CameraOperatingMode(
 ) {
     INTELLIGENT_AUTO(
         "Intelligent Auto",
-        "Camera 3A stays automatic. Aperture may apply one small exposure correction after stable preview evidence.",
+        "The camera handles focus, exposure, and white balance. Aperture checks the light for one small exposure correction per shot.",
         ExposureAssistMode.AUTO
     ),
     GUIDED(

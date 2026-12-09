@@ -22,6 +22,17 @@ class AutoEnhanceTest {
         assertTrue(plan.highlights < 0f)
         assertEquals(0f, plan.contrast, 0f)
     }
+
+    @Test fun automaticCaptureEditsApplyMildTonesAndPreserveColorAndFilm() {
+        val cast = checkNotNull(review(25, 60)).copy(neutralWarmthCorrection = .22f, neutralTintCorrection = -.18f)
+        for (film in listOf(Film.CLEAN, Film.AMBER)) {
+            val original = Recipe(film = film)
+            val edited = AutoEnhance.editCapturedPhoto(original, cast)
+            assertEquals(.1875f, edited.exposure, .0001f)
+            assertEquals(original, edited.copy(exposure = original.exposure))
+            assertEquals(original, AutoEnhance.editCapturedPhoto(original, review(65, 185)))
+        }
+    }
     @Test fun strengthAndHistoryPreserveOtherEdits() {
         val base = Recipe(film = Film.AMBER, quarterTurns = 1, saturation = .2f,
             grainIntensity = .2f, exposure = 1.9f)

@@ -112,13 +112,14 @@ import kotlin.math.sin
 private data class PendingShutter(
     val countdown: SelfTimerCountdown,
     val film: Film,
-    val session: CameraSession
+    val session: CameraSession,
+    val autoEdit: Boolean
 )
 
 private data class SteadyShot(
     val armedAt: Long, val session: CameraSession, val film: Film, val mode: ShootingMode,
     val zoom: Float, val exposureIndex: Int?, val flash: CameraFlashMode?, val timer: Int,
-    val focusRequestId: Int, val anchor: CompositionAnchor
+    val focusRequestId: Int, val anchor: CompositionAnchor, val autoEdit: Boolean
 )
 
 @Composable
@@ -130,7 +131,7 @@ internal fun CameraScreen(
     openLibrary: () -> Unit,
     openReferenceLibrary: () -> Unit,
     openDiagnostics: () -> Unit,
-    onOpenLatestCaptureEnhance: (Photo) -> Unit = {}
+    onReviewCapture: (Photo, Boolean) -> Unit = { _, _ -> }
 ) {
     val library = operations.library
     val context = LocalContext.current
@@ -165,6 +166,10 @@ internal fun CameraScreen(
         mutableStateOf(CameraOperatingMode.fromPreference(
             cameraPreferences.getString(CameraOperatingMode.PreferenceKey, null)))
     }
+    var autoEditEnabled by remember(cameraPreferences) {
+        mutableStateOf(cameraPreferences.getBoolean("auto_edit_captures", false))
+    }
+    val autoEditCapture = autoEditEnabled && cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO
     var sceneAssist by rememberSaveable { mutableStateOf(false) }
     var anchor by rememberSaveable { mutableStateOf(CompositionAnchor.AUTO) }
     var markingSubject by remember { mutableStateOf(false) }
@@ -186,6 +191,8 @@ internal fun CameraScreen(
     val busy = operations.captureBusy
     var error by remember { mutableStateOf<String?>(null) }
     val captureMessage = operations.captureMessage
+    val latestCapture = operations.latestCapturedPhoto
+    val captureReview = operations.captureReview
     var retry by remember { mutableIntStateOf(0) }
     var session by remember { mutableStateOf<CameraSession?>(null) }
     val intentionEvidenceTracker = remember(session, creativeIntention) { CreativeIntentionEvidenceTracker() }
@@ -217,7 +224,7 @@ internal fun CameraScreen(
     var autoArmed by rememberSaveable { mutableStateOf(false) }
     var assistUpdating by remember { mutableStateOf(false) }
     var assistMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    val stability = remember(session, mode, zoom.ratio, exposure?.index, assistMode, autoArmed) { ExposureStability() }
+    val stability = remember(session, mode, zoom.ratio, exposure?.index, assistMode, autoArmed, latestCapture) { ExposureStability() }
     var suggestion by remember(stability) { mutableStateOf<ExposureSuggestion?>(null) }
     val intentionCapabilities = IntentionCameraCapabilities(
         exposureCompensationSupported = exposure?.supported,
@@ -229,7 +236,7 @@ internal fun CameraScreen(
         !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !assistUpdating && steadyShot == null
         && intentionDecision.exposureCompensationAdviceAllowed
     val suggestedIndex = suggestion?.takeIf { intentionDecision.exposureCompensationAdviceAllowed }
-        ?.let { SmartExposure.target(it, exposure) }
+        ?.let { SmartExposure.target(it, exposure, automatic = assistMode == ExposureAssistMode.AUTO) }
 
     LaunchedEffect(intentionEvidenceTracker, reading, creativeIntention) {
         intentionEvidence = intentionEvidenceTracker.update(
@@ -303,11 +310,12 @@ internal fun CameraScreen(
                 exposureCompensationSupported = exposure?.supported == true,
                 autoCorrectionArmed = autoArmed,
                 source = source)) return
-        if (!assistAllowed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (!assistAllowed || operations.captureBusy || pendingShutter != null || steadyShot != null ||
+            !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val fresh = SceneReading.accept(reading, SystemClock.elapsedRealtime()) ?: return
         val current = exposure ?: return
         val stable = stability.update(fresh, SystemClock.elapsedRealtime(), mode) ?: return
-        if (stable != suggestion || SmartExposure.target(stable, current) != target ||
+        if (stable != suggestion || SmartExposure.target(stable, current, automatic = assistMode == ExposureAssistMode.AUTO) != target ||
             target == current.index) return
         val requestWasArmed = autoArmed
         autoArmed = false
@@ -332,22 +340,14 @@ internal fun CameraScreen(
             suggestion = null
             return@LaunchedEffect
         }
-        val stable = stability.update(reading, SystemClock.elapsedRealtime(), mode)
-        suggestion = stable
-        if (assistMode == ExposureAssistMode.AUTO && autoArmed && stable != null) {
-            val target = SmartExposure.target(stable, exposure)
-            if (target == null) {
-                autoArmed = false
-                assistMessage = "No automatic exposure change recommended."
-            }
-        }
+        suggestion = stability.update(reading, SystemClock.elapsedRealtime(), mode)
     }
     LaunchedEffect(suggestion, suggestedIndex, assistAllowed, autoArmed, assistMode) {
         if (assistMode == ExposureAssistMode.AUTO && autoArmed && assistAllowed) {
             suggestedIndex?.let { applyExposureAdvice(it) }
         }
     }
-    LaunchedEffect(session, ready, cameraOperatingMode, creativeIntention,
+    LaunchedEffect(session, ready, cameraOperatingMode, creativeIntention, mode, latestCapture,
         intentionEvidence, analysisAvailable, intentionDecision.exposureCompensationAdviceAllowed) {
         if (!ready) {
             if (assistUpdating) exposureRequestId++
@@ -357,9 +357,10 @@ internal fun CameraScreen(
         } else {
             autoArmed = cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO &&
                 analysisAvailable && intentionDecision.exposureCompensationAdviceAllowed
+            if (autoArmed) assistMessage = null
         }
     }
-    val steadyAllowed = granted && ready && analysisAvailable && !busy && !assistUpdating && !autoArmed &&
+    val steadyAllowed = granted && ready && analysisAvailable && !busy && !assistUpdating &&
         pendingShutter == null && timerSeconds == 0 && !aligningReference && !markingSubject && manualSubject == null &&
         !referenceDialogOpen && !cueSettingsOpen && !coachOpen && flashState?.updating != true
     val currentSteadyAllowed by rememberUpdatedState(steadyAllowed)
@@ -420,7 +421,7 @@ internal fun CameraScreen(
                     val observed = checkNotNull(sample)
                     steadyShot = null
                     steadyMessage = null
-                    operations.capture(shot.film) { file, complete ->
+                    operations.capture(shot.film, autoEdit = shot.autoEdit) { file, complete ->
                         shot.session.takeSteadyPhoto(file, observed, shot.mode, shot.focusRequestId, shot.zoom, complete)
                     }
                     break
@@ -433,7 +434,7 @@ internal fun CameraScreen(
     val sceneModeTracker = remember(session, mode, sceneAssist, zoom.ratio) { SceneModeTracker() }
     var modeSuggestion by remember(sceneModeTracker) { mutableStateOf<SceneModeSuggestion?>(null) }
     val modeSuggestAllowed = sceneAssist && granted && ready && analysisAvailable && !busy &&
-        pendingShutter == null && steadyShot == null && !assistUpdating && !autoArmed &&
+        pendingShutter == null && steadyShot == null && !assistUpdating &&
         !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen
     LaunchedEffect(sceneModeTracker, reading, modeSuggestAllowed) {
         if (!modeSuggestAllowed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -484,8 +485,8 @@ internal fun CameraScreen(
         cancelReferenceMatch()
         steadyMessage = null
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (timerSeconds == 0) operations.capture(film, active::takePhoto)
-        else pendingShutter = PendingShutter(SelfTimer.start(++timerRequestId, timerSeconds), film, active)
+        if (timerSeconds == 0) operations.capture(film, autoEdit = autoEditCapture, request = active::takePhoto)
+        else pendingShutter = PendingShutter(SelfTimer.start(++timerRequestId, timerSeconds), film, active, autoEditCapture)
     }
 
     BackHandler(enabled = busy || steadyShot != null || pendingShutter != null || aligningReference || markingSubject) {
@@ -552,7 +553,7 @@ internal fun CameraScreen(
                     pendingShutter = null
                     if (ready && granted && session === active.session && !operations.captureBusy &&
                         owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        operations.capture(active.film, active.session::takePhoto)
+                        operations.capture(active.film, autoEdit = active.autoEdit, request = active.session::takePhoto)
                     }
                     return@LaunchedEffect
                 }
@@ -651,8 +652,6 @@ internal fun CameraScreen(
                                 cancelReferenceMatch()
                                 manualSubject = null
                                 reading = null
-                                autoArmed = false
-                                assistMessage = null
                             }
                             zoom = it
                         }, { exposure = it }, { focusFeedback = it }, { flashState = it }, { error = it },
@@ -781,12 +780,12 @@ internal fun CameraScreen(
                                 (captureMessage != null || steadyMessage != null || steadyShot != null),
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .75f))
                                 .padding(horizontal = 14.dp, vertical = 8.dp))
-                        val capturedPhoto = operations.latestCapturedPhoto
-                        if (captureMessage == "Photo saved to library" && capturedPhoto != null) {
+                        if (captureReview != null) {
+                            val automaticallyEdited = captureReview.outcome == CaptureOutcome.AUTO_EDITED
                             TextButton(onClick = {
                                 operations.clearCaptureMessage()
-                                onOpenLatestCaptureEnhance(capturedPhoto)
-                            }) { Text("Review enhancement") }
+                                onReviewCapture(captureReview.photo, !automaticallyEdited)
+                            }) { Text(if (automaticallyEdited) "Review auto edit" else "Review enhancement") }
                         }
                     }
                 } else if (error == null) {
@@ -815,6 +814,25 @@ internal fun CameraScreen(
 
     val controls: @Composable () -> Unit = {
         if (granted) {
+            Text("Camera mode", style = MaterialTheme.typography.titleSmall)
+            CameraOperatingModePicker(cameraOperatingMode,
+                enabled = ready && !hdrState.active && !busy && pendingShutter == null && !assistUpdating,
+                onSelect = ::selectCameraOperatingMode)
+            if (!hdrState.active) Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
+            if (cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Auto edit", style = MaterialTheme.typography.titleSmall)
+                        Text("Save a reversible tonal edit after each shot when supported by the photo.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = autoEditEnabled, enabled = !busy && pendingShutter == null && steadyShot == null,
+                        onCheckedChange = {
+                            autoEditEnabled = it
+                            cameraPreferences.edit().putBoolean("auto_edit_captures", it).apply()
+                        }, modifier = Modifier.semantics { contentDescription = "Auto edit captures" })
+                }
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShootingMode.entries.forEach { item ->
@@ -848,7 +866,6 @@ internal fun CameraScreen(
                         reading = null
                         sceneModeTracker.clear()
                         modeSuggestion = null
-                        autoArmed = false
                     }, modifier = Modifier.semantics { contentDescription = "Scene mode suggestions" })
             }
             if (sceneAssist) {
@@ -867,7 +884,6 @@ internal fun CameraScreen(
             TextButton(enabled = ready && !busy && pendingShutter == null && !assistUpdating &&
                 !markingSubject && !aligningReference, onClick = {
                     steadyShot = null
-                    autoArmed = false
                     coachOpen = true
                 }) { Text("Shooting coach · ${mode.title}") }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -887,7 +903,7 @@ internal fun CameraScreen(
                             operations.clearCaptureMessage()
                             steadyMessage = null
                             steadyShot = SteadyShot(now, active, film, mode, zoom.ratio,
-                                exposure?.index, flashState?.mode, timerSeconds, focus.requestId, anchor)
+                                exposure?.index, flashState?.mode, timerSeconds, focus.requestId, anchor, autoEditCapture)
                         }
                     }
                 }) { Text(if (steadyShot == null) "Auto capture" else "Cancel") }
@@ -904,11 +920,6 @@ internal fun CameraScreen(
                 film = it
                 operations.clearCaptureMessage()
             }
-            Text("Camera mode", style = MaterialTheme.typography.titleSmall)
-            CameraOperatingModePicker(cameraOperatingMode,
-                enabled = ready && !hdrState.active && !busy && pendingShutter == null && !assistUpdating,
-                onSelect = ::selectCameraOperatingMode)
-            if (!hdrState.active) Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
             HdrControl(hdrState, ready, !busy && pendingShutter == null && steadyShot == null &&
                 !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject) { enabled ->
                 operations.clearCaptureMessage()
@@ -935,8 +946,8 @@ internal fun CameraScreen(
                     }
                 }
                 if (assistMode == ExposureAssistMode.AUTO) {
-                    Text(if (autoArmed) "Waiting for stable light. One bounded adjustment at most."
-                        else "Intelligent Auto is idle. Recheck when the scene changes.",
+                    Text(if (autoArmed) "Checking the light for the next shot."
+                        else "The light check restarts after a capture.",
                         style = MaterialTheme.typography.bodySmall)
                     TextButton(enabled = assistAllowed && !autoArmed, onClick = {
                         stability.clear()
@@ -1261,9 +1272,9 @@ internal fun CameraScreen(
         dismiss = { cueSettingsOpen = false }
     )
 
-    LaunchedEffect(captureMessage) {
+    LaunchedEffect(captureMessage, busy) {
         if (!busy && captureMessage != null) {
-            kotlinx.coroutines.delay(if (captureMessage == "Photo saved to library") 6_000 else 2_900)
+            kotlinx.coroutines.delay(if (captureReview != null) 6_000 else 2_900)
             operations.clearCaptureMessage()
         }
     }

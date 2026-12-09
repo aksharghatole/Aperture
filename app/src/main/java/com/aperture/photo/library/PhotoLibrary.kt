@@ -10,6 +10,7 @@ import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Bundle
 import android.util.AtomicFile
+import com.aperture.photo.imaging.AutoEnhance
 import com.aperture.photo.imaging.EditHistory
 import com.aperture.photo.imaging.EditHistoryCodec
 import com.aperture.photo.imaging.ExportSettings
@@ -17,6 +18,7 @@ import com.aperture.photo.imaging.ImageSize
 import com.aperture.photo.imaging.Film
 import com.aperture.photo.imaging.PhotoRenderer
 import com.aperture.photo.imaging.Recipe
+import com.aperture.photo.imaging.samplePhotoReview
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -230,6 +232,27 @@ class PhotoLibrary(private val context: Context) {
         } catch (failure: Throwable) {
             file.failWrite(output)
             throw failure
+        }
+    }
+
+    internal fun applyCaptureAutoEdit(photo: Photo): Boolean {
+        val original = Recipe(photo.film)
+        val source = PhotoRenderer.decode(photo.file, maxEdge = 640)
+        val preview = try {
+            PhotoRenderer.render(source, original)
+        } finally {
+            source.recycle()
+        }
+        val candidate = try {
+            AutoEnhance.editCapturedPhoto(original, samplePhotoReview(preview))
+        } finally {
+            preview.recycle()
+        }
+        if (candidate == original) return false
+        return synchronized(editFileLock) {
+            if (loadEdits(photo) != null) return@synchronized false
+            saveEdits(photo, EditHistory(original).commit(candidate))
+            true
         }
     }
 

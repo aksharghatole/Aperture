@@ -2,6 +2,8 @@
 
 Aperture is an offline photography app for Android. Choose Intelligent Auto, Guided, or Pro camera assistance, use film looks while shooting, then make reversible edits in the on-device darkroom. After a shot, open a suggested Auto Enhance preview directly from the camera and choose whether to apply it.
 
+In **Intelligent Auto**, Aperture automatically checks the light for a supported exposure correction and checks again after each capture. Turn on **Auto edit** beneath **Camera mode** to save an undoable tonal adjustment with each eligible photo. Use **Review auto edit** to open it in Darkroom, then use **Before** to compare it with the capture look.
+
 - Choose Natural, Cinematic, Action, Detail, Portrait, Night, or Analog creative intention. Portrait and Night suggestions wait for stable offline scene evidence; unsupported controls remain automatic.
 - Frame a shot with composition and level guides, guided exposure, optional scene-mode suggestions and a shooting coach for seven photography modes.
 - Browse your photos and adjust color, crop, curves, and more.

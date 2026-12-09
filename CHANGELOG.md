@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.26
+
+- Intelligent Auto keeps checking the light for a supported exposure correction and starts a new check after a saved capture. Its automatic corrections target a fixed offset from native exposure.
+- Add optional **Auto edit** for Intelligent Auto captures. Save small tonal adjustments as an undoable Darkroom edit and show a review shortcut after the photo is saved.
+
 ## 0.3.25
 
 - Add adjustable **Bloom** and **Halation** in Darkroom. Both use the same highlight diffusion in previews, saved AnalogLab recipes, and JPEG exports, with bounded working memory.

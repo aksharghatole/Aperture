@@ -28,7 +28,7 @@ internal object SmartExposure {
     }
 
     /** One small adjustment, bounded by lens capabilities and a one-EV safety envelope. */
-    fun target(suggestion: ExposureSuggestion, exposure: ExposureCompensation?): Int? {
+    fun target(suggestion: ExposureSuggestion, exposure: ExposureCompensation?, automatic: Boolean = false): Int? {
         val e = exposure?.takeIf { it.supported && it.stepEv.isFinite() } ?: return null
         val sign = when (suggestion) {
             ExposureSuggestion.DARK -> 1
@@ -38,8 +38,12 @@ internal object SmartExposure {
         val limit = floor(1f / e.stepEv).toInt()
         if (limit < 1 || e.index !in -limit..limit) return null
         val change = (.5f / e.stepEv).roundToInt().coerceIn(1, limit)
-        val target = e.clamp((e.index.toLong() + sign.toLong() * change)
+        // Automatic checks use a fixed offset from native exposure, so repeated shots cannot stack corrections.
+        val origin = if (automatic) 0L else e.index.toLong()
+        val desired = e.clamp((origin + sign.toLong() * change)
             .coerceIn(-limit.toLong(), limit.toLong()).toInt())
+        if (automatic && desired.toLong() * sign <= 0L) return null
+        val target = desired.toLong().coerceIn(e.index.toLong() - limit, e.index.toLong() + limit).toInt()
         return target.takeIf { it != e.index && it in -limit..limit }
     }
 }

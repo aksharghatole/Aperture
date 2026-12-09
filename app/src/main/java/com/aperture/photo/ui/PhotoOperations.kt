@@ -33,6 +33,13 @@ internal data class ImportResult(val outcomes: List<ImportOutcome>, val skipped:
     val failed: Int get() = outcomes.size - imported
     val openSingle: Photo? get() = outcomes.singleOrNull()?.photo?.takeIf { skipped == 0 }
 }
+internal enum class CaptureOutcome(val message: String) {
+    SAVED("Photo saved to library"),
+    AUTO_EDITED("Photo saved · auto edit applied"),
+    NO_AUTO_EDIT("Photo saved · no tonal adjustment suggested"),
+    AUTO_EDIT_FAILED("Photo saved · auto edit unavailable")
+}
+internal data class CompletedCapture(val photo: Photo, val outcome: CaptureOutcome)
 internal data class EditorExport(
     val photo: Photo,
     val snapshot: Recipe,
@@ -52,8 +59,9 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
         private set
     var captureMessage by mutableStateOf<String?>(null)
         private set
-    var latestCapturedPhoto by mutableStateOf<Photo?>(null)
-        private set
+    private var lastCapture by mutableStateOf<CompletedCapture?>(null)
+    val latestCapturedPhoto: Photo? get() = lastCapture?.photo
+    val captureReview: CompletedCapture? get() = lastCapture?.takeIf { it.outcome.message == captureMessage }
     var editorExport by mutableStateOf<EditorExport?>(null)
         private set
     var batchProgress by mutableStateOf<BatchProgress?>(null)
@@ -166,7 +174,7 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
         }
     }
 
-    fun capture(film: Film, request: (File, (Boolean) -> Unit) -> Unit) {
+    fun capture(film: Film, autoEdit: Boolean = false, request: (File, (Boolean) -> Unit) -> Unit) {
         if (busy) return
         val pending = try {
             library.beginCapture()
@@ -177,20 +185,42 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
         captureBusy = true
         captureMessage = "Saving photo…"
         var completed = false
+        fun publish(photo: Photo, outcome: CaptureOutcome) {
+            lastCapture = CompletedCapture(photo, outcome)
+            captureMessage = outcome.message
+            libraryChanged()
+            captureBusy = false
+        }
         fun complete(saved: Boolean) {
             if (completed) return
             completed = true
-            if (saved) {
-                val committedPhoto = runCatching { library.commitCapture(pending, film) }.getOrNull()
-                val committed = committedPhoto != null
-                if (committedPhoto != null) latestCapturedPhoto = committedPhoto
-                captureMessage = if (committed) "Photo saved to library" else "Could not save the photo"
-                if (committed) libraryChanged()
-            } else {
+            if (!saved) {
                 library.discardCapture(pending)
                 captureMessage = "Capture interrupted or failed · try again"
+                captureBusy = false
+                return
             }
-            captureBusy = false
+            val photo = runCatching { library.commitCapture(pending, film) }.getOrNull()
+            if (photo == null) {
+                captureMessage = "Could not save the photo"
+                captureBusy = false
+            } else if (!autoEdit) {
+                publish(photo, CaptureOutcome.SAVED)
+            } else {
+                captureMessage = "Auto editing photo…"
+                viewModelScope.launch {
+                    try {
+                        val applied = withContext(Dispatchers.IO) { library.applyCaptureAutoEdit(photo) }
+                        publish(photo, if (applied) CaptureOutcome.AUTO_EDITED else CaptureOutcome.NO_AUTO_EDIT)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        publish(photo, CaptureOutcome.AUTO_EDIT_FAILED)
+                    } catch (_: OutOfMemoryError) {
+                        publish(photo, CaptureOutcome.AUTO_EDIT_FAILED)
+                    }
+                }
+            }
         }
         try {
             request(pending, ::complete)
