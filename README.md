@@ -19,6 +19,10 @@ After successful tap focus, **Auto capture** can arm one shot on cameras with pr
 
 The **HDR capture** switch appears when the active camera reports a CameraX HDR extension. It uses the device manufacturer's still-photo processing and saves a JPEG. Live scene analysis, automatic capture, and manual camera controls pause until standard capture resumes. Switching lenses returns to standard capture. HDR image quality and latency depend on the device and still need physical-device testing.
 
+### Check your phone's camera
+
+Open **More → Diagnostics → Start camera check** and aim at a well-lit subject with visible detail. Once the preview starts, try **Test center autofocus** if available and **Take test photo**. Aperture checks that the temporary JPEG decodes and discards it after the check. Use **Copy report** or **Share text report** to send results. To check the other camera, copy the current report first, then choose **Switch camera and start new checks**. The report contains your phone model, Android and app versions, and camera and sensor results.
+
 ### Build it
 
 You’ll need JDK 17 or 21 and Android SDK Platform 35. Build and check the app with:

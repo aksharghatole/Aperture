@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.22
+
+- Add on-device camera diagnostics in **More → Diagnostics**. Check live preview, scene readings, center autofocus, and a temporary JPEG, then copy or share a text report with lens and capability details.
+
 ## 0.3.21
 
 - Correct small perspective differences in a reference overlay when the correction improves a strong match across multiple areas, including patches held back from fitting. Remove the correction from **Reference** to keep the position, scale, and rotation alone.

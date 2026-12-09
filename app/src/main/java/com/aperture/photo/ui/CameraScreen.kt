@@ -128,12 +128,14 @@ internal fun CameraScreen(
     latest: Photo?,
     onVolumeShutterChanged: (((() -> Boolean)?) -> Unit),
     openLibrary: () -> Unit,
+    openDiagnostics: () -> Unit,
     onOpenLatestCaptureEnhance: (Photo) -> Unit = {}
 ) {
     val library = operations.library
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val haptics = LocalHapticFeedback.current
+    var moreMenuOpen by remember { mutableStateOf(false) }
     var granted by remember { mutableStateOf(cameraPermission(context)) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val cameraPreferences = remember(context) { context.getSharedPreferences("camera", Context.MODE_PRIVATE) }
@@ -1140,7 +1142,20 @@ internal fun CameraScreen(
                     }) {
                         Text("Reference")
                     }
-                    TextButton(enabled = !busy, onClick = { steadyShot = null; openLibrary() }) { Text("Library") }
+                    Box {
+                        TextButton(enabled = !busy, onClick = { moreMenuOpen = true }) { Text("More") }
+                        DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Diagnostics") }, onClick = {
+                                moreMenuOpen = false
+                                openDiagnostics()
+                            })
+                            DropdownMenuItem(text = { Text("Library") }, onClick = {
+                                moreMenuOpen = false
+                                steadyShot = null
+                                openLibrary()
+                            })
+                        }
+                    }
                 }
             }
             if (wideLayout) {
@@ -1252,7 +1267,7 @@ internal fun CameraScreen(
     }
 }
 
-private fun cameraPermission(context: Context): Boolean =
+internal fun cameraPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 @Composable

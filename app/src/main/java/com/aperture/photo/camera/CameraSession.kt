@@ -99,6 +99,8 @@ internal class CameraSession(
     private var closed = false
     private var canFlip = false
     private var front = false
+    val activeLensFacing: Int?
+        get() = camera?.let { if (front) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }
     private var film = Film.CLEAN
     @Volatile var shootingMode = ShootingMode.STREET
     @Volatile var sceneAssist = false
