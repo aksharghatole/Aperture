@@ -128,6 +128,7 @@ internal fun CameraScreen(
     latest: Photo?,
     onVolumeShutterChanged: (((() -> Boolean)?) -> Unit),
     openLibrary: () -> Unit,
+    openReferenceLibrary: () -> Unit,
     openDiagnostics: () -> Unit,
     onOpenLatestCaptureEnhance: (Photo) -> Unit = {}
 ) {
@@ -1133,7 +1134,7 @@ internal fun CameraScreen(
                 Text("Aperture", fontSize = 27.sp, fontWeight = FontWeight.Medium,
                     letterSpacing = (-1).sp, maxLines = 1)
                 Row {
-                    if (granted) TextButton(enabled = !busy, onClick = {
+                    TextButton(enabled = !busy, onClick = {
                         cancelReferenceMatch()
                         steadyShot = null
                         aligningReference = false
@@ -1236,8 +1237,9 @@ internal fun CameraScreen(
         )
     }
 
-    if (granted && referenceDialogOpen) {
-        CameraReferenceDialog(reference, ready, dismiss = { referenceDialogOpen = false }) {
+    if (referenceDialogOpen) {
+        CameraReferenceDialog(reference, ready, dismiss = { referenceDialogOpen = false },
+            chooseFromLibrary = openReferenceLibrary) {
             referenceDialogOpen = false
             cancelReferenceMatch()
             aligningReference = true

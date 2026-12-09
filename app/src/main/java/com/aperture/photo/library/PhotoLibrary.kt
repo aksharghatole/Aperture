@@ -294,13 +294,15 @@ class PhotoLibrary(private val context: Context) {
     internal suspend fun thumbnailPreview(photo: Photo): ThumbnailPreview =
         thumbnailCache.load(photo.file) { thumbnail(photo) }
 
-    internal fun thumbnail(photo: Photo): Bitmap {
+    internal fun thumbnail(photo: Photo): Bitmap = renderSavedPreview(photo, maxEdge = 320)
+
+    internal fun renderSavedPreview(photo: Photo, maxEdge: Int): Bitmap {
         val recipe = try {
             loadEdits(photo)?.current
         } catch (_: IOException) {
             null
         } ?: Recipe(photo.film)
-        val source = PhotoRenderer.decode(photo.file, 320)
+        val source = PhotoRenderer.decode(photo.file, maxEdge)
         return try {
             PhotoRenderer.render(source, recipe)
         } finally {

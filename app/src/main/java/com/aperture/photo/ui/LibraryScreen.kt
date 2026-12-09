@@ -92,7 +92,7 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
     val gridState = rememberLazyGridState()
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var sortMode by rememberSaveable { mutableStateOf(PhotoSortMode.IMPORT_NEWEST) }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var libraryMenuExpanded by remember { mutableStateOf(false) }
     var sortedPhotos by remember { mutableStateOf(photos) }
     LaunchedEffect(photos, sortMode) {
         sortedPhotos = withContext(Dispatchers.IO) {
@@ -206,24 +206,32 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                 }
             }, backEnabled = !archiving) {
             if (importing == null && !selectMode && !archiving) {
-                Row {
-                    Box {
-                        TextButton(onClick = { sortMenuExpanded = true }) { Text("Sort") }
-                        DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
-                            PhotoSortMode.entries.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                TextButton(onClick = { picker.launch("image/*") }) { Text("Import") }
+                TextButton(enabled = photos.isNotEmpty(), onClick = {
+                    selecting = true
+                    batchMessage = null
+                }) { Text("Select") }
+                Box {
+                    TextButton(onClick = { libraryMenuExpanded = true }) { Text("More") }
+                    DropdownMenu(expanded = libraryMenuExpanded, onDismissRequest = { libraryMenuExpanded = false }) {
+                        PhotoSortMode.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.label) },
+                                trailingIcon = if (sortMode == option) {
+                                    { Text("✓", Modifier.semantics { contentDescription = "Current sort order" }) }
+                                } else null,
+                                onClick = {
                                     sortMode = option
-                                    sortMenuExpanded = false
-                                })
-                            }
+                                    libraryMenuExpanded = false
+                                }
+                            )
                         }
+                        HorizontalDivider()
+                        DropdownMenuItem(text = { Text("Backup & restore") }, onClick = {
+                            libraryMenuExpanded = false
+                            showBackupOptions = true
+                        })
                     }
-                    TextButton(enabled = photos.isNotEmpty(), onClick = {
-                        selecting = true
-                        batchMessage = null
-                    }) { Text("Select") }
-                    TextButton(onClick = { picker.launch("image/*") }) { Text("Import") }
-                    TextButton(onClick = { showBackupOptions = true }) { Text("Backup & restore") }
                 }
             } else if (selectMode && progress == null) {
                 TextButton(enabled = pending.isNotEmpty(), onClick = ::exportSelected) { Text("Export") }
@@ -356,7 +364,7 @@ private fun ImportResultsDialog(result: ImportResult, dismiss: () -> Unit) {
 private val SelectionSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
 
 @Composable
-fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, description: String) {
+fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, description: String?) {
     var thumbnail by remember(photo, library) { mutableStateOf<ThumbnailPreview?>(null) }
     LaunchedEffect(photo, library) {
         thumbnail = library.thumbnailPreview(photo)
@@ -369,7 +377,7 @@ fun PhotoThumbnail(photo: Photo, library: PhotoLibrary, modifier: Modifier, desc
             Image(image, description, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (preview != null) {
             Text("Preview unavailable", Modifier.padding(6.dp)
-                .semantics { contentDescription = "$description, preview unavailable" },
+                .semantics { if (description != null) contentDescription = "$description, preview unavailable" },
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -653,28 +661,50 @@ internal fun EditorScreen(
     val previewHeight = (maxHeight * .48f).coerceIn(120.dp, 300.dp)
     val editorLayout = Modifier.fillMaxSize().padding(horizontal = 16.dp)
     Column(if (compact) editorLayout.verticalScroll(rememberScrollState()) else editorLayout) {
+        var photoMenuExpanded by remember { mutableStateOf(false) }
+        val busy = saving || exporting || deleting
         ScreenHeader("Darkroom", "Library", ::requestBack) {
-            Row {
-                TextButton(enabled = !saving && !exporting && !deleting, onClick = {
-                    val next = !isFavorite
-                    runCatching { library.setFavorite(photo, next) }
-                        .onSuccess { isFavorite = next; operations.libraryChanged() }
-                        .onFailure { message = "Favorite could not be updated." }
-                }, modifier = Modifier.semantics {
-                    contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites"
-                }) { Text(if (isFavorite) "★ Saved" else "☆ Favorite") }
-                TextButton(enabled = !saving && !exporting && !deleting, onClick = { confirmDelete = true }) {
-                    Text("Delete")
+            TextButton(enabled = source != null && editsLoaded && savedEditProblem == null && !busy &&
+                draft == null && curveDraft == null, onClick = { showEnhance = true }) { Text("Enhance") }
+            TextButton(enabled = editsLoaded && source != null && !busy, onClick = { showExportOptions = true }) {
+                Text(if (savedEditProblem == null) "Export" else "Export original")
+            }
+            shareUri?.let { uri ->
+                TextButton(enabled = !busy, onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/jpeg"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, "Share photo")) }
+                        .onFailure { message = "Could not open sharing. Find the JPEG in Pictures/Aperture." }
+                }) { Text("Share") }
+            }
+            Box {
+                TextButton(onClick = { photoMenuExpanded = true }) { Text("More") }
+                DropdownMenu(expanded = photoMenuExpanded, onDismissRequest = { photoMenuExpanded = false }) {
+                    DropdownMenuItem(text = { Text(if (showPhotoInfo) "Hide photo info" else "Photo info") }, onClick = {
+                        photoMenuExpanded = false
+                        showPhotoInfo = !showPhotoInfo
+                    })
+                    DropdownMenuItem(text = { Text("Review photo") }, enabled = displayedImage != null && editsLoaded &&
+                        !busy && draft == null && curveDraft == null, onClick = {
+                        photoMenuExpanded = false
+                        showReview = true
+                    })
+                    DropdownMenuItem(text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") },
+                        enabled = !busy, onClick = {
+                            photoMenuExpanded = false
+                            val next = !isFavorite
+                            runCatching { library.setFavorite(photo, next) }
+                                .onSuccess { isFavorite = next; operations.libraryChanged() }
+                                .onFailure { message = "Favorite could not be updated." }
+                        })
+                    DropdownMenuItem(text = { Text("Delete photo") }, enabled = !busy, onClick = {
+                        photoMenuExpanded = false
+                        confirmDelete = true
+                    })
                 }
-                TextButton(onClick = { showPhotoInfo = !showPhotoInfo }) { Text("Info") }
-                TextButton(enabled = displayedImage != null && editsLoaded && !saving && !exporting && !deleting &&
-                    draft == null && curveDraft == null, onClick = { showReview = true }) { Text("Review") }
-                TextButton(enabled = source != null && editsLoaded && savedEditProblem == null && !saving &&
-                    !exporting && !deleting && draft == null && curveDraft == null,
-                    onClick = { showEnhance = true }) { Text("Enhance") }
-                TextButton(enabled = editsLoaded && source != null && !exporting && !saving && !deleting, onClick = {
-                    showExportOptions = true
-                }) { Text(if (savedEditProblem == null) "Export" else "Export original") }
             }
         }
 
@@ -809,16 +839,6 @@ internal fun EditorScreen(
                     commit(recipe.copy(quarterTurns = (recipe.quarterTurns + 1) % 4, crop = recipe.crop.rotateClockwise()))
                 }) { Text("Rotate") }
                 TextButton(onClick = { commit(original) }) { Text("Reset") }
-                shareUri?.let { uri ->
-                    TextButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "image/jpeg"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(Intent.createChooser(send, "Share photo"))
-                    }) { Text("Share") }
-                }
             }
         }
         val completion = when {
@@ -906,6 +926,7 @@ private fun PhotoInfoRow(label: String, value: String) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun ScreenHeader(title: String, backLabel: String, onBack: () -> Unit, backEnabled: Boolean = true, action: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -913,7 +934,6 @@ internal fun ScreenHeader(title: String, backLabel: String, onBack: () -> Unit, 
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f).semantics { heading() })
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically) { action() }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) { action() }
     }
 }
