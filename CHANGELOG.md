@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.23
+
+- Check camera focus and exposure metering support independently of preview startup. Require the active lens to report the autofocus mode used for tap focus. Diagnostics reflects the active lens's support before you run a focus test.
+
 ## 0.3.22
 
 - Add on-device camera diagnostics in **More → Diagnostics**. Check live preview, scene readings, center autofocus, and a temporary JPEG, then copy or share a text report with lens and capability details.

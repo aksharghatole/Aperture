@@ -74,6 +74,7 @@ private val NotRun = Check(CheckStatus.NOT_RUN)
 private val Running = Check(CheckStatus.RUNNING)
 private val Passed = Check(CheckStatus.PASSED)
 private val Interrupted = Check(CheckStatus.INTERRUPTED, "Camera paused. Run the check again.")
+private val FocusUnavailable = Check(CheckStatus.UNAVAILABLE, "CameraX reports no center autofocus support.")
 private val CheckLabels = listOf("Live preview", "Scene analysis", "Center autofocus", "JPEG capture")
 
 private class CameraCheckRun {
@@ -101,7 +102,10 @@ private class CameraCheckRun {
         active.flip()
     }
 
-    fun results() = CheckLabels.zip(listOf(preview, analysis, focus, capture))
+    fun results(): List<Pair<String, Check>> {
+        val focusResult = if (focus == NotRun && capabilities?.autofocusMetering == false) FocusUnavailable else focus
+        return CheckLabels.zip(listOf(preview, analysis, focusResult, capture))
+    }
 }
 
 @Composable
@@ -265,16 +269,11 @@ private fun DiagnosticsPreview(run: CameraCheckRun) {
                     FocusStatus.SUCCESS -> Passed
                     FocusStatus.FAILED -> Check(CheckStatus.FAILED, "CameraX did not confirm a focus lock.")
                     null -> Interrupted
-                    else -> Check(CheckStatus.UNAVAILABLE, "Center autofocus is unavailable on this camera.")
+                    else -> Check(CheckStatus.UNAVAILABLE, "CameraX could not use autofocus at the preview center.")
                 }
             } },
             onError = { run.preview = Check(CheckStatus.FAILED, it) },
-            onCapabilities = { capabilities ->
-                run.capabilities = capabilities
-                if (capabilities?.autofocusMetering == false && run.focus == NotRun) {
-                    run.focus = Check(CheckStatus.UNAVAILABLE, "Center autofocus is unavailable on this camera.")
-                }
-            },
+            onCapabilities = { run.capabilities = it },
             onHdrState = { run.hdrReported = it.available })
         run.session = session
         onDispose {

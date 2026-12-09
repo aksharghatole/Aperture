@@ -76,7 +76,7 @@ Library keeps recently rendered thumbnails in a bounded memory cache and restore
 | Target | Recorded verification | Limits |
 | --- | --- | --- |
 | Android 10 x86_64 emulator in GitHub Actions | Instrumentation and Android build checks pass. | Covers policy, Compose controls, and photo workflows; does not establish real AF/AE regions, flash/torch behavior, or preview-to-capture consistency. |
-| Physical Android devices | No device/model/lens/API combination has been tested for this milestone. | Record model, Android API, active lens, and observed CameraX/Camera2 capabilities before claiming hardware behavior. |
+| realme RMX3563, Android 14 (API 34), Aperture 0.3.22 | Front and rear preview, scene analysis, and temporary JPEG capture passed. CameraX returned success for rear center autofocus on a repeat run. Reference matching aligned one test scene. | Rear focus availability varied across runs. Front center autofocus and the HDR extension were unconfirmed. Flash firing, subject motion, and preview-to-capture agreement still need device checks. |
 
 ISO, shutter, and white balance remain informational because this app does not currently apply manual Camera2 sensor or AWB requests to both preview and saved capture. CameraX flash-unit metadata gates both still-flash and torch requests; failed device requests remain visible as failures.
 
