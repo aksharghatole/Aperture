@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.28
+
+- Add camera-reported ISO, shutter-speed, white-balance preset, and focus-distance controls in Pro mode. Check live and still capture metadata and restore automatic settings after a failed request.
+- Add a Pro shooting guide with observed preview settings, a handheld shutter starting point, and a supported shutter and ISO pair when the preview provides enough evidence.
+
 ## 0.3.27
 
 - Add **Auto scene** in Intelligent Auto. Use stable frontal-face evidence for Portrait and sustained dim previews for Night. Fall back to Street for general framing, and tap any shooting mode to take over manually.

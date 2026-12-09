@@ -76,7 +76,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 
 - Darkroom photo review: bounded rendered-preview tone and detail measurements with practical, non-destructive suggestions. Full-resolution blur/noise and composition assessment require separate validated evidence.
 
-- Read-only preview ISO and exposure-time telemetry through Camera2 interop, with mode-specific starting points and advice. Direct manual sensor controls and physical-device calibration remain future work.
+- [x] Add Camera2-backed ISO, shutter, white-balance presets, and manual focus where reported, with preview and capture readback and mode-specific starting points. Verify driver behavior on physical lenses ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 
 - Optional offline scene-mode suggestions based on stable frontal face evidence or sustained dim preview. General food, architecture, landscape and macro recognition remains a separate model/evidence task.
 

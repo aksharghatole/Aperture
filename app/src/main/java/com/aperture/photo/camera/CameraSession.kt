@@ -3,6 +3,7 @@ package com.aperture.photo.camera
 import android.graphics.Paint
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.CameraMetadata
@@ -10,6 +11,7 @@ import android.hardware.camera2.TotalCaptureResult
 import android.os.SystemClock
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -54,7 +56,9 @@ internal class CameraSession(
     private val onError: (String) -> Unit,
     private val onSettings: (PreviewSettings?) -> Unit = {},
     private val onCapabilities: (CameraCapabilities?) -> Unit = {},
-    private val onHdrState: (HdrState) -> Unit = {}
+    private val onHdrState: (HdrState) -> Unit = {},
+    private val onProState: (ProControlState) -> Unit = {},
+    private val onProCapture: (ProVerification?) -> Unit = {}
 ) {
     private val main = ContextCompat.getMainExecutor(view.context)
     private val mainHandler = Handler(view.context.mainLooper)
@@ -89,6 +93,7 @@ internal class CameraSession(
     private var exposureRequestGeneration = 0
     private var flashRequestGeneration = 0
     private var flashMode = CameraFlashMode.OFF
+    private var flashUpdating = false
     private var activeCapabilities: CameraCapabilities? = null
     private val sceneFreshness = SceneFreshnessPolicy()
     private val focusFeedback = FocusFeedbackTracker()
@@ -102,13 +107,27 @@ internal class CameraSession(
     val activeLensFacing: Int?
         get() = camera?.let { if (front) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK }
     private var film = Film.CLEAN
+    private class ProShot(val settings: ProSettings) {
+        var result = ProVerification.UNREPORTED
+    }
+    private var proShot: ProShot? = null
+    private var rebindAfterProPause = false
+    private val proControls = ProCameraControls(mainHandler, main, onProState) {
+        if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            bind()
+            onProState(ProControlState(message = "The camera restarted with automatic controls."))
+        } else rebindAfterProPause = true
+    }
     @Volatile var shootingMode = ShootingMode.STREET
     @Volatile var sceneAssist = false
     @Volatile var portraitDetectionEnabled = false
 
     private val lifecycleObserver = LifecycleEventObserver { _, event ->
         if (event == Lifecycle.Event.ON_PAUSE) invalidateRequestsForPause()
-        if (event == Lifecycle.Event.ON_RESUME && activeHdrSelector != null && !hdrPreviewReady) {
+        if (event == Lifecycle.Event.ON_RESUME && rebindAfterProPause) {
+            rebindAfterProPause = false
+            bind()
+        } else if (event == Lifecycle.Event.ON_RESUME && activeHdrSelector != null && !hdrPreviewReady) {
             if (view.previewStreamState.value == PreviewView.StreamState.STREAMING) {
                 hdrPreviewReady = true
                 applyFilm()
@@ -179,7 +198,7 @@ internal class CameraSession(
     }
 
     fun setHdrEnabled(enabled: Boolean) {
-        if (closed || enabled == (activeHdrSelector != null) ||
+        if (closed || proControls.state.hasOverrides || enabled == (activeHdrSelector != null) ||
             !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val selector = if (enabled) offeredHdrSelector ?: return else null
         bind(selector)
@@ -212,19 +231,24 @@ internal class CameraSession(
             val previewBuilder = Preview.Builder().setTargetRotation(rotation)
             var lastSettingsAt = -1L
             var metadataPreview: Preview? = null
-            // Camera2 interop is observational only. Do not set capture request parameters.
             val captureCallback = object : CameraCaptureSession.CaptureCallback() {
                 override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest,
                     result: TotalCaptureResult) {
                     val now = SystemClock.elapsedRealtime()
                     main.execute {
-                        if (closed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
-                            preview !== metadataPreview || boundRotation != rotation ||
-                            (lastSettingsAt >= 0 && now - lastSettingsAt < 250L)) return@execute
+                        if (closed || preview !== metadataPreview || boundRotation != rotation) return@execute
+                        if (request.get(CaptureRequest.CONTROL_CAPTURE_INTENT) == CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) {
+                            proShot?.let { shot -> shot.result = result.proReadback().compare(shot.settings) }
+                            return@execute
+                        }
+                        if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@execute
+                        if (proControls.state.updating) proControls.observe(result.proReadback())
+                        if (lastSettingsAt >= 0 && now - lastSettingsAt < 250L) return@execute
                         lastSettingsAt = now
                         val time = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0 }
                         val iso = result.get(CaptureResult.SENSOR_SENSITIVITY)?.takeIf { it > 0 }
-                        onSettings(if (time != null || iso != null) PreviewSettings(time, iso, now) else null)
+                        val distance = result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.takeIf { it.isFinite() && it >= 0f }
+                        onSettings(if (time != null || iso != null || distance != null) PreviewSettings(time, iso, now, distance) else null)
                     }
                 }
             }
@@ -300,7 +324,9 @@ internal class CameraSession(
         if (operatingMode == mode) return
         operatingMode = mode
         invalidateExposureRequests()
+        if (mode != CameraOperatingMode.PRO) proControls.restoreAutomatic()
         flashRequestGeneration++
+        flashUpdating = false
         focusFeedback.clear()
         onFocus(null)
         if (activeHdrSelector != null) return
@@ -321,15 +347,37 @@ internal class CameraSession(
         exposureRequestGeneration++
     }
 
+    fun setProSettings(settings: ProSettings) {
+        if (closed || operatingMode != CameraOperatingMode.PRO || activeHdrSelector != null ||
+            proControls.state.updating || flashUpdating ||
+            view.previewStreamState.value != PreviewView.StreamState.STREAMING ||
+            !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            activeCapabilities?.pro?.supports(settings) != true ||
+            (settings.exposure != null && flashMode != CameraFlashMode.OFF)) return
+        if (settings == proControls.state.settings) return
+        focusFeedback.clear()
+        onFocus(null)
+        camera?.let { runCatching { it.cameraControl.cancelFocusAndMetering() } }
+        invalidateExposureRequests()
+        onProCapture(null)
+        proControls.submit(settings)
+    }
+
     private fun invalidateRequestsForPause() {
+        if (proControls.state.hasOverrides) {
+            rebindAfterProPause = true
+            proControls.detach()
+        }
         referenceFrames?.cancel()
         mainHandler.removeCallbacks(hdrStartupTimeout)
         hdrCaptureGuard.invalidate()
         hdrPreviewReady = false
         exposureRequestGeneration++
         flashRequestGeneration++
+        flashUpdating = false
         if (activeHdrSelector == null) camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
         flashMode = CameraFlashMode.OFF
+        if (activeHdrSelector == null) capture?.flashMode = ImageCapture.FLASH_MODE_OFF
         focusFeedback.clear()
         onFocus(null)
         if (activeHdrSelector == null) reportFlash(camera)
@@ -367,11 +415,11 @@ internal class CameraSession(
 
     /** Query the active lens after binding; every value is observational and may be absent. */
     private fun reportCapabilities(current: Camera?) {
-        val info = current?.cameraInfo
-        if (info == null) {
+        if (current == null) {
             publishCapabilities(null)
             return
         }
+        val info = current.cameraInfo
         val zoom = info.zoomState.value
         val exposure = info.exposureState
         val exposureRange = CameraExposureRange(
@@ -399,6 +447,15 @@ internal class CameraSession(
                     .orEmpty()
             }.getOrDefault(emptyList())
         }.orEmpty()
+        val advanced = runCatching {
+            val manager = view.context.getSystemService(CameraManager::class.java)
+            val characteristics = camera2Info?.cameraId?.let { manager?.getCameraCharacteristics(it) }
+            if (characteristics == null) ProCapabilities() else {
+                val result = readProCapabilities(characteristics)
+                proControls.attach(Camera2CameraControl.from(current.cameraControl))
+                result
+            }
+        }.getOrDefault(ProCapabilities())
         publishCapabilities(CameraCapabilities(
             frameAnalysis = analysis != null,
             exposureCompensation = exposureRange.supported,
@@ -410,7 +467,8 @@ internal class CameraSession(
             zoomRange = zoomRange,
             manualSensorReported = requestCapabilities?.contains(
                 CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR),
-            whiteBalanceModes = awbModes
+            whiteBalanceModes = awbModes,
+            pro = advanced
         ))
     }
 
@@ -472,6 +530,7 @@ internal class CameraSession(
             range.lower < range.upper && it.exposureCompensationStep.toFloat().let { step -> step > 0f && step.isFinite() }
         } == true
         if (closed || current == null || state == null ||
+            (source == ExposureRequestSource.PRO_CONTROL && (proControls.state.updating || proControls.state.settings.exposure != null)) ||
             !CameraControlPolicy.allowsExposureChange(operatingMode, supported, autoCorrectionArmed, source)) {
             completed(false)
             return
@@ -517,7 +576,7 @@ internal class CameraSession(
     }
 
     fun focus(x: Float, y: Float) {
-        if (closed) return
+        if (closed || proControls.state.updating || proControls.state.settings.focusDiopters != null) return
         val capabilities = activeCapabilities
         if (capabilities == null || !CameraControlPolicy.allowsTapFocus(capabilities)) {
             focusFeedback.clear()
@@ -540,7 +599,7 @@ internal class CameraSession(
         val autofocusSupported = capabilities.autofocusMetering && runCatching {
             current.cameraInfo.isFocusMeteringSupported(afAction)
         }.getOrDefault(false)
-        val exposureMeteringSupported = capabilities.autoExposureMetering && runCatching {
+        val exposureMeteringSupported = proControls.state.settings.exposure == null && capabilities.autoExposureMetering && runCatching {
             current.cameraInfo.isFocusMeteringSupported(aeAction)
         }.getOrDefault(false)
         val requested = focusFeedback.request(targetX, targetY, autofocusSupported, exposureMeteringSupported,
@@ -573,6 +632,7 @@ internal class CameraSession(
     fun setFlashMode(target: CameraFlashMode) {
         val current = camera
         val imageCapture = capture
+        if (proControls.state.updating || proControls.state.settings.exposure != null) return
         if (closed || current == null || imageCapture == null || !CameraControlPolicy.allowsFlash(activeCapabilities)) {
             onFlash(null)
             return
@@ -584,10 +644,12 @@ internal class CameraSession(
             onFlash(CameraFlashState(flashMode, error = "Flash control failed. Try another mode."))
             return
         }
+        flashUpdating = true
         onFlash(CameraFlashState(flashMode, updating = true))
         future.addListener({
             val succeeded = runCatching { future.get(); true }.getOrDefault(false)
             if (generation != flashRequestGeneration || camera !== current) return@addListener
+            flashUpdating = false
             if (!succeeded) {
                 onFlash(CameraFlashState(flashMode, error = "Flash control failed. Try another mode."))
                 return@addListener
@@ -630,21 +692,33 @@ internal class CameraSession(
         val hdr = activeHdrSelector != null
         val hdrToken = if (hdr) hdrCaptureGuard.start(hdrPreviewReady,
             owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) else null
-        if (imageCapture == null || (hdr && hdrToken == null)) {
+        if (imageCapture == null || proControls.state.updating || (hdr && hdrToken == null)) {
             completed(false)
             return
         }
+        val shot = proControls.state.settings.takeUnless { it.isAutomatic }?.let(::ProShot)
+        proShot = shot
+        onProCapture(null)
         try {
             // The main executor remains available if the screen closes during a capture.
             val metadata = ImageCapture.Metadata().apply { isReversedHorizontal = front }
             val output = ImageCapture.OutputFileOptions.Builder(file).setMetadata(metadata).build()
             imageCapture.takePicture(output, main, object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    if (shot != null && proShot === shot) {
+                        proShot = null
+                        onProCapture(shot.result)
+                        if (shot.result == ProVerification.DIFFERENT) proControls.restoreAutomatic()
+                    }
                     completed(hdrToken == null || (hdrCaptureGuard.accepts(hdrToken) && capture === imageCapture))
                 }
-                override fun onError(exception: ImageCaptureException) = completed(false)
+                override fun onError(exception: ImageCaptureException) {
+                    if (proShot === shot) proShot = null
+                    completed(false)
+                }
             })
         } catch (_: Exception) {
+            if (proShot === shot) proShot = null
             completed(false)
         }
     }
@@ -667,12 +741,16 @@ internal class CameraSession(
     }
 
     private fun unbind() {
+        proControls.detach()
+        proShot = null
+        onProCapture(null)
         referenceFrames?.cancel()
         referenceFrames = null
         mainHandler.removeCallbacks(hdrStartupTimeout)
         hdrCaptureGuard.invalidate()
         hdrPreviewReady = false
         flashRequestGeneration++
+        flashUpdating = false
         if (activeHdrSelector == null) camera?.cameraControl?.let { control -> runCatching { control.enableTorch(false) } }
         activeHdrSelector = null
         offeredHdrSelector = null

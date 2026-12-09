@@ -74,6 +74,8 @@ import com.aperture.photo.camera.SmartExposure
 import com.aperture.photo.camera.ShootingCoach
 import com.aperture.photo.camera.SceneModeTracker
 import com.aperture.photo.camera.PreviewSettings
+import com.aperture.photo.camera.ProControlState
+import com.aperture.photo.camera.ProVerification
 import com.aperture.photo.camera.SettingsCoach
 import com.aperture.photo.camera.SceneModeSuggestion
 import com.aperture.photo.camera.Steadiness
@@ -213,6 +215,10 @@ internal fun CameraScreen(
     var flashState by remember { mutableStateOf<CameraFlashState?>(null) }
     var cameraCapabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
     var hdrState by remember { mutableStateOf(HdrState()) }
+    var proState by remember { mutableStateOf(ProControlState()) }
+    var proCapture by remember { mutableStateOf<ProVerification?>(null) }
+    val proUpdating = proState.updating
+    val manualExposureActive = proState.settings.exposure != null
     var pendingShutter by remember { mutableStateOf<PendingShutter?>(null) }
     var timerRequestId by remember { mutableIntStateOf(0) }
     var analysisAvailable by remember { mutableStateOf(false) }
@@ -247,7 +253,8 @@ internal fun CameraScreen(
     val intentionDecision = CreativeIntentionPolicy.resolve(
         creativeIntention, film, intentionCapabilities, intentionEvidence)
     val assistAllowed = granted && ready && analysisAvailable && !busy && pendingShutter == null &&
-        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !assistUpdating && steadyShot == null
+        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen &&
+        !assistUpdating && !proUpdating && steadyShot == null
         && intentionDecision.exposureCompensationAdviceAllowed && (!autoSceneActive || automaticEvidence == mode)
     val suggestedIndex = suggestion?.takeIf { intentionDecision.exposureCompensationAdviceAllowed }
         ?.let { SmartExposure.target(it, exposure, automatic = assistMode == ExposureAssistMode.AUTO) }
@@ -374,7 +381,7 @@ internal fun CameraScreen(
             if (autoArmed) assistMessage = null
         }
     }
-    val steadyAllowed = granted && ready && analysisAvailable && !busy && !assistUpdating &&
+    val steadyAllowed = granted && ready && analysisAvailable && !busy && !assistUpdating && !proUpdating &&
         pendingShutter == null && timerSeconds == 0 && !aligningReference && !markingSubject && manualSubject == null &&
         !referenceDialogOpen && !cueSettingsOpen && !coachOpen && flashState?.updating != true
     val currentSteadyAllowed by rememberUpdatedState(steadyAllowed)
@@ -446,7 +453,7 @@ internal fun CameraScreen(
         }
     }
     val modeSuggestAllowed = analyzeScenes && granted && ready && analysisAvailable && !busy &&
-        pendingShutter == null && steadyShot == null && !assistUpdating &&
+        pendingShutter == null && steadyShot == null && !assistUpdating && !proUpdating &&
         !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !moreMenuOpen &&
         (!autoSceneActive || manualSubject == null)
     fun applyShootingMode(next: ShootingMode) {
@@ -543,7 +550,7 @@ internal fun CameraScreen(
             pendingShutter = null
             return
         }
-        if (!ready || !granted || busy || assistUpdating) return
+        if (!ready || !granted || busy || assistUpdating || proState.updating) return
         val active = session ?: return
         cancelReferenceMatch()
         steadyMessage = null
@@ -563,7 +570,8 @@ internal fun CameraScreen(
     }
 
     val dispatchVolumeShutter by rememberUpdatedState {
-        if (!VolumeShutterPolicy.shouldCapture(volumeShutterEnabled, ready, granted, busy || assistUpdating || coachOpen, session != null,
+        if (!VolumeShutterPolicy.shouldCapture(volumeShutterEnabled, ready, granted,
+                busy || assistUpdating || proUpdating || coachOpen, session != null,
                 if (pendingShutter == null && steadyShot == null) 0 else 1)) false
         else {
             requestShutter()
@@ -721,7 +729,8 @@ internal fun CameraScreen(
                             { next -> previewSettings = next?.takeIf {
                                 ready && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                                     it.fresh(SystemClock.elapsedRealtime())
-                            } }, { cameraCapabilities = it }, { hdrState = it })
+                            } }, { cameraCapabilities = it }, { hdrState = it },
+                            onProState = { proState = it }, onProCapture = { proCapture = it })
                         connection.setOperatingMode(cameraOperatingMode)
                         session = connection
                         onDispose {
@@ -879,9 +888,17 @@ internal fun CameraScreen(
         if (granted) {
             Text("Camera mode", style = MaterialTheme.typography.titleSmall)
             CameraOperatingModePicker(cameraOperatingMode,
-                enabled = ready && !hdrState.active && !busy && pendingShutter == null && !assistUpdating,
+                enabled = ready && !hdrState.active && !busy && pendingShutter == null && !assistUpdating && !proUpdating,
                 onSelect = ::selectCameraOperatingMode)
             if (!hdrState.active) Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
+            if (cameraOperatingMode == CameraOperatingMode.PRO && !hdrState.active) {
+                ProSettingsPanel(cameraCapabilities, proState, previewSettings, mode,
+                    enabled = ready && !busy && pendingShutter == null && steadyShot == null &&
+                        !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject,
+                    manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF },
+                    lastCapture = proCapture,
+                    submit = { session?.setProSettings(it) })
+            }
             if (cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -992,17 +1009,13 @@ internal fun CameraScreen(
             },
                 style = MaterialTheme.typography.bodySmall)
             FilmPicker(film, ::chooseCaptureFilm)
-            HdrControl(hdrState, ready, !busy && pendingShutter == null && steadyShot == null &&
+            HdrControl(hdrState, ready, !busy && !proState.hasOverrides && pendingShutter == null && steadyShot == null &&
                 !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject) { enabled ->
                 operations.clearCaptureMessage()
                 session?.setHdrEnabled(enabled)
             }
-            if (cameraOperatingMode == CameraOperatingMode.PRO && !hdrState.active) {
-                Text(cameraCapabilities?.proControlSummary() ?: "Checking the active lens capabilities…",
-                    style = MaterialTheme.typography.bodySmall)
-                cameraCapabilities?.hardwareSummary()?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall)
-                }
+            if (hdrState.available && proState.hasOverrides) {
+                Text("Restore automatic controls to use HDR.", style = MaterialTheme.typography.bodySmall)
             }
             if (assistMode != ExposureAssistMode.MANUAL && !hdrState.active) {
                 Text(when {
@@ -1043,7 +1056,7 @@ internal fun CameraScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     CameraFlashMode.choices(supported = true).forEach { item ->
                         FilterChip(selected = state.mode == item,
-                            enabled = ready && !busy && pendingShutter == null && !state.updating,
+                            enabled = ready && !busy && pendingShutter == null && !state.updating && !proUpdating && !manualExposureActive,
                             onClick = { steadyShot = null; session?.setFlashMode(item) }, label = { Text(item.title) })
                     }
                     if (state.updating) Text("Changing…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
@@ -1128,12 +1141,12 @@ internal fun CameraScreen(
                     }
                 }
             }
-            exposure?.takeIf { it.supported }?.let { current ->
+            exposure?.takeIf { it.supported && !manualExposureActive }?.let { current ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Camera exposure ${if (current.ev >= 0f) "+" else ""}${"%.1f".format(current.ev)} EV",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Spacer(Modifier.weight(1f))
-                    TextButton(enabled = current.index != 0 && !busy && !assistUpdating && pendingShutter == null, onClick = {
+                    TextButton(enabled = current.index != 0 && !busy && !assistUpdating && !proUpdating && pendingShutter == null, onClick = {
                         steadyShot = null
                         selectCameraOperatingMode(CameraOperatingMode.PRO)
                         if (!CameraControlPolicy.allowsExposureChange(cameraOperatingMode,
@@ -1164,7 +1177,7 @@ internal fun CameraScreen(
                     },
                     valueRange = current.minIndex.toFloat()..current.maxIndex.toFloat(),
                     steps = (current.maxIndex - current.minIndex - 1).coerceAtLeast(0),
-                    enabled = !busy && !assistUpdating && pendingShutter == null,
+                    enabled = !busy && !assistUpdating && !proUpdating && pendingShutter == null,
                     modifier = Modifier.width(120.dp).semantics {
                         contentDescription = "Camera exposure compensation"
                         stateDescription = "${"%.1f".format(current.ev)} EV"
@@ -1174,7 +1187,8 @@ internal fun CameraScreen(
             if (exposureError) {
                 Text("Camera exposure update failed.", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
             }
-            TextButton(enabled = ready && !hdrState.active && !busy && pendingShutter == null && !aligningReference && !markingSubject,
+            TextButton(enabled = ready && !hdrState.active && !busy && pendingShutter == null &&
+                !aligningReference && !markingSubject && !proUpdating && proState.settings.focusDiopters == null,
                 onClick = { steadyShot = null; session?.focus(.5f, .5f) }) { Text("Focus center") }
             TextButton(modifier = Modifier.semantics {
                 stateDescription = if (volumeShutterEnabled) "On" else "Off"
@@ -1190,7 +1204,7 @@ internal fun CameraScreen(
 
     val shutterControls: @Composable () -> Unit = {
         CameraShutterBar(
-            ready = ready, busy = busy, shutterEnabled = ready && !busy && !assistUpdating,
+            ready = ready, busy = busy, shutterEnabled = ready && !busy && !assistUpdating && !proUpdating,
             steadyArmed = steadyShot != null, countdown = pendingShutter?.countdown?.secondsRemaining,
             steadyCountdown = steadyShot != null && steadyCountdown,
             canFlip = canFlip, flipEnabled = !busy && pendingShutter == null,
@@ -1282,8 +1296,7 @@ internal fun CameraScreen(
                     Text(settingsAdvice.shutterTarget)
                     Text(settingsAdvice.isoTip)
                     settingsAdvice.observation?.let { Text(it) }
-                    Text("Suggested starting points, not automatic manual controls. Preview values may differ from the saved photo.",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text("Check the preview and subject motion before choosing a setting.", style = MaterialTheme.typography.bodySmall)
                     coaching.liveTip?.let {
                         Text("Preview observation", style = MaterialTheme.typography.titleSmall)
                         Text(it)

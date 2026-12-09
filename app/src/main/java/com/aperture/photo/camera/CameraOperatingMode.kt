@@ -18,7 +18,7 @@ internal enum class CameraOperatingMode(
     ),
     PRO(
         "Pro",
-        "Adjust supported exposure compensation, focus, zoom and flash. ISO and shutter readings remain informational.",
+        "Use the lens’s available exposure, focus, white balance, zoom, and flash controls with the shooting coach.",
         ExposureAssistMode.MANUAL
     );
 

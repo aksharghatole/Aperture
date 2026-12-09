@@ -336,6 +336,10 @@ private fun diagnosticsReport(context: Context, granted: Boolean, run: CameraChe
         appendLine("Exposure compensation support: ${reported(run?.capabilities?.exposureCompensation)}")
         appendLine("Flash support: ${reported(run?.capabilities?.flash)}")
         appendLine("Zoom support: ${reported(run?.capabilities?.zoom)}")
+        appendLine("Pro ISO and shutter controls: ${reported(run?.capabilities?.pro?.let { it.exposure != null })}")
+        appendLine("Pro focus distance control: ${reported(run?.capabilities?.pro?.let { it.maxFocusDiopters != null })}")
+        appendLine("Pro white-balance presets: ${run?.capabilities?.pro?.whiteBalance?.map { it.title }
+            ?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "None reported"}")
         appendLine("Gyroscope: ${sensor(Sensor.TYPE_GYROSCOPE)}")
         append("Linear acceleration sensor: ${sensor(Sensor.TYPE_LINEAR_ACCELERATION)}")
     }
