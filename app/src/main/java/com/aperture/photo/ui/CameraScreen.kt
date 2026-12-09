@@ -161,7 +161,8 @@ internal fun CameraScreen(
     var voiceCues by remember { mutableStateOf(cameraPreferences.getBoolean("composition_voice", false)) }
     var hapticCues by remember { mutableStateOf(cameraPreferences.getBoolean("composition_haptics", false)) }
     var cueSettingsOpen by remember { mutableStateOf(false) }
-    var mode by rememberSaveable { mutableStateOf(ShootingMode.STREET) }
+    var manualMode by rememberSaveable { mutableStateOf(ShootingMode.STREET) }
+    var automaticMode by remember { mutableStateOf(ShootingMode.STREET) }
     var cameraOperatingMode by remember(cameraPreferences) {
         mutableStateOf(CameraOperatingMode.fromPreference(
             cameraPreferences.getString(CameraOperatingMode.PreferenceKey, null)))
@@ -170,7 +171,12 @@ internal fun CameraScreen(
         mutableStateOf(cameraPreferences.getBoolean("auto_edit_captures", false))
     }
     val autoEditCapture = autoEditEnabled && cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO
+    var autoSceneEnabled by remember(cameraPreferences) {
+        mutableStateOf(cameraPreferences.getBoolean("auto_scene_enabled", false))
+    }
+    val autoSceneActive = autoSceneEnabled && cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO
     var sceneAssist by rememberSaveable { mutableStateOf(false) }
+    val analyzeScenes = sceneAssist || autoSceneActive
     var anchor by rememberSaveable { mutableStateOf(CompositionAnchor.AUTO) }
     var markingSubject by remember { mutableStateOf(false) }
     var manualSubject by remember { mutableStateOf<ManualSubject?>(null) }
@@ -210,6 +216,14 @@ internal fun CameraScreen(
     var pendingShutter by remember { mutableStateOf<PendingShutter?>(null) }
     var timerRequestId by remember { mutableIntStateOf(0) }
     var analysisAvailable by remember { mutableStateOf(false) }
+    val mode = when {
+        !autoSceneActive -> manualMode
+        ready && analysisAvailable -> automaticMode
+        else -> ShootingMode.STREET
+    }
+    val sceneModeTracker = remember(session, mode, autoSceneActive, sceneAssist, zoom.ratio) { SceneModeTracker() }
+    var modeSuggestion by remember(sceneModeTracker) { mutableStateOf<SceneModeSuggestion?>(null) }
+    var automaticEvidence by remember(sceneModeTracker) { mutableStateOf<ShootingMode?>(null) }
     var diagnosticsEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("exposure_diagnostics_enabled", false))
     }
@@ -220,7 +234,7 @@ internal fun CameraScreen(
     val latestRoll by rememberUpdatedState(roll)
     val motion = rememberMotionMonitor(granted && ready)
     val assistMode = cameraOperatingMode.exposureAssist
-    // Auto is explicitly armed for one correction, never a feedback loop.
+    // Allow one automatic correction before rechecking the light for the next shot.
     var autoArmed by rememberSaveable { mutableStateOf(false) }
     var assistUpdating by remember { mutableStateOf(false) }
     var assistMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -234,7 +248,7 @@ internal fun CameraScreen(
         creativeIntention, film, intentionCapabilities, intentionEvidence)
     val assistAllowed = granted && ready && analysisAvailable && !busy && pendingShutter == null &&
         !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !assistUpdating && steadyShot == null
-        && intentionDecision.exposureCompensationAdviceAllowed
+        && intentionDecision.exposureCompensationAdviceAllowed && (!autoSceneActive || automaticEvidence == mode)
     val suggestedIndex = suggestion?.takeIf { intentionDecision.exposureCompensationAdviceAllowed }
         ?.let { SmartExposure.target(it, exposure, automatic = assistMode == ExposureAssistMode.AUTO) }
 
@@ -431,21 +445,11 @@ internal fun CameraScreen(
             delay(75)
         }
     }
-    val sceneModeTracker = remember(session, mode, sceneAssist, zoom.ratio) { SceneModeTracker() }
-    var modeSuggestion by remember(sceneModeTracker) { mutableStateOf<SceneModeSuggestion?>(null) }
-    val modeSuggestAllowed = sceneAssist && granted && ready && analysisAvailable && !busy &&
+    val modeSuggestAllowed = analyzeScenes && granted && ready && analysisAvailable && !busy &&
         pendingShutter == null && steadyShot == null && !assistUpdating &&
-        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen
-    LaunchedEffect(sceneModeTracker, reading, modeSuggestAllowed) {
-        if (!modeSuggestAllowed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            sceneModeTracker.clear()
-            modeSuggestion = null
-        } else {
-            modeSuggestion = sceneModeTracker.update(reading, SystemClock.elapsedRealtime())
-                ?.takeIf { it.mode != mode }
-        }
-    }
-    fun changeMode(next: ShootingMode) {
+        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !moreMenuOpen &&
+        (!autoSceneActive || manualSubject == null)
+    fun applyShootingMode(next: ShootingMode) {
         if (mode != next) {
             exposureRequestId++
             assistUpdating = false
@@ -457,9 +461,68 @@ internal fun CameraScreen(
             sceneModeTracker.clear()
             modeSuggestion = null
         }
-        mode = next
         session?.shootingMode = next
+    }
+    fun setAutoSceneEnabled(enabled: Boolean, next: ShootingMode) {
+        applyShootingMode(next)
+        sceneModeTracker.clear()
+        reading = null
+        automaticMode = ShootingMode.STREET
+        autoSceneEnabled = enabled
+        cameraPreferences.edit().putBoolean("auto_scene_enabled", enabled).apply()
+        session?.sceneAssist = sceneAssist || enabled
+    }
+    fun changeMode(next: ShootingMode) {
+        if (autoSceneActive) setAutoSceneEnabled(false, next) else applyShootingMode(next)
+        manualMode = next
         operations.clearCaptureMessage()
+    }
+    fun chooseCaptureFilm(next: Film) {
+        steadyShot = null
+        selectCreativeIntention(CreativeIntention.ANALOG)
+        film = next
+        operations.clearCaptureMessage()
+    }
+    fun flipCamera() {
+        steadyShot = null
+        operations.clearCaptureMessage()
+        session?.flip()
+    }
+
+    fun canSwitchAutomaticScene(): Boolean = modeSuggestAllowed && autoSceneEnabled && !operations.captureBusy && !assistUpdating &&
+        cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO &&
+        pendingShutter == null && steadyShot == null && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+
+    LaunchedEffect(session, ready, analysisAvailable, autoSceneActive) {
+        if (!ready || !analysisAvailable || !autoSceneActive) automaticMode = ShootingMode.STREET
+    }
+    LaunchedEffect(sceneModeTracker, reading, modeSuggestAllowed) {
+        if (!modeSuggestAllowed || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            sceneModeTracker.clear()
+            modeSuggestion = null
+            automaticEvidence = null
+        } else if (autoSceneActive) {
+            val selected = sceneModeTracker.automaticMode(reading, SystemClock.elapsedRealtime())
+            automaticEvidence = selected
+            if (selected != null && selected != mode && canSwitchAutomaticScene()) {
+                applyShootingMode(selected)
+                automaticMode = selected
+            }
+        } else {
+            modeSuggestion = sceneModeTracker.update(reading, SystemClock.elapsedRealtime())
+                ?.takeIf { it.mode != mode }
+        }
+    }
+    val automaticSceneConfirmed = automaticEvidence == mode
+    LaunchedEffect(sceneModeTracker, autoSceneActive, modeSuggestAllowed, mode, automaticSceneConfirmed) {
+        if (autoSceneActive && modeSuggestAllowed && mode != ShootingMode.STREET && !automaticSceneConfirmed) {
+            // Give the analyzer enough time to rebuild confidence after a mode change.
+            delay(2_500)
+            if (automaticEvidence != mode && canSwitchAutomaticScene()) {
+                applyShootingMode(ShootingMode.STREET)
+                automaticMode = ShootingMode.STREET
+            }
+        }
     }
     val advice = Composition.advice(scene, roll, mode, analysisAvailable, anchor, manualSubject != null)
     val cueAvailability = CameraCueFeedback(
@@ -674,7 +737,7 @@ internal fun CameraScreen(
                         session?.let { connection ->
                             connection.setFilm(film)
                             connection.shootingMode = mode
-                            connection.sceneAssist = sceneAssist
+                            connection.sceneAssist = analyzeScenes
                             connection.portraitDetectionEnabled = creativeIntention == CreativeIntention.PORTRAIT
                         }
                     }
@@ -835,11 +898,26 @@ internal fun CameraScreen(
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val modePickerEnabled = !busy && pendingShutter == null && steadyShot == null && !assistUpdating
+                if (cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO) {
+                    FilterChip(selected = autoSceneActive,
+                        enabled = modePickerEnabled && (autoSceneActive || (ready && analysisAvailable)),
+                        onClick = {
+                            val enable = !autoSceneActive
+                            setAutoSceneEnabled(enable, if (enable) ShootingMode.STREET else manualMode)
+                        }, label = { Text("Auto scene") })
+                }
                 ShootingMode.entries.forEach { item ->
-                    FilterChip(selected = item == mode, onClick = {
+                    FilterChip(selected = !autoSceneActive && item == mode, enabled = modePickerEnabled, onClick = {
                         changeMode(item)
                     }, label = { Text(item.title) })
                 }
+            }
+            if (autoSceneActive) {
+                Text(if (ready && !analysisAvailable) "Scene analysis unavailable. Using Street framing."
+                    else "Auto scene · ${mode.title} framing",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall)
             }
             Text("Creative intention", style = MaterialTheme.typography.titleSmall)
             CreativeIntentionPicker(selected = creativeIntention, enabled = !busy && pendingShutter == null,
@@ -852,8 +930,7 @@ internal fun CameraScreen(
                     Text("Use ${suggestedMode.title} framing")
                 }
             }
-            Text("Shooting mode", style = MaterialTheme.typography.titleSmall)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!autoSceneActive) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Scene suggestions", style = MaterialTheme.typography.titleSmall)
                     Text("Optional offline face and lighting checks", style = MaterialTheme.typography.bodySmall)
@@ -868,7 +945,7 @@ internal fun CameraScreen(
                         modeSuggestion = null
                     }, modifier = Modifier.semantics { contentDescription = "Scene mode suggestions" })
             }
-            if (sceneAssist) {
+            if (sceneAssist && !autoSceneActive) {
                 val offered = modeSuggestion
                 if (offered != null && modeSuggestAllowed) {
                     Text(offered.reason, style = MaterialTheme.typography.bodySmall)
@@ -914,12 +991,7 @@ internal fun CameraScreen(
                 else -> "Tap to focus, then arm one photo. Keep the framing steady through the one-second countdown."
             },
                 style = MaterialTheme.typography.bodySmall)
-            FilmPicker(film) {
-                steadyShot = null
-                selectCreativeIntention(CreativeIntention.ANALOG)
-                film = it
-                operations.clearCaptureMessage()
-            }
+            FilmPicker(film, ::chooseCaptureFilm)
             HdrControl(hdrState, ready, !busy && pendingShutter == null && steadyShot == null &&
                 !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject) { enabled ->
                 operations.clearCaptureMessage()
@@ -1124,11 +1196,7 @@ internal fun CameraScreen(
             canFlip = canFlip, flipEnabled = !busy && pendingShutter == null,
             onOpenLibrary = { steadyShot = null; openLibrary() },
             onShutter = ::requestShutter,
-            onFlip = {
-                steadyShot = null
-                operations.clearCaptureMessage()
-                session?.flip()
-            },
+            onFlip = ::flipCamera,
             thumbnail = if (latest == null) null else {
                 { PhotoThumbnail(latest, library, Modifier.fillMaxSize(), "Last photo") }
             }
