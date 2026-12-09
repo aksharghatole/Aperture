@@ -29,6 +29,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.aperture.photo.ui.CameraReferenceState
 import com.aperture.photo.ui.PhotoOperations
 import com.aperture.photo.ui.CameraScreen
+import com.aperture.photo.ui.DiagnosticsScreen
 import com.aperture.photo.ui.EditorScreen
 import com.aperture.photo.ui.LibraryScreen
 import com.aperture.photo.library.Photo
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
             }
             val screenState = rememberSaveableStateHolder()
             var inLibrary by rememberSaveable { mutableStateOf(false) }
+            var inDiagnostics by rememberSaveable { mutableStateOf(false) }
             var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
             var selectedPhotoOverride by remember { mutableStateOf<Photo?>(null) }
             var autoEnhancePhotoName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -87,6 +89,7 @@ class MainActivity : ComponentActivity() {
                     autoEnhancePhotoName = null
                 } else inLibrary = false
             }
+            BackHandler(inDiagnostics) { inDiagnostics = false }
 
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xffddf5a3),
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         when {
+                            inDiagnostics -> DiagnosticsScreen(back = { inDiagnostics = false })
                             selected != null -> EditorScreen(
                                 photo = selected,
                                 operations = operations,
@@ -132,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                     latest = photos?.firstOrNull(),
                                     onVolumeShutterChanged = { volumeShutter = it },
                                     openLibrary = { if (!operations.captureBusy) inLibrary = true },
+                                    openDiagnostics = { if (!operations.captureBusy) inDiagnostics = true },
                                     onOpenLatestCaptureEnhance = { photo ->
                                         selectedPhotoOverride = photo
                                         selectedName = photo.file.name
