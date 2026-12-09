@@ -477,6 +477,17 @@ internal fun CameraScreen(
         manualMode = next
         operations.clearCaptureMessage()
     }
+    fun chooseCaptureFilm(next: Film) {
+        steadyShot = null
+        selectCreativeIntention(CreativeIntention.ANALOG)
+        film = next
+        operations.clearCaptureMessage()
+    }
+    fun flipCamera() {
+        steadyShot = null
+        operations.clearCaptureMessage()
+        session?.flip()
+    }
 
     fun canSwitchAutomaticScene(): Boolean = modeSuggestAllowed && autoSceneEnabled && !operations.captureBusy && !assistUpdating &&
         cameraOperatingMode == CameraOperatingMode.INTELLIGENT_AUTO &&
@@ -980,12 +991,7 @@ internal fun CameraScreen(
                 else -> "Tap to focus, then arm one photo. Keep the framing steady through the one-second countdown."
             },
                 style = MaterialTheme.typography.bodySmall)
-            FilmPicker(film) {
-                steadyShot = null
-                selectCreativeIntention(CreativeIntention.ANALOG)
-                film = it
-                operations.clearCaptureMessage()
-            }
+            FilmPicker(film, ::chooseCaptureFilm)
             HdrControl(hdrState, ready, !busy && pendingShutter == null && steadyShot == null &&
                 !assistUpdating && flashState?.updating != true && !aligningReference && !markingSubject) { enabled ->
                 operations.clearCaptureMessage()
@@ -1190,11 +1196,7 @@ internal fun CameraScreen(
             canFlip = canFlip, flipEnabled = !busy && pendingShutter == null,
             onOpenLibrary = { steadyShot = null; openLibrary() },
             onShutter = ::requestShutter,
-            onFlip = {
-                steadyShot = null
-                operations.clearCaptureMessage()
-                session?.flip()
-            },
+            onFlip = ::flipCamera,
             thumbnail = if (latest == null) null else {
                 { PhotoThumbnail(latest, library, Modifier.fillMaxSize(), "Last photo") }
             }
