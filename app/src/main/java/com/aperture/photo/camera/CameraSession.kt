@@ -237,10 +237,7 @@ internal class CameraSession(
                     val now = SystemClock.elapsedRealtime()
                     main.execute {
                         if (closed || preview !== metadataPreview || boundRotation != rotation) return@execute
-                        if (request.get(CaptureRequest.CONTROL_CAPTURE_INTENT) == CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) {
-                            proShot?.let { shot -> shot.result = result.proReadback().compare(shot.settings) }
-                            return@execute
-                        }
+                        if (isStillRequest(request)) return@execute
                         if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@execute
                         if (proControls.state.updating) proControls.observe(result.proReadback())
                         if (lastSettingsAt >= 0 && now - lastSettingsAt < 250L) return@execute
@@ -256,8 +253,24 @@ internal class CameraSession(
             val previewUseCase = previewBuilder.build()
             metadataPreview = previewUseCase
             previewUseCase.setSurfaceProvider(view.surfaceProvider)
-            val captureUseCase = ImageCapture.Builder().setTargetRotation(rotation)
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
+            val captureBuilder = ImageCapture.Builder().setTargetRotation(rotation)
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            if (hdrSelector == null) {
+                Camera2Interop.Extender(captureBuilder).setSessionCaptureCallback(
+                    object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest,
+                            result: TotalCaptureResult) {
+                            if (!isStillRequest(request)) return
+                            main.execute {
+                                if (!closed && preview === metadataPreview && boundRotation == rotation) {
+                                    proShot?.let { shot -> shot.result = result.proReadback().compare(shot.settings) }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+            val captureUseCase = captureBuilder.build()
             preview = previewUseCase
             capture = captureUseCase
             canFlip = hasBack && hasFront
@@ -311,6 +324,11 @@ internal class CameraSession(
             if (hdrSelector != null) bind(null, "HDR could not start. Standard camera restored.")
             else onError("The camera could not start. Retry or open the library.")
         }
+    }
+
+    private fun isStillRequest(request: CaptureRequest): Boolean = when (request.get(CaptureRequest.CONTROL_CAPTURE_INTENT)) {
+        CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE, CaptureRequest.CONTROL_CAPTURE_INTENT_VIDEO_SNAPSHOT -> true
+        else -> false
     }
 
     fun flip() {
