@@ -62,4 +62,40 @@ class SceneModeTrackerTest {
         t.clear()
         assertNull(t.update(SceneReading(face, 800), 800))
     }
+
+    @Test fun automaticChoiceRequiresFourFreshFramesAndFavorsPortraitOverDarkness() {
+        val t = SceneModeTracker()
+        for (at in listOf(1_000L, 1_350L, 1_700L)) {
+            assertNull(t.automaticMode(SceneReading(face, at), at))
+        }
+        assertNull(t.automaticMode(SceneReading(face, 1_700), 1_900))
+        assertEquals(ShootingMode.PORTRAIT, t.automaticMode(SceneReading(face, 2_050), 2_050))
+        for (at in listOf(2_400L, 2_750L, 3_100L)) {
+            assertNull(t.automaticMode(SceneReading(dim, at), at))
+        }
+        assertEquals(ShootingMode.NIGHT, t.automaticMode(SceneReading(dim, 3_450), 3_450))
+    }
+
+    @Test fun automaticChoiceFallsBackGraduallyAndTreatsAnObstructedPreviewAsGeneral() {
+        val t = SceneModeTracker()
+        val darkWithoutFaces = dim.copy(brightness = 3)
+        val uncertain = normal.copy(portraitEyes = FocusRegion(.4f, .3f), portraitConfidence = .2f)
+        for ((index, sample) in listOf(darkWithoutFaces, normal, mixed, uncertain).withIndex()) {
+            val at = 1_000L + 350 * index
+            assertNull(t.automaticMode(SceneReading(sample, at), at))
+        }
+        assertEquals(ShootingMode.STREET, t.automaticMode(SceneReading(darkWithoutFaces, 2_400), 2_400))
+    }
+
+    @Test fun expiredOrConflictingEvidenceCannotSwitchAutomaticMode() {
+        val t = SceneModeTracker()
+        for ((index, sample) in listOf(face, face, dim, face, face, face).withIndex()) {
+            val at = 1_000L + 350 * index
+            assertNull(t.automaticMode(SceneReading(sample, at), at))
+        }
+        assertNull(t.automaticMode(SceneReading(face, 2_750), 3_550))
+        assertNull(t.automaticMode(SceneReading(face, 3_900), 3_900))
+        t.clear()
+        assertNull(t.automaticMode(SceneReading(dim, 4_250), 4_250))
+    }
 }

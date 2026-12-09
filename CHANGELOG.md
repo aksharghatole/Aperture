@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.27
+
+- Add **Auto scene** in Intelligent Auto. Use stable frontal-face evidence for Portrait and sustained dim previews for Night. Fall back to Street for general framing, and tap any shooting mode to take over manually.
+
 ## 0.3.26
 
 - Intelligent Auto keeps checking the light for a supported exposure correction and starts a new check after a saved capture. Its automatic corrections target a fixed offset from native exposure.
