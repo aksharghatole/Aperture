@@ -372,14 +372,6 @@ internal class CameraSession(
             publishCapabilities(null)
             return
         }
-        val centerFocus = runCatching {
-            val point = view.meteringPointFactory.createPoint(view.width / 2f, view.height / 2f)
-            FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).build()
-        }.getOrNull()
-        val centerExposure = runCatching {
-            val point = view.meteringPointFactory.createPoint(view.width / 2f, view.height / 2f)
-            FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).build()
-        }.getOrNull()
         val zoom = info.zoomState.value
         val exposure = info.exposureState
         val exposureRange = CameraExposureRange(
@@ -389,6 +381,12 @@ internal class CameraSession(
         )
         val zoomRange = zoom?.let { CameraZoomRange(it.minZoomRatio, it.maxZoomRatio) }
         val camera2Info = runCatching { Camera2CameraInfo.from(info) }.getOrNull()
+        // CameraX may report successful focus when the device cannot trigger AF_AUTO.
+        val autofocusModeAvailable = runCatching {
+            camera2Info?.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+                ?.contains(CameraMetadata.CONTROL_AF_MODE_AUTO) == true
+        }.getOrDefault(false)
+        val metering = MeteringSupport.probeCenter(autofocusModeAvailable, info::isFocusMeteringSupported)
         val requestCapabilities = camera2Info?.let { cameraInfo ->
             runCatching {
                 cameraInfo.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
@@ -404,8 +402,8 @@ internal class CameraSession(
         publishCapabilities(CameraCapabilities(
             frameAnalysis = analysis != null,
             exposureCompensation = exposureRange.supported,
-            autofocusMetering = centerFocus?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
-            autoExposureMetering = centerExposure?.let { runCatching { info.isFocusMeteringSupported(it) }.getOrDefault(false) } ?: false,
+            autofocusMetering = metering.autofocus,
+            autoExposureMetering = metering.autoExposure,
             flash = runCatching { info.hasFlashUnit() }.getOrDefault(false),
             zoom = zoomRange?.supported ?: false,
             exposureRange = exposureRange,
@@ -520,7 +518,8 @@ internal class CameraSession(
 
     fun focus(x: Float, y: Float) {
         if (closed) return
-        if (!CameraControlPolicy.allowsTapFocus(activeCapabilities)) {
+        val capabilities = activeCapabilities
+        if (capabilities == null || !CameraControlPolicy.allowsTapFocus(capabilities)) {
             focusFeedback.clear()
             onFocus(null)
             return
@@ -538,10 +537,10 @@ internal class CameraSession(
             .setAutoCancelDuration(FocusFeedback.CameraLockMillis, TimeUnit.MILLISECONDS)
             .build()
         val aeAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).build()
-        val autofocusSupported = runCatching {
+        val autofocusSupported = capabilities.autofocusMetering && runCatching {
             current.cameraInfo.isFocusMeteringSupported(afAction)
         }.getOrDefault(false)
-        val exposureMeteringSupported = runCatching {
+        val exposureMeteringSupported = capabilities.autoExposureMetering && runCatching {
             current.cameraInfo.isFocusMeteringSupported(aeAction)
         }.getOrDefault(false)
         val requested = focusFeedback.request(targetX, targetY, autofocusSupported, exposureMeteringSupported,

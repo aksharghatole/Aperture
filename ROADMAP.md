@@ -48,6 +48,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Offer a post-capture shortcut to a reversible Auto Enhance preview for the newly saved photo.
 - [x] Add persisted creative intentions with reversible film recipes, capability-gated exposure advice, stable evidence for Portrait and Night, explicit framing suggestions, and stale-request cancellation on switches ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
 - [x] Cache active-lens camera capabilities and gate supported controls at the session boundary; invalidate outstanding control callbacks on mode/lifecycle/rebind changes and expire scene evidence after 800 ms. Physical camera verification remains open in [#114](https://github.com/aksharghatole/Aperture/issues/114).
+- [x] Probe autofocus and exposure metering support without waiting for viewfinder coordinates.
 - Complete physical-device validation for native 3A, focus/metering, flash/torch, and preview-to-capture consistency ([#114](https://github.com/aksharghatole/Aperture/issues/114)).
 - [x] Evaluate a scene-trained Places365 candidate and document why its 22.8 MB asset and non-Android-10 benchmark are not sufficient for adoption ([evaluation](docs/scene-recognition-model-evaluation.md)).
 - [x] Preserve native face-detector confidence in scene readings and reject Portrait suggestions without valid threshold-passing confidence.
