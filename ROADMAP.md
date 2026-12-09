@@ -46,6 +46,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Invalidate pending focus, exposure, and flash results when the camera screen pauses; suppress delayed scene/settings callbacks while backgrounded.
 - [x] Show observed exposure/zoom ranges and Camera2 manual-sensor/white-balance metadata without presenting those hardware capabilities as active manual controls.
 - [x] Offer a post-capture shortcut to a reversible Auto Enhance preview for the newly saved photo.
+- [x] Refresh Intelligent Auto exposure checks after capture and offer an opt-in, evidence-based automatic Darkroom edit for the new photo.
 - [x] Add persisted creative intentions with reversible film recipes, capability-gated exposure advice, stable evidence for Portrait and Night, explicit framing suggestions, and stale-request cancellation on switches ([#111](https://github.com/aksharghatole/Aperture/issues/111)).
 - [x] Cache active-lens camera capabilities and gate supported controls at the session boundary; invalidate outstanding control callbacks on mode/lifecycle/rebind changes and expire scene evidence after 800 ms. Physical camera verification remains open in [#114](https://github.com/aksharghatole/Aperture/issues/114).
 - [x] Probe autofocus and exposure metering support without waiting for viewfinder coordinates.

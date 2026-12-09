@@ -19,6 +19,9 @@ internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 
 
 /** Mild tonal suggestions, not a restoration of clipped data or an aesthetic score. */
 internal object AutoEnhance {
+    fun editCapturedPhoto(base: Recipe, review: PhotoReview?): Recipe =
+        propose(review, sourceReview = null).apply(base, strength = .75f)
+
     fun propose(review: PhotoReview?, sourceReview: PhotoReview? = review): EnhancePlan {
         val r = review ?: return EnhancePlan()
         // An almost completely clipped frame has too little evidence for a useful correction.

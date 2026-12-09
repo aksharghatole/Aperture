@@ -48,4 +48,15 @@ class SmartExposureTest {
         assertNull(sample(bright, 3900))
         assertNull(tracker.update(null, 4000, ShootingMode.STREET))
     }
+
+    @Test fun automaticChecksUseAnAbsoluteOffsetAcrossShotsAndBoundDirectionChanges() {
+        val boost = checkNotNull(SmartExposure.target(ExposureSuggestion.DARK, ev, automatic = true))
+        assertEquals(2, boost)
+        assertNull(SmartExposure.target(ExposureSuggestion.DARK, ev.copy(index = boost), automatic = true))
+        val lower = checkNotNull(SmartExposure.target(ExposureSuggestion.BRIGHT, ev.copy(index = boost), automatic = true))
+        assertEquals(-1, lower)
+        assertEquals(-2, SmartExposure.target(ExposureSuggestion.BRIGHT, ev.copy(index = lower), automatic = true))
+        assertNull(SmartExposure.target(ExposureSuggestion.BALANCED, ev.copy(index = boost), automatic = true))
+        assertNull(SmartExposure.target(ExposureSuggestion.DARK, ev.copy(maxIndex = 0), automatic = true))
+    }
 }

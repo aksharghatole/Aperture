@@ -150,10 +150,10 @@ class MainActivity : ComponentActivity() {
                                     openLibrary = { if (!operations.captureBusy) inLibrary = true },
                                     openReferenceLibrary = { if (!operations.captureBusy) inReferenceLibrary = true },
                                     openDiagnostics = { if (!operations.captureBusy) inDiagnostics = true },
-                                    onOpenLatestCaptureEnhance = { photo ->
+                                    onReviewCapture = { photo, showEnhance ->
                                         selectedPhotoOverride = photo
                                         selectedName = photo.file.name
-                                        autoEnhancePhotoName = photo.file.name
+                                        autoEnhancePhotoName = photo.file.name.takeIf { showEnhance }
                                     }
                                 )
                             }
