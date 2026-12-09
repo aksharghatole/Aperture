@@ -4,9 +4,12 @@ import android.graphics.Matrix
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -62,6 +66,7 @@ internal fun CameraReferenceDialog(
     reference: CameraReferenceState,
     canAlign: Boolean,
     dismiss: () -> Unit,
+    chooseFromLibrary: () -> Unit,
     align: () -> Unit
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -77,7 +82,15 @@ internal fun CameraReferenceDialog(
                     reference.error != null -> Text(reference.error.orEmpty(), color = MaterialTheme.colorScheme.error)
                     reference.image == null -> Text("Choose a photo to overlay on the viewfinder.")
                 }
-                if (reference.image != null) {
+                TextButton(onClick = chooseFromLibrary, enabled = !reference.loading) {
+                    Text("Choose from Aperture Library")
+                }
+                TextButton(onClick = { picker.launch("image/*") }, enabled = !reference.loading) {
+                    Text("Choose from device")
+                }
+                reference.image?.let { image ->
+                    Image(image, "Current reference", Modifier.fillMaxWidth().height(84.dp),
+                        contentScale = ContentScale.Fit)
                     val current = reference.alignment
                     ReferenceSlider("Opacity", reference.opacity, 0.1f..0.8f) { reference.opacity = it }
                     ReferenceSlider("Scale", current.scale, ReferenceAlignment.ScaleRange) {
@@ -119,12 +132,7 @@ internal fun CameraReferenceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = dismiss) { Text("Done") } },
-        dismissButton = {
-            TextButton(onClick = { picker.launch("image/*") }, enabled = !reference.loading) {
-                Text(if (reference.image == null) "Choose photo" else "Replace photo")
-            }
-        }
+        confirmButton = { TextButton(onClick = dismiss) { Text("Done") } }
     )
 }
 

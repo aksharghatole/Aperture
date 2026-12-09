@@ -31,6 +31,7 @@ import com.aperture.photo.ui.PhotoOperations
 import com.aperture.photo.ui.CameraScreen
 import com.aperture.photo.ui.DiagnosticsScreen
 import com.aperture.photo.ui.EditorScreen
+import com.aperture.photo.ui.LibraryReferencePicker
 import com.aperture.photo.ui.LibraryScreen
 import com.aperture.photo.library.Photo
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
             }
             val screenState = rememberSaveableStateHolder()
             var inLibrary by rememberSaveable { mutableStateOf(false) }
+            var inReferenceLibrary by rememberSaveable { mutableStateOf(false) }
             var inDiagnostics by rememberSaveable { mutableStateOf(false) }
             var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
             var selectedPhotoOverride by remember { mutableStateOf<Photo?>(null) }
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 } else inLibrary = false
             }
             BackHandler(inDiagnostics) { inDiagnostics = false }
+            BackHandler(inReferenceLibrary) { inReferenceLibrary = false }
 
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xffddf5a3),
@@ -105,6 +108,15 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         when {
                             inDiagnostics -> DiagnosticsScreen(back = { inDiagnostics = false })
+                            inReferenceLibrary -> LibraryReferencePicker(
+                                photos = photos,
+                                library = library,
+                                back = { inReferenceLibrary = false },
+                                select = {
+                                    reference.loadLibraryPhoto(it, library)
+                                    inReferenceLibrary = false
+                                }
+                            )
                             selected != null -> EditorScreen(
                                 photo = selected,
                                 operations = operations,
@@ -136,6 +148,7 @@ class MainActivity : ComponentActivity() {
                                     latest = photos?.firstOrNull(),
                                     onVolumeShutterChanged = { volumeShutter = it },
                                     openLibrary = { if (!operations.captureBusy) inLibrary = true },
+                                    openReferenceLibrary = { if (!operations.captureBusy) inReferenceLibrary = true },
                                     openDiagnostics = { if (!operations.captureBusy) inDiagnostics = true },
                                     onOpenLatestCaptureEnhance = { photo ->
                                         selectedPhotoOverride = photo

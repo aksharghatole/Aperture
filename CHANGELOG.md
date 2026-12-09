@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.24
+
+- Choose a reference directly from the Aperture Library, including its saved Darkroom crop, rotation, and look. See the current reference in its settings.
+- Keep Library import and Darkroom enhancement, export, and sharing within reach on narrow screens. Open sorting, backup, and photo details from **More**.
+
 ## 0.3.23
 
 - Check camera focus and exposure metering support independently of preview startup. Require the active lens to report the autofocus mode used for tap focus. Diagnostics reflects the active lens's support before you run a focus test.

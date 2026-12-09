@@ -33,16 +33,22 @@ class AccessibleControlsTest {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
                 MaterialTheme {
-                    Column(Modifier.width(300.dp)) {
+                    Column(Modifier.width(200.dp)) {
                         ScreenHeader("Darkroom", "Library", {}) {
+                            TextButton(onClick = {}) { Text("Enhance") }
                             TextButton(onClick = {}) { Text("Export original") }
+                            TextButton(onClick = {}) { Text("Share") }
+                            TextButton(onClick = {}) { Text("More") }
                         }
                     }
                 }
             }
         }
         compose.onNodeWithText("‹ Library").assertHasClickAction().assertIsDisplayed()
+        compose.onNodeWithText("Enhance").assertHasClickAction().assertIsDisplayed()
         compose.onNodeWithText("Export original").assertHasClickAction().assertIsDisplayed()
+        compose.onNodeWithText("Share").assertHasClickAction().assertIsDisplayed()
+        compose.onNodeWithText("More").assertHasClickAction().assertIsDisplayed()
     }
 
     @Test fun adjustmentHasLabelAndAccessibleProgressAction() {

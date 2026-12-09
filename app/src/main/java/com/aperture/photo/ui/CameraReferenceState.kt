@@ -16,6 +16,8 @@ import com.aperture.photo.camera.ReferenceAlignment
 import com.aperture.photo.camera.ReferenceColorRange
 import com.aperture.photo.camera.ReferenceRaster
 import com.aperture.photo.imaging.PhotoRenderer
+import com.aperture.photo.library.Photo
+import com.aperture.photo.library.PhotoLibrary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,15 +40,23 @@ internal class CameraReferenceState(application: Application) : AndroidViewModel
 
     private var decodeJob: Job? = null
 
-    fun load(uri: Uri) {
+    fun load(uri: Uri) = load {
+        val source = ImageDecoder.createSource(getApplication<Application>().contentResolver, uri)
+        PhotoRenderer.decode(source, maxEdge = 1280)
+    }
+
+    fun loadLibraryPhoto(photo: Photo, library: PhotoLibrary) = load {
+        library.renderSavedPreview(photo, maxEdge = 1280)
+    }
+
+    private fun load(decode: () -> Bitmap) {
         if (loading) return
         loading = true
         error = null
         decodeJob = viewModelScope.launch {
             try {
                 val (overlay, raster) = withContext(Dispatchers.IO) {
-                    val source = ImageDecoder.createSource(getApplication<Application>().contentResolver, uri)
-                    val decoded = PhotoRenderer.decode(source, maxEdge = 1280)
+                    val decoded = decode()
                     decoded.asImageBitmap() to decoded.toReferenceRaster()
                 }
                 image = overlay

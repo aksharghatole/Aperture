@@ -9,6 +9,8 @@ Aperture is an offline photography app for Android. Choose Intelligent Auto, Gui
 
 Camera controls are gated by the active lens's reported capabilities. Physical lens behavior, preview-to-capture agreement, and manufacturer-specific differences still need verification on actual devices.
 
+Open **Reference → Choose from Aperture Library** to use a saved Aperture photo, including its saved Darkroom edits. **Choose from device** opens Android’s photo picker. The **Reference** panel shows the currently selected photo.
+
 To match a reference setup, choose **Reference → Align in viewfinder → Match overlay** while pointing at the same scene. Aperture compares local grayscale detail offline and can adjust the overlay’s position, scale, and rotation within 10° in either direction. Drag, pinch, and twist to align manually, or use the sliders in **Reference**. Captures contain the camera image only.
 
 A strong match can also correct small differences in perspective when details across the image support the correction. Use **Remove perspective correction** in **Reference** to keep the other alignment settings.

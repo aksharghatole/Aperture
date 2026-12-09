@@ -65,6 +65,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - [x] Match small clockwise and counterclockwise rotation of the reference overlay. Offer a Rotation slider and twist gesture for manual alignment ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 - [x] Compare brightness and red-to-blue balance in geometrically matching patches. Only report consistent differences with the Clean preview ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 - [x] Correct modest perspective distortion in the reference overlay when held back patches and multiple image regions confirm an improved match ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
+- [x] Pick a reference directly from Aperture’s Library with its saved Darkroom settings and show the current reference in camera settings.
 - Measure reference matching on supported phones and expand beyond broad brightness and warmth comparisons to lighting direction and color palettes where evidence supports them ([#112](https://github.com/aksharghatole/Aperture/issues/112)).
 
 - Compare two to six selected original photo previews, with a conservative tonal preference only for similar sampled layouts. Subject expression, focus and artistic ranking remain manual judgments.
@@ -84,6 +85,7 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Guided and opt-in one-shot Auto exposure assistance using stable preview luma and supported compensation. Next: calibrate on real scenes, add shooting-mode-specific lighting and focus coaching, and explore capability-gated shutter/ISO advice.
 
 - Verify accessible camera and Darkroom controls on physical devices with TalkBack, switch access, landscape and 200% font scaling ([#35](https://github.com/aksharghatole/Aperture/issues/35)). Scroll layouts, labeled controls (including spoken RGB curve values), narrow shutter bar and stable screen-reader cue semantics have emulator coverage.
+- [x] Wrap primary Library and Darkroom actions at narrow widths and large font sizes.
 
 - Extend offline subject detection beyond single frontal faces and refine framing in other shooting modes.
 - Validate lighting and background metrics against representative scenes. Gate distance or translation cues on evidence from calibrated depth or motion when supported.
