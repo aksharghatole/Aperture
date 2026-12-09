@@ -3,7 +3,8 @@ package com.aperture.photo.imaging
 /** Versioned local format. Each line after the header represents one complete edit. */
 internal object EditHistoryCodec {
     fun encode(history: EditHistory): String = buildString {
-        append("8,").append(history.cursor)
+        val hasGlow = history.snapshots.any { it.bloom != 0f || it.halation != 0f }
+        append(if (hasGlow) "9," else "8,").append(history.cursor)
         for (recipe in history.snapshots) {
             append('\n').append(recipe.film.name)
             append(',').append(recipe.exposure).append(',').append(recipe.contrast)
@@ -18,6 +19,7 @@ internal object EditHistoryCodec {
             append(',').append(recipe.grainIntensity).append(',').append(recipe.grainSize)
             append(',').append(recipe.tint).append(',').append(recipe.noiseReduction)
                 .append(',').append(recipe.sharpening)
+            if (hasGlow) append(',').append(recipe.bloom).append(',').append(recipe.halation)
         }
     }
 
@@ -48,6 +50,7 @@ internal object EditHistoryCodec {
         "6" -> 28
         "7" -> 29
         "8" -> 30
+        "9" -> 32
         else -> null
     }
 
@@ -87,11 +90,13 @@ internal object EditHistoryCodec {
         val tint = if (fieldCount >= 28) parts[27].toFloatOrNull() ?: return null else 0f
         val noiseReduction = if (fieldCount >= 29) parts[28].toFloatOrNull() ?: return null else 0f
         val sharpening = if (fieldCount >= 30) parts[29].toFloatOrNull() ?: return null else 0f
+        val bloom = if (fieldCount >= 32) parts[30].toFloatOrNull() ?: return null else 0f
+        val halation = if (fieldCount >= 32) parts[31].toFloatOrNull() ?: return null else 0f
         if (grainIntensity !in 0f..1f || grainSize !in 0f..1f || tint !in -1f..1f ||
-            noiseReduction !in 0f..1f || sharpening !in 0f..1f) return null
+            noiseReduction !in 0f..1f || sharpening !in 0f..1f || bloom !in 0f..1f || halation !in 0f..1f) return null
         return Recipe(film, exposure, contrast, saturation, warmth, vignette, turns, crop, shadows,
-            highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening)
+            highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening, bloom, halation)
     }
 
-    const val MaxEncodedSize = 12_288
+    const val MaxEncodedSize = 16_384
 }

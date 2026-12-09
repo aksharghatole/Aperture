@@ -793,6 +793,8 @@ internal fun EditorScreen(
                 EditControl("Vignette", recipe.vignette, 0f..1f) { draft = (draft ?: history.current).copy(vignette = it) },
                 EditControl("Grain", recipe.grainIntensity, 0f..1f) { draft = (draft ?: history.current).copy(grainIntensity = it) },
                 EditControl("Grain size", recipe.grainSize, 0f..1f) { draft = (draft ?: history.current).copy(grainSize = it) },
+                EditControl("Bloom", recipe.bloom, 0f..1f) { draft = (draft ?: history.current).copy(bloom = it) },
+                EditControl("Halation", recipe.halation, 0f..1f) { draft = (draft ?: history.current).copy(halation = it) },
                 EditControl("Denoise", recipe.noiseReduction, 0f..1f) { draft = (draft ?: history.current).copy(noiseReduction = it) },
                 EditControl("Sharpen", recipe.sharpening, 0f..1f) { draft = (draft ?: history.current).copy(sharpening = it) }
             )

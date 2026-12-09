@@ -7,6 +7,8 @@ Aperture is an offline photography app for Android. Choose Intelligent Auto, Gui
 - Browse your photos and adjust color, crop, curves, and more.
 - Keep the original and export an edited JPEG when you’re ready.
 
+Darkroom’s **Bloom** spreads a neutral glow around bright areas. **Halation** adds a tighter warm fringe. Adjust either effect in the edit tools, save it in an AnalogLab preset, or export it in the finished JPEG.
+
 Camera controls are gated by the active lens's reported capabilities. Physical lens behavior, preview-to-capture agreement, and manufacturer-specific differences still need verification on actual devices.
 
 Open **Reference → Choose from Aperture Library** to use a saved Aperture photo, including its saved Darkroom edits. **Choose from device** opens Android’s photo picker. The **Reference** panel shows the currently selected photo.

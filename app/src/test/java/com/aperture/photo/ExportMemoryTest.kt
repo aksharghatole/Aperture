@@ -58,6 +58,20 @@ class ExportMemoryTest {
         assertEquals(4000L * 32L, both - full)
     }
 
+    @Test fun glowWorkspaceIsBoundedAndIncludedInExportGuard() {
+        val neutral = ExportMemory.estimate(4000, 3000, Recipe())
+        val bloom = ExportMemory.estimate(4000, 3000, Recipe(bloom = .5f))
+        val both = Recipe(bloom = .5f, halation = .5f)
+        val estimated = ExportMemory.estimate(4000, 3000, both)
+        assertTrue(bloom > neutral)
+        assertTrue(estimated - neutral in 1L until 1_048_576L)
+        assertTrue(estimated > bloom)
+        assertThrows(ExportMemoryException::class.java) {
+            ExportMemory.check(4000, 3000, both, null, neutral)
+        }
+        assertEquals(Long.MAX_VALUE, ExportMemory.estimate(Int.MAX_VALUE, Int.MAX_VALUE, both))
+    }
+
     @Test fun smallImagesCanExportWithLimitedHeapHeadroom() {
         val budget = ExportMemory.budget(24L * 1024 * 1024, 16L * 1024 * 1024)
         ExportMemory.check(320, 240, Recipe(), null, budget)
