@@ -48,6 +48,7 @@ internal fun ProSettingsPanel(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Pro settings", style = MaterialTheme.typography.titleSmall)
         Text(capabilities?.proControlSummary() ?: "Checking the active lens…", style = MaterialTheme.typography.bodySmall)
+        capabilities?.hardwareSummary()?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         val observed = listOfNotNull(preview?.iso?.let { "ISO $it" }, preview?.shutterLabel())
         if (observed.isNotEmpty()) Text("Live preview · ${observed.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
 
