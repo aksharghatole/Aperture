@@ -263,7 +263,9 @@ internal class CameraSession(
                             if (!isStillRequest(request)) return
                             main.execute {
                                 if (!closed && preview === metadataPreview && boundRotation == rotation) {
-                                    proShot?.let { shot -> shot.result = result.proReadback().compare(shot.settings) }
+                                    proShot?.takeUnless { it.settings.isAutomatic }?.let { shot ->
+                                        shot.result = result.proReadback().compare(shot.settings)
+                                    }
                                 }
                             }
                         }
@@ -367,7 +369,7 @@ internal class CameraSession(
 
     fun setProSettings(settings: ProSettings) {
         if (closed || operatingMode != CameraOperatingMode.PRO || activeHdrSelector != null ||
-            proControls.state.updating || flashUpdating ||
+            proControls.state.updating || flashUpdating || proShot != null ||
             view.previewStreamState.value != PreviewView.StreamState.STREAMING ||
             !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
             activeCapabilities?.pro?.supports(settings) != true ||
@@ -710,11 +712,11 @@ internal class CameraSession(
         val hdr = activeHdrSelector != null
         val hdrToken = if (hdr) hdrCaptureGuard.start(hdrPreviewReady,
             owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) else null
-        if (imageCapture == null || proControls.state.updating || (hdr && hdrToken == null)) {
+        if (imageCapture == null || proShot != null || proControls.state.updating || (hdr && hdrToken == null)) {
             completed(false)
             return
         }
-        val shot = proControls.state.settings.takeUnless { it.isAutomatic }?.let(::ProShot)
+        val shot = ProShot(proControls.state.settings)
         proShot = shot
         onProCapture(null)
         try {
@@ -723,10 +725,12 @@ internal class CameraSession(
             val output = ImageCapture.OutputFileOptions.Builder(file).setMetadata(metadata).build()
             imageCapture.takePicture(output, main, object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    if (shot != null && proShot === shot) {
+                    if (proShot === shot) {
                         proShot = null
-                        onProCapture(shot.result)
-                        if (shot.result == ProVerification.DIFFERENT) proControls.restoreAutomatic()
+                        if (!shot.settings.isAutomatic) {
+                            onProCapture(shot.result)
+                            if (shot.result == ProVerification.DIFFERENT) proControls.restoreAutomatic()
+                        }
                     }
                     completed(hdrToken == null || (hdrCaptureGuard.accepts(hdrToken) && capture === imageCapture))
                 }
