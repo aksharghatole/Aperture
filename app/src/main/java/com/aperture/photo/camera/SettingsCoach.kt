@@ -3,26 +3,49 @@ package com.aperture.photo.camera
 import kotlin.math.roundToInt
 
 /** Read-only values from a repeating preview capture result, not the final JPEG. */
-internal data class PreviewSettings(val exposureNanos: Long?, val iso: Int?, val sampledAtMillis: Long) {
+internal data class PreviewSettings(
+    val exposureNanos: Long?, val iso: Int?, val sampledAtMillis: Long, val focusDiopters: Float? = null
+) {
     fun fresh(now: Long): Boolean = now >= sampledAtMillis && now - sampledAtMillis < 1_000L
     fun shutterLabel(): String? {
         val ns = exposureNanos?.takeIf { it > 0 } ?: return null
-        val seconds = ns / 1_000_000_000.0
-        return if (seconds >= .5) String.format(java.util.Locale.getDefault(), "%.2f s", seconds)
-            else "1/${(1.0 / seconds).roundToInt().coerceAtLeast(1)} s"
+        return shutterLabel(ns)
     }
+}
+
+internal fun shutterLabel(nanos: Long): String {
+    val seconds = nanos / 1_000_000_000.0
+    return if (seconds >= .5) String.format(java.util.Locale.getDefault(), "%.2f s", seconds)
+        else "1/${(1.0 / seconds).roundToInt().coerceAtLeast(1)} s"
 }
 
 internal data class SettingsAdvice(val shutterTarget: String, val isoTip: String, val observation: String?)
 
 internal object SettingsCoach {
+    private fun handheldDenominator(mode: ShootingMode): Int = when (mode) {
+        ShootingMode.STREET -> 250
+        ShootingMode.PORTRAIT, ShootingMode.MACRO -> 125
+        ShootingMode.FOOD, ShootingMode.ARCHITECTURE, ShootingMode.LANDSCAPE -> 60
+        ShootingMode.NIGHT -> 30
+    }
+
+    fun previewExposure(sample: PreviewSettings?, range: ManualExposureRange, now: Long): ManualExposure? {
+        val fresh = sample?.takeIf { it.fresh(now) } ?: return null
+        val iso = fresh.iso ?: return null
+        val time = fresh.exposureNanos ?: return null
+        return ManualExposure(iso, time).takeIf(range::supports)
+    }
+
+    fun handheldExposure(mode: ShootingMode, current: ManualExposure, range: ManualExposureRange): ManualExposure? {
+        val target = 1_000_000_000L / handheldDenominator(mode)
+        if (current.shutterNanos <= target || target !in range.shutterNanos) return null
+        // Keep the exposure product close for the same scene and fixed aperture.
+        val iso = (current.iso.toDouble() * current.shutterNanos / target).roundToInt()
+        return ManualExposure(iso, target).takeIf(range::supports)
+    }
+
     fun advise(mode: ShootingMode, sample: PreviewSettings?, now: Long): SettingsAdvice {
-        val minimumDenominator = when (mode) {
-            ShootingMode.STREET -> 250
-            ShootingMode.PORTRAIT, ShootingMode.MACRO -> 125
-            ShootingMode.FOOD, ShootingMode.ARCHITECTURE, ShootingMode.LANDSCAPE -> 60
-            ShootingMode.NIGHT -> 30
-        }
+        val minimumDenominator = handheldDenominator(mode)
         val target = if (mode == ShootingMode.NIGHT)
             "For handheld still scenes, try 1/30 s or faster; use support for longer exposures."
         else "Starting point: 1/$minimumDenominator s or faster when handheld."

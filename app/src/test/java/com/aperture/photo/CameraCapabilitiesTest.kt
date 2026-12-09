@@ -16,7 +16,7 @@ class CameraCapabilitiesTest {
             zoom = true
         )
 
-        assertEquals("Available here: exposure compensation, tap focus, zoom. ISO and shutter stay automatic.",
+        assertEquals("Available here: exposure compensation, tap focus, zoom.",
             capabilities.proControlSummary())
     }
 
@@ -34,11 +34,11 @@ class CameraCapabilitiesTest {
             whiteBalanceModes = listOf("auto", "daylight")
         )
 
-        assertEquals("Available here: exposure compensation, zoom. ISO and shutter stay automatic.",
+        assertEquals("Available here: exposure compensation, zoom.",
             capabilities.proControlSummary())
         assertEquals("Exposure range: -2.0 to 2.0 EV · Zoom range: 1.0–8.0× · " +
-            "Camera2 reports manual sensor hardware; ISO and shutter controls remain read-only. · " +
-            "Camera2 white-balance modes: auto, daylight; capture stays automatic.",
+            "Manual ISO and shutter request ranges are unavailable for this lens. · " +
+            "Camera2 white-balance modes: auto, daylight.",
             capabilities.hardwareSummary())
     }
 

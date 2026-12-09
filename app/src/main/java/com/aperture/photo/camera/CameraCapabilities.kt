@@ -22,10 +22,9 @@ internal data class CameraCapabilities(
     val zoom: Boolean = false,
     val exposureRange: CameraExposureRange? = null,
     val zoomRange: CameraZoomRange? = null,
-    /** Hardware metadata only; this does not mean Aperture applies manual sensor requests. */
     val manualSensorReported: Boolean? = null,
-    /** Camera2-reported options; Aperture still leaves preview and capture white balance automatic. */
-    val whiteBalanceModes: List<String> = emptyList()
+    val whiteBalanceModes: List<String> = emptyList(),
+    val pro: ProCapabilities = ProCapabilities()
 ) {
     /** The UI names the controls Pro can actually use instead of implying full manual sensor control. */
     fun proControlSummary(): String = buildList {
@@ -33,9 +32,12 @@ internal data class CameraCapabilities(
         if (autofocusMetering) add("tap focus")
         if (zoom) add("zoom")
         if (flash) add("flash")
+        if (pro.exposure != null) add("ISO and shutter speed")
+        if (pro.whiteBalance.isNotEmpty()) add("white-balance presets")
+        if (pro.maxFocusDiopters != null) add("manual focus")
     }.let { controls ->
         if (controls.isEmpty()) "This lens exposes no Pro controls."
-        else "Available here: ${controls.joinToString(", ")}. ISO and shutter stay automatic."
+        else "Available here: ${controls.joinToString(", ")}."
     }
 
     /** Details distinguish hardware metadata from controls Aperture currently applies. */
@@ -47,12 +49,12 @@ internal data class CameraCapabilities(
             add("Zoom range: ${"%.1f".format(it.minRatio)}–${"%.1f".format(it.maxRatio)}×")
         }
         when (manualSensorReported) {
-            true -> add("Camera2 reports manual sensor hardware; ISO and shutter controls remain read-only.")
+            true -> if (pro.exposure == null) add("Manual ISO and shutter request ranges are unavailable for this lens.")
             false -> add("Camera2 does not report manual sensor capability.")
             null -> Unit
         }
-        if (whiteBalanceModes.isNotEmpty()) {
-            add("Camera2 white-balance modes: ${whiteBalanceModes.joinToString(", ")}; capture stays automatic.")
+        if (whiteBalanceModes.isNotEmpty() && pro.whiteBalance.isEmpty()) {
+            add("Camera2 white-balance modes: ${whiteBalanceModes.joinToString(", ")}.")
         }
     }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

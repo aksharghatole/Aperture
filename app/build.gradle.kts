@@ -13,8 +13,8 @@ android {
         applicationId = "com.aperture.photo"
         minSdk = 29
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.3.27"
+        versionCode = 31
+        versionName = "0.3.28"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
