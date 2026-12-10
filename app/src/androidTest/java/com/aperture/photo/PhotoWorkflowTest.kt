@@ -221,6 +221,23 @@ class PhotoWorkflowTest {
         }
     }
 
+    @Test fun rendererAppliesSelectiveHslWithoutChangingSource() {
+        val source = Bitmap.createBitmap(2, 1, Bitmap.Config.ARGB_8888)
+        source.setPixel(0, 0, Color.RED)
+        source.setPixel(1, 0, Color.BLUE)
+        try {
+            val recipe = Recipe(hsl = mapOf(
+                com.aperture.photo.imaging.HueBand.RED to
+                    com.aperture.photo.imaging.HslAdjustment(saturation = -1f)))
+            val rendered = PhotoRenderer.render(source, recipe)
+            try {
+                assertEquals(Color.rgb(128, 128, 128), rendered.getPixel(0, 0))
+                assertEquals(Color.BLUE, rendered.getPixel(1, 0))
+                assertEquals(Color.RED, source.getPixel(0, 0))
+            } finally { rendered.recycle() }
+        } finally { source.recycle() }
+    }
+
     @Test fun rendererAppliesMasterAndChannelCurvesToOutput() {
         val source = Bitmap.createBitmap(2, 1, Bitmap.Config.ARGB_8888)
         source.setPixel(0, 0, Color.rgb(128, 128, 128))

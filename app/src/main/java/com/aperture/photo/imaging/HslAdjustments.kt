@@ -3,12 +3,12 @@ package com.aperture.photo.imaging
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal enum class HueBand(val center: Float) {
+enum class HueBand(val center: Float) {
     RED(0f), ORANGE(30f), YELLOW(60f), GREEN(120f),
     CYAN(180f), BLUE(240f), PURPLE(280f), MAGENTA(320f)
 }
 
-internal data class HslAdjustment(val hue: Float = 0f, val saturation: Float = 0f, val luminance: Float = 0f) {
+data class HslAdjustment(val hue: Float = 0f, val saturation: Float = 0f, val luminance: Float = 0f) {
     init {
         require(hue.isFinite() && hue in -1f..1f)
         require(saturation.isFinite() && saturation in -1f..1f)

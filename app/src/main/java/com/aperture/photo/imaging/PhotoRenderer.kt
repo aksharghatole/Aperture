@@ -138,7 +138,8 @@ object PhotoRenderer {
             ToneAdjustments(recipe.shadows, recipe.highlights)
         } else null
         val curves = if (recipe.curves != RgbCurves()) CurveLookup(recipe.curves) else null
-        if (tones != null || curves != null) applyTonalEdits(output, tones, curves)
+        val hsl = if (recipe.hsl.values.any { it != HslAdjustment() }) HslAdjustments(recipe.hsl) else null
+        if (tones != null || curves != null || hsl != null) applyTonalEdits(output, tones, curves, hsl)
         if (recipe.noiseReduction > 0f) {
             DenoiseEffect.apply(output.width, output.height, recipe.noiseReduction,
                 readRow = { y, row -> output.getPixels(row, 0, output.width, 0, y, output.width, 1) },
@@ -169,13 +170,14 @@ object PhotoRenderer {
         return output
     }
 
-    private fun applyTonalEdits(bitmap: Bitmap, tones: ToneAdjustments?, curves: CurveLookup?) {
+    private fun applyTonalEdits(bitmap: Bitmap, tones: ToneAdjustments?, curves: CurveLookup?, hsl: HslAdjustments?) {
         val row = IntArray(bitmap.width)
         for (y in 0 until bitmap.height) {
             bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
             for (x in row.indices) {
                 val toned = tones?.apply(row[x]) ?: row[x]
-                row[x] = curves?.apply(toned) ?: toned
+                val curved = curves?.apply(toned) ?: toned
+                row[x] = hsl?.apply(curved) ?: curved
             }
             bitmap.setPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
         }
