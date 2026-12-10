@@ -80,7 +80,7 @@ internal object ProShotCoach {
                 "The preview is dark in Night mode. Use support for longer exposures of still subjects.",
                 motionHint, faster.takeIf { motionHint != null })
             else -> ProShotAdvice(motionHint = motionHint,
-                adjustment = faster.takeIf { mode != ShootingMode.NIGHT || motionHint != null })
+                adjustment = faster.takeIf { motionHint != null })
         }.copy(noiseHint = noiseHint)
     }
 
