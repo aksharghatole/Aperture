@@ -82,7 +82,7 @@ internal object ProShotCoach {
     private fun adjustmentIndex(
         compensation: ExposureCompensation?, intent: ProAdjustmentIntent, sign: Int
     ): ProShotAdjustment.Compensation? {
-        val current = compensation?.takeIf { it.supported && it.stepEv <= .5f &&
+        val current = compensation?.takeIf { it.supported && it.stepEv.isFinite() && it.stepEv > 0f && it.stepEv <= .5f &&
             it.index in it.minIndex..it.maxIndex } ?: return null
         val step = ((1f / 3f) / current.stepEv).roundToInt().coerceAtLeast(1)
         val target = (current.index.toLong() + sign.toLong() * step)
