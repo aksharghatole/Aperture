@@ -89,6 +89,16 @@ class ProShotCoachTest {
         assertTrue(range.supports(adjustment.exposure))
     }
 
+    @Test fun preservesNightExposureWithoutMeasuredMovement() {
+        val preview = PreviewSettings(200_000_000, 100, 1000)
+        for (light in listOf(null, ExposureSuggestion.BALANCED, ExposureSuggestion.NIGHT)) {
+            val advice = ProShotCoach.advise(ShootingMode.NIGHT, light, preview,
+                false, false, range, compensation, 1100)
+            assertNull(advice.adjustment)
+            assertNull(advice.motionHint)
+        }
+    }
+
     @Test fun usesFreshShutterMetadataForMotionAndOnlyOffersSupportedPairs() {
         val preview = PreviewSettings(20_000_000, 200, 1000)
         val moving = ProShotCoach.advise(mode, ExposureSuggestion.DARK, preview,
