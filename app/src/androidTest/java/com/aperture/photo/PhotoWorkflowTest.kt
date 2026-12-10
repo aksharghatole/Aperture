@@ -140,6 +140,8 @@ class PhotoWorkflowTest {
             val guarded = assertThrows(ExportMemoryException::class.java) {
                 PhotoRenderer.decodeForExport(input, Recipe(), null, budget)
             }
+            assertEquals(budget(), checkNotNull(guarded.budgetBytes))
+            assertTrue(checkNotNull(guarded.estimatedBytes) > budget())
             val maxEdge = checkNotNull(guarded.suggestedMaxEdge)
             val reduced = PhotoRenderer.decodeForExport(input, Recipe(), maxEdge, budget)
             try {
