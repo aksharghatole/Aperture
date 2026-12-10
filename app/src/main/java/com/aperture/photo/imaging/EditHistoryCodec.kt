@@ -4,7 +4,8 @@ package com.aperture.photo.imaging
 internal object EditHistoryCodec {
     fun encode(history: EditHistory): String = buildString {
         val hasGlow = history.snapshots.any { it.bloom != 0f || it.halation != 0f }
-        append(if (hasGlow) "9," else "8,").append(history.cursor)
+        val hasHsl = history.snapshots.any { it.hsl.isNotEmpty() }
+        append(if (hasHsl) "10," else if (hasGlow) "9," else "8,").append(history.cursor)
         for (recipe in history.snapshots) {
             append('\n').append(recipe.film.name)
             append(',').append(recipe.exposure).append(',').append(recipe.contrast)
@@ -19,7 +20,13 @@ internal object EditHistoryCodec {
             append(',').append(recipe.grainIntensity).append(',').append(recipe.grainSize)
             append(',').append(recipe.tint).append(',').append(recipe.noiseReduction)
                 .append(',').append(recipe.sharpening)
-            if (hasGlow) append(',').append(recipe.bloom).append(',').append(recipe.halation)
+            if (hasGlow || hasHsl) append(',').append(recipe.bloom).append(',').append(recipe.halation)
+            if (hasHsl) for (band in HueBand.entries) {
+                val adjustment = recipe.hsl[band]
+                append(',').append(adjustment?.hue ?: "-")
+                append(',').append(adjustment?.saturation ?: "-")
+                append(',').append(adjustment?.luminance ?: "-")
+            }
         }
     }
 
@@ -51,6 +58,7 @@ internal object EditHistoryCodec {
         "7" -> 29
         "8" -> 30
         "9" -> 32
+        "10" -> 56
         else -> null
     }
 
@@ -94,9 +102,17 @@ internal object EditHistoryCodec {
         val halation = if (fieldCount >= 32) parts[31].toFloatOrNull() ?: return null else 0f
         if (grainIntensity !in 0f..1f || grainSize !in 0f..1f || tint !in -1f..1f ||
             noiseReduction !in 0f..1f || sharpening !in 0f..1f || bloom !in 0f..1f || halation !in 0f..1f) return null
+        val hsl = mutableMapOf<HueBand, HslAdjustment>()
+        if (fieldCount == 56) for ((index, band) in HueBand.entries.withIndex()) {
+            val fields = parts.subList(32 + index * 3, 35 + index * 3)
+            if (fields.all { it == "-" }) continue
+            val values = fields.map { it.toFloatOrNull() ?: return null }
+            if (values.any { !it.isFinite() || it !in -1f..1f }) return null
+            hsl[band] = HslAdjustment(values[0], values[1], values[2])
+        }
         return Recipe(film, exposure, contrast, saturation, warmth, vignette, turns, crop, shadows,
-            highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening, bloom, halation)
+            highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening, bloom, halation, hsl.toMap())
     }
 
-    const val MaxEncodedSize = 16_384
+    const val MaxEncodedSize = 32_768
 }
