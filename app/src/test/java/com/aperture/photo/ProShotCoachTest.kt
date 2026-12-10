@@ -61,6 +61,14 @@ class ProShotCoachTest {
         assertNull(coarseStep.adjustment)
     }
 
+    @Test fun doesNotSwitchToManualWhenAutomaticCompensationIsExhausted() {
+        val preview = PreviewSettings(8_000_000, 400, 1000)
+        val advice = ProShotCoach.advise(mode, ExposureSuggestion.BRIGHT, preview,
+            false, false, range, compensation.copy(index = -6), 1100)
+        assertNotNull(advice.lightHint)
+        assertNull(advice.adjustment)
+    }
+
     @Test fun rejectsInvalidCompensationSteps() {
         for (step in listOf(0f, -0.1f, Float.NaN, Float.POSITIVE_INFINITY)) {
             val advice = ProShotCoach.advise(mode, ExposureSuggestion.BRIGHT, null,
