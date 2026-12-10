@@ -99,6 +99,16 @@ class ProShotCoachTest {
         }
     }
 
+    @Test fun warnsAboutHighIsoOnlyWithFreshMetadata() {
+        val preview = PreviewSettings(8_000_000, 1600, 1000)
+        fun advice(p: PreviewSettings?, now: Long) = ProShotCoach.advise(
+            mode, ExposureSuggestion.BALANCED, p, false, false, range, compensation, now)
+        assertNotNull(advice(preview, 1100).noiseHint)
+        assertNull(advice(preview.copy(iso = 800), 1100).noiseHint)
+        assertNull(advice(preview, 2000).noiseHint)
+        assertNull(advice(null, 1100).noiseHint)
+    }
+
     @Test fun usesFreshShutterMetadataForMotionAndOnlyOffersSupportedPairs() {
         val preview = PreviewSettings(20_000_000, 200, 1000)
         val moving = ProShotCoach.advise(mode, ExposureSuggestion.DARK, preview,
