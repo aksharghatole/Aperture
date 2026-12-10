@@ -117,6 +117,20 @@ class ProShotCoachTest {
         assertNull(advice(null, 1100).noiseHint)
     }
 
+    @Test fun recommendsFasterShutterForBalancedPreviewOnlyWithMotion() {
+        val preview = PreviewSettings(20_000_000, 200, 1000)
+        for (light in listOf(null, ExposureSuggestion.BALANCED)) {
+            val steady = ProShotCoach.advise(mode, light, preview,
+                false, false, range, compensation, 1100)
+            val moving = ProShotCoach.advise(mode, light, preview,
+                true, false, range, compensation, 1100)
+            assertNull(steady.adjustment)
+            assertNotNull(moving.motionHint)
+            assertEquals(ProShotAdjustment.Manual(ProAdjustmentIntent.FASTER,
+                ManualExposure(1000, 4_000_000)), moving.adjustment)
+        }
+    }
+
     @Test fun usesFreshShutterMetadataForMotionAndOnlyOffersSupportedPairs() {
         val preview = PreviewSettings(20_000_000, 200, 1000)
         val moving = ProShotCoach.advise(mode, ExposureSuggestion.DARK, preview,
