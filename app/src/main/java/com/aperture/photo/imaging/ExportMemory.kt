@@ -3,8 +3,12 @@ package com.aperture.photo.imaging
 import java.io.IOException
 import kotlin.math.ceil
 
-internal class ExportMemoryException(val suggestedMaxEdge: Int?) :
-    IOException("Estimated image buffers exceed the available export budget")
+internal class ExportMemoryException(
+    val suggestedMaxEdge: Int?,
+    val estimatedBytes: Long? = null,
+    val budgetBytes: Long? = null
+) : IOException("Estimated image buffers exceed the available export budget" +
+    if (estimatedBytes != null && budgetBytes != null) " (required=$estimatedBytes bytes, budget=$budgetBytes bytes)" else "")
 
 internal object ExportMemory {
     private const val BaseWorkspaceBytes = 2L * 1024 * 1024
@@ -17,16 +21,17 @@ internal object ExportMemory {
         require(maxEdge == null || maxEdge > 0)
         val original = ImageSize(width, height)
         val requested = ExportPlan.create(original, recipe, maxEdge)
-        if (estimate(requested, recipe) <= budget) return requested
+        val required = estimate(requested, recipe)
+        if (required <= budget) return requested
 
         var edge = requested.output.longest
         while (edge > 1) {
             edge = (edge / 2).coerceAtLeast(1)
             if (estimate(ExportPlan.create(original, recipe, edge), recipe) <= budget) {
-                throw ExportMemoryException(edge)
+                throw ExportMemoryException(edge, required, budget)
             }
         }
-        throw ExportMemoryException(null)
+        throw ExportMemoryException(null, required, budget)
     }
 
     fun sampleSize(longest: Int, maxEdge: Int): Int =
