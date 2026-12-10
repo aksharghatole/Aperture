@@ -17,7 +17,8 @@ internal sealed interface ProShotAdjustment {
 internal data class ProShotAdvice(
     val lightHint: String? = null,
     val motionHint: String? = null,
-    val adjustment: ProShotAdjustment? = null
+    val adjustment: ProShotAdjustment? = null,
+    val noiseHint: String? = null
 )
 
 internal object ProShotCoach {
@@ -62,6 +63,9 @@ internal object ProShotCoach {
             return target.takeUnless { it == metered }?.let { ProShotAdjustment.Manual(intent, it) }
         }
 
+        val noiseHint = fresh?.iso?.takeIf { it >= 1600 }?.let {
+            "High ISO ($it) may increase image noise. Add light or use a slower shutter for a still subject if the phone is steady."
+        }
         return when (light) {
             ExposureSuggestion.MIXED -> ProShotAdvice(
                 "The preview has deep shadows and bright highlights. Try adding light to your subject or changing the angle.",
@@ -77,7 +81,7 @@ internal object ProShotCoach {
                 motionHint, faster.takeIf { motionHint != null })
             else -> ProShotAdvice(motionHint = motionHint,
                 adjustment = faster.takeIf { mode != ShootingMode.NIGHT || motionHint != null })
-        }
+        }.copy(noiseHint = noiseHint)
     }
 
     private fun adjustmentIndex(
