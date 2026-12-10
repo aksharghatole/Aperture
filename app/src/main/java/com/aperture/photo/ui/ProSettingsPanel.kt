@@ -57,6 +57,7 @@ internal fun ProSettingsPanel(
         if (observed.isNotEmpty()) Text("Live preview · ${observed.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
         shotAdvice.lightHint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         shotAdvice.motionHint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        shotAdvice.noiseHint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         shotAdvice.adjustment?.let { adjustment ->
             val value = when (adjustment) {
                 is ProShotAdjustment.Manual -> "${shutterLabel(adjustment.exposure.shutterNanos)} · ISO ${adjustment.exposure.iso}"
