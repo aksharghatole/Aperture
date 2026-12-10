@@ -51,7 +51,7 @@ internal object ProShotCoach {
 
         fun brightnessAdjustment(intent: ProAdjustmentIntent): ProShotAdjustment? {
             val sign = if (intent == ProAdjustmentIntent.HIGHLIGHTS) -1 else 1
-            if (!manualActive) adjustmentIndex(compensation, intent, sign)?.let { return it }
+            if (!manualActive) return adjustmentIndex(compensation, intent, sign)
             if (range == null || metered == null) return null
             val ratio = if (sign < 0) 1.0 / ThirdStopRatio else ThirdStopRatio
             val iso = (metered.iso * ratio).roundToInt().coerceIn(range.iso)
