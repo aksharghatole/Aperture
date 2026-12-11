@@ -830,6 +830,14 @@ internal fun EditorScreen(
                             is LocalMask.Radial -> {
                                 drawOval(color, topLeft = point(m.centerX - m.radiusX, m.centerY - m.radiusY),
                                     size = androidx.compose.ui.geometry.Size(2 * m.radiusX * w, 2 * m.radiusY * h), style = stroke)
+                                val core = 1f - m.feather
+                                if (core > 0f) {
+                                    drawOval(color.copy(alpha = .75f),
+                                        topLeft = point(m.centerX - m.radiusX * core, m.centerY - m.radiusY * core),
+                                        size = androidx.compose.ui.geometry.Size(2 * m.radiusX * w * core, 2 * m.radiusY * h * core),
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(),
+                                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+                                }
                                 drawCircle(color, radius = 4.dp.toPx(), center = point(m.centerX, m.centerY))
                             }
                             is LocalMask.Linear -> {
@@ -938,6 +946,7 @@ internal fun EditorScreen(
                     }
                 }
                 masks.getOrNull(index)?.let { adjustment ->
+                    if (showMaskOverlay && adjustment.mask is LocalMask.Radial) Text("Dashed outline: feather transition begins. Solid outline: transition ends.")
                     fun update(transform: (LocalAdjustment) -> LocalAdjustment) {
                         val base = draft ?: history.current
                         val list = base.localAdjustments.toMutableList()
