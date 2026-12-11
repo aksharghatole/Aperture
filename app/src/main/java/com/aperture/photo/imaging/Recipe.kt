@@ -35,7 +35,8 @@ data class Recipe(
     val bloom: Float = 0f,
     val halation: Float = 0f,
     val hsl: Map<HueBand, HslAdjustment> = emptyMap(),
-    val localAdjustments: List<LocalAdjustment> = emptyList()
+    val localAdjustments: List<LocalAdjustment> = emptyList(),
+    val lightLeak: LightLeak = LightLeak()
 ) {
     init { require(localAdjustments.size <= 8) }
 }
