@@ -839,7 +839,7 @@ internal fun EditorScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (tool.label == "Sharpen") Text(
+            if (tool?.label == "Sharpen") Text(
                 "Sharpening can emphasize noise and artifacts; it cannot restore missing detail.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
