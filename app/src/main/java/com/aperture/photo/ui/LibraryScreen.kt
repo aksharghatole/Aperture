@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -422,6 +424,7 @@ internal fun EditorScreen(
     var selectedTool by rememberSaveable { mutableStateOf("Exposure") }
     var selectedMask by rememberSaveable { mutableStateOf(0) }
     var showMaskOverlay by rememberSaveable { mutableStateOf(true) }
+    var moveMask by rememberSaveable { mutableStateOf(false) }
     val recipe = draft ?: history.current
     fun commit(edit: Recipe) {
         history = history.commit(edit)
@@ -771,7 +774,50 @@ internal fun EditorScreen(
             if (image != null && !comparing && selectedTool == "Masks" && showMaskOverlay &&
                 inspection.transform.zoom == 1f) {
                 recipe.localAdjustments.getOrNull(selectedMask.coerceIn(0, (recipe.localAdjustments.size - 1).coerceAtLeast(0)))?.let { a ->
-                    androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    val maskIndex = selectedMask.coerceIn(0, recipe.localAdjustments.lastIndex)
+                    val gesture = if (moveMask && !busy) Modifier.pointerInput(photo, maskIndex, image.width, image.height) {
+                        val scale = minOf(size.width.toFloat() / image.width, size.height.toFloat() / image.height)
+                        val w = image.width * scale
+                        val h = image.height * scale
+                        val left = (size.width - w) / 2f
+                        val top = (size.height - h) / 2f
+                        var moveEnd = false
+                        var active = false
+                        detectDragGestures(
+                            onDragStart = { pos ->
+                                active = draft == null && w > 0f && h > 0f
+                                val m = history.current.localAdjustments.getOrNull(maskIndex)?.mask
+                                if (m is LocalMask.Linear) {
+                                    val x = (pos.x - left) / w
+                                    val y = (pos.y - top) / h
+                                    fun distance(px: Float, py: Float) = (px - x) * (px - x) * w * w + (py - y) * (py - y) * h * h
+                                    moveEnd = distance(m.endX, m.endY) < distance(m.startX, m.startY)
+                                }
+                            },
+                            onDragEnd = { if (active) draft?.let(::commit); active = false },
+                            onDragCancel = { if (active) draft = null; active = false }
+                        ) { change, _ ->
+                            if (active) {
+                                change.consume()
+                                val base = draft ?: history.current
+                                val list = base.localAdjustments.toMutableList()
+                                val old = list.getOrNull(maskIndex)
+                                if (old != null) {
+                                    val x = ((change.position.x - left) / w).coerceIn(0f, 1f)
+                                    val y = ((change.position.y - top) / h).coerceIn(0f, 1f)
+                                    val mask = when (val m = old.mask) {
+                                        is LocalMask.Radial -> m.copy(centerX = x, centerY = y)
+                                        is LocalMask.Linear -> runCatching {
+                                            if (moveEnd) m.copy(endX = x, endY = y) else m.copy(startX = x, startY = y)
+                                        }.getOrDefault(m)
+                                    }
+                                    list[maskIndex] = old.copy(mask = mask)
+                                    draft = base.copy(localAdjustments = list.toList())
+                                }
+                            }
+                        }
+                    } else Modifier
+                    androidx.compose.foundation.Canvas(Modifier.matchParentSize().then(gesture)) {
                         val scale = minOf(size.width / image.width, size.height / image.height)
                         val w = image.width * scale
                         val h = image.height * scale
@@ -871,6 +917,8 @@ internal fun EditorScreen(
             if (selectedTool == "Masks") {
                 TextButton(onClick = { showMaskOverlay = !showMaskOverlay }) { Text(if (showMaskOverlay) "Hide mask outline" else "Show mask outline") }
                 if (showMaskOverlay && inspection.transform.zoom != 1f) Text("Fit photo to see mask outline")
+                TextButton(enabled = draft == null, onClick = { moveMask = !moveMask; if (moveMask) { showMaskOverlay = true; inspection.reset() } }) { Text(if (moveMask) "Finish moving mask" else "Move mask on photo") }
+                if (moveMask) Text("Drag to move the radial centre or nearest gradient endpoint.")
                 val masks = recipe.localAdjustments
                 val index = selectedMask.coerceIn(0, (masks.size - 1).coerceAtLeast(0))
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
