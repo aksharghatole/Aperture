@@ -167,6 +167,17 @@ object PhotoRenderer {
             canvas.scale(width.toFloat(), height.toFloat())
             canvas.drawRect(0f, 0f, 1f, 1f, paint)
         }
+        if (recipe.lightLeak.intensity > 0f) {
+            val row = IntArray(output.width)
+            for (y in 0 until output.height) {
+                output.getPixels(row, 0, output.width, 0, y, output.width, 1)
+                val ny = (y + .5f) / output.height
+                for (x in row.indices) {
+                    row[x] = recipe.lightLeak.apply(row[x], (x + .5f) / output.width, ny)
+                }
+                output.setPixels(row, 0, output.width, 0, y, output.width, 1)
+            }
+        }
         GrainEffect.apply(output, recipe.grainIntensity, recipe.grainSize)
         return output
     }
