@@ -49,6 +49,8 @@ import com.aperture.photo.imaging.EditHistoryCodec
 import com.aperture.photo.imaging.ExportSettings
 import com.aperture.photo.imaging.ImageSize
 import com.aperture.photo.imaging.PhotoRenderer
+import com.aperture.photo.imaging.HueBand
+import com.aperture.photo.imaging.HslAdjustment
 import com.aperture.photo.imaging.Recipe
 import com.aperture.photo.imaging.RgbCurves
 import com.aperture.photo.imaging.comparisonBaseline
@@ -798,22 +800,46 @@ internal fun EditorScreen(
                 EditControl("Denoise", recipe.noiseReduction, 0f..1f) { draft = (draft ?: history.current).copy(noiseReduction = it) },
                 EditControl("Sharpen", recipe.sharpening, 0f..1f) { draft = (draft ?: history.current).copy(sharpening = it) }
             )
-            val tool = controls.first { it.label == selectedTool }
+            val tool = controls.firstOrNull { it.label == selectedTool }
+            var selectedBand by rememberSaveable { mutableStateOf(HueBand.RED.name) }
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(controls.size) { index ->
                     val option = controls[index]
-                    FilterChip(selected = tool == option, onClick = { selectedTool = option.label },
+                    FilterChip(selected = selectedTool == option.label, onClick = { selectedTool = option.label },
                         label = { Text(option.label, fontSize = 11.sp) })
                 }
+                item { FilterChip(selected = selectedTool == "HSL", onClick = { selectedTool = "HSL" }, label = { Text("HSL") }) }
             }
-            LabeledEditSlider(tool.label, tool.value, tool.range, tool.change,
+            if (tool != null) LabeledEditSlider(tool.label, tool.value, tool.range, tool.change,
                 onFinished = { draft?.let(::commit) })
-            if (tool.label == "Denoise") Text(
+            if (selectedTool == "HSL") {
+                val band = HueBand.valueOf(selectedBand)
+                val adjustment = recipe.hsl[band] ?: HslAdjustment()
+                fun update(transform: (HslAdjustment) -> HslAdjustment) {
+                    val base = draft ?: history.current
+                    val next = transform(base.hsl[band] ?: HslAdjustment())
+                    draft = base.copy(hsl = if (next == HslAdjustment()) base.hsl - band else base.hsl + (band to next))
+                }
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(HueBand.entries.size) { index ->
+                        val option = HueBand.entries[index]
+                        FilterChip(selected = option == band, enabled = draft == null,
+                            onClick = { selectedBand = option.name },
+                            label = { Text(option.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                    }
+                }
+                LabeledEditSlider("Hue", adjustment.hue, -1f..1f, { value -> update { it.copy(hue = value) } }, onFinished = { draft?.let(::commit) })
+                LabeledEditSlider("Saturation", adjustment.saturation, -1f..1f, { value -> update { it.copy(saturation = value) } }, onFinished = { draft?.let(::commit) })
+                LabeledEditSlider("Luminance", adjustment.luminance, -1f..1f, { value -> update { it.copy(luminance = value) } }, onFinished = { draft?.let(::commit) })
+                TextButton(enabled = draft == null && band in recipe.hsl, onClick = { commit(recipe.copy(hsl = recipe.hsl - band)) }) { Text("Reset channel") }
+                TextButton(enabled = draft == null && recipe.hsl.isNotEmpty(), onClick = { commit(recipe.copy(hsl = emptyMap())) }) { Text("Reset HSL") }
+            }
+            if (tool?.label == "Denoise") Text(
                 "Denoise can soften fine texture. Compare the preview at full zoom before applying.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (tool.label == "Sharpen") Text(
+            if (tool?.label == "Sharpen") Text(
                 "Sharpening can emphasize noise and artifacts; it cannot restore missing detail.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
