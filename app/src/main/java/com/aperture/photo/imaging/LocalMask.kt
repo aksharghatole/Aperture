@@ -3,7 +3,7 @@ package com.aperture.photo.imaging
 import kotlin.math.sqrt
 
 /** Coordinates are normalized to the rendered image. Feather is a fraction of mask extent. */
-internal sealed interface LocalMask {
+sealed interface LocalMask {
     fun weight(x: Float, y: Float): Float
 
     data class Radial(val centerX: Float, val centerY: Float, val radiusX: Float,
