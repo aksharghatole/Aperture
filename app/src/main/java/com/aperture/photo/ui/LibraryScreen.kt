@@ -419,6 +419,9 @@ internal fun EditorScreen(
     var confirmReplacement by remember { mutableStateOf(false) }
     var saving by remember(photo) { mutableStateOf(false) }
     var draft by remember(photo) { mutableStateOf<Recipe?>(null) }
+    var selectedTool by rememberSaveable { mutableStateOf("Exposure") }
+    var selectedMask by rememberSaveable { mutableStateOf(0) }
+    var showMaskOverlay by rememberSaveable { mutableStateOf(true) }
     val recipe = draft ?: history.current
     fun commit(edit: Recipe) {
         history = history.commit(edit)
@@ -765,6 +768,35 @@ internal fun EditorScreen(
                 )
                 else -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
+            if (image != null && !comparing && selectedTool == "Masks" && showMaskOverlay &&
+                inspection.transform.zoom == 1f) {
+                recipe.localAdjustments.getOrNull(selectedMask.coerceIn(0, (recipe.localAdjustments.size - 1).coerceAtLeast(0)))?.let { a ->
+                    androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                        val scale = minOf(size.width / image.width, size.height / image.height)
+                        val w = image.width * scale
+                        val h = image.height * scale
+                        val left = (size.width - w) / 2f
+                        val top = (size.height - h) / 2f
+                        fun point(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(left + x * w, top + y * h)
+                        val color = androidx.compose.ui.graphics.Color.Cyan
+                        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                        when (val m = a.mask) {
+                            is LocalMask.Radial -> {
+                                drawOval(color, topLeft = point(m.centerX - m.radiusX, m.centerY - m.radiusY),
+                                    size = androidx.compose.ui.geometry.Size(2 * m.radiusX * w, 2 * m.radiusY * h), style = stroke)
+                                drawCircle(color, radius = 4.dp.toPx(), center = point(m.centerX, m.centerY))
+                            }
+                            is LocalMask.Linear -> {
+                                val start = point(m.startX, m.startY)
+                                val end = point(m.endX, m.endY)
+                                drawLine(color, start, end, strokeWidth = 2.dp.toPx())
+                                drawCircle(color, radius = 5.dp.toPx(), center = start)
+                                drawCircle(color, radius = 5.dp.toPx(), center = end, style = stroke)
+                            }
+                        }
+                    }
+                }
+            }
             if (image != null && showHistogram) {
                 EditorHistogram(image, Modifier.align(Alignment.BottomEnd).padding(8.dp))
             }
@@ -785,7 +817,6 @@ internal fun EditorScreen(
                 }
             }
         }
-        var selectedTool by rememberSaveable { mutableStateOf("Exposure") }
         if (editsLoaded && savedEditProblem == null) Column(Modifier.padding(top = 6.dp)) {
             FilmPicker(recipe.film) { if (recipe.film != it) commit(recipe.copy(film = it, vignette = it.vignette)) }
             val controls = listOf(
@@ -838,7 +869,8 @@ internal fun EditorScreen(
                 TextButton(enabled = draft == null && recipe.hsl.isNotEmpty(), onClick = { commit(recipe.copy(hsl = emptyMap())) }) { Text("Reset HSL") }
             }
             if (selectedTool == "Masks") {
-                var selectedMask by rememberSaveable { mutableStateOf(0) }
+                TextButton(onClick = { showMaskOverlay = !showMaskOverlay }) { Text(if (showMaskOverlay) "Hide mask outline" else "Show mask outline") }
+                if (showMaskOverlay && inspection.transform.zoom != 1f) Text("Fit photo to see mask outline")
                 val masks = recipe.localAdjustments
                 val index = selectedMask.coerceIn(0, (masks.size - 1).coerceAtLeast(0))
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
