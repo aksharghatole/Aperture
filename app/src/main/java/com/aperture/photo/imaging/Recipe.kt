@@ -36,7 +36,9 @@ data class Recipe(
     val halation: Float = 0f,
     val hsl: Map<HueBand, HslAdjustment> = emptyMap(),
     val localAdjustments: List<LocalAdjustment> = emptyList()
-)
+) {
+    init { require(localAdjustments.size <= 8) }
+}
 
 /** Use the capture look and keep the edited preview's geometry for a like-for-like comparison. */
 internal fun Recipe.comparisonBaseline(captureFilm: Film) =

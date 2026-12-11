@@ -4,8 +4,9 @@ package com.aperture.photo.imaging
 internal object EditHistoryCodec {
     fun encode(history: EditHistory): String = buildString {
         val hasGlow = history.snapshots.any { it.bloom != 0f || it.halation != 0f }
-        val hasHsl = history.snapshots.any { it.hsl.isNotEmpty() }
-        append(if (hasHsl) "10," else if (hasGlow) "9," else "8,").append(history.cursor)
+        val hasMasks = history.snapshots.any { it.localAdjustments.isNotEmpty() }
+        val hasHsl = hasMasks || history.snapshots.any { it.hsl.isNotEmpty() }
+        append(if (hasMasks) "11," else if (hasHsl) "10," else if (hasGlow) "9," else "8,").append(history.cursor)
         for (recipe in history.snapshots) {
             append('\n').append(recipe.film.name)
             append(',').append(recipe.exposure).append(',').append(recipe.contrast)
@@ -27,6 +28,7 @@ internal object EditHistoryCodec {
                 append(',').append(adjustment?.saturation ?: "-")
                 append(',').append(adjustment?.luminance ?: "-")
             }
+            if (hasMasks) append(',').append(encodeMasks(recipe.localAdjustments))
         }
     }
 
@@ -59,6 +61,7 @@ internal object EditHistoryCodec {
         "8" -> 30
         "9" -> 32
         "10" -> 56
+        "11" -> 57
         else -> null
     }
 
@@ -103,7 +106,7 @@ internal object EditHistoryCodec {
         if (grainIntensity !in 0f..1f || grainSize !in 0f..1f || tint !in -1f..1f ||
             noiseReduction !in 0f..1f || sharpening !in 0f..1f || bloom !in 0f..1f || halation !in 0f..1f) return null
         val hsl = mutableMapOf<HueBand, HslAdjustment>()
-        if (fieldCount == 56) for ((index, band) in HueBand.entries.withIndex()) {
+        if (fieldCount >= 56) for ((index, band) in HueBand.entries.withIndex()) {
             val fields = parts.subList(32 + index * 3, 35 + index * 3)
             if (fields.all { it == "-" }) continue
             val values = fields.map { it.toFloatOrNull() ?: return null }
@@ -111,8 +114,38 @@ internal object EditHistoryCodec {
             hsl[band] = HslAdjustment(values[0], values[1], values[2])
         }
         return Recipe(film, exposure, contrast, saturation, warmth, vignette, turns, crop, shadows,
-            highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening, bloom, halation, hsl.toMap())
+            highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening, bloom, halation, hsl.toMap(),
+            if (fieldCount == 57) decodeMasks(parts[56]) ?: return null else emptyList())
     }
 
-    const val MaxEncodedSize = 32_768
+    private fun encodeMasks(masks: List<LocalAdjustment>): String =
+        if (masks.isEmpty()) "-" else masks.joinToString(";") { a ->
+            val geometry = when (val m = a.mask) {
+                is LocalMask.Radial -> listOf("R", m.centerX, m.centerY, m.radiusX, m.radiusY, m.feather, m.inverted)
+                is LocalMask.Linear -> listOf("L", m.startX, m.startY, m.endX, m.endY, m.inverted)
+            }
+            (geometry + listOf(a.exposure, a.contrast, a.saturation)).joinToString(":")
+        }
+
+    private fun decodeMasks(encoded: String): List<LocalAdjustment>? {
+        if (encoded == "-") return emptyList()
+        val entries = encoded.split(';')
+        if (entries.size > 8) return null
+        return entries.map { entry ->
+            val p = entry.split(':')
+            try {
+                fun n(i: Int) = p[i].toFloat()
+                val mask = when {
+                    p.size == 10 && p[0] == "R" -> LocalMask.Radial(n(1), n(2), n(3), n(4), n(5), p[6].toBooleanStrict())
+                    p.size == 9 && p[0] == "L" -> LocalMask.Linear(n(1), n(2), n(3), n(4), p[5].toBooleanStrict())
+                    else -> return null
+                }
+                LocalAdjustment(mask, n(p.size - 3), n(p.size - 2), n(p.size - 1))
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
+        }
+    }
+
+    const val MaxEncodedSize = 65_536
 }
