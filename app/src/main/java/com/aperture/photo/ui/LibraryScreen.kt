@@ -49,6 +49,8 @@ import com.aperture.photo.imaging.EditHistoryCodec
 import com.aperture.photo.imaging.ExportSettings
 import com.aperture.photo.imaging.ImageSize
 import com.aperture.photo.imaging.PhotoRenderer
+import com.aperture.photo.imaging.LocalMask
+import com.aperture.photo.imaging.LocalAdjustment
 import com.aperture.photo.imaging.HueBand
 import com.aperture.photo.imaging.HslAdjustment
 import com.aperture.photo.imaging.Recipe
@@ -808,6 +810,7 @@ internal fun EditorScreen(
                     FilterChip(selected = selectedTool == option.label, onClick = { selectedTool = option.label },
                         label = { Text(option.label, fontSize = 11.sp) })
                 }
+                item { FilterChip(selected = selectedTool == "Masks", enabled = draft == null, onClick = { selectedTool = "Masks" }, label = { Text("Masks") }) }
                 item { FilterChip(selected = selectedTool == "HSL", onClick = { selectedTool = "HSL" }, label = { Text("HSL") }) }
             }
             if (tool != null) LabeledEditSlider(tool.label, tool.value, tool.range, tool.change,
@@ -833,6 +836,52 @@ internal fun EditorScreen(
                 LabeledEditSlider("Luminance", adjustment.luminance, -1f..1f, { value -> update { it.copy(luminance = value) } }, onFinished = { draft?.let(::commit) })
                 TextButton(enabled = draft == null && band in recipe.hsl, onClick = { commit(recipe.copy(hsl = recipe.hsl - band)) }) { Text("Reset channel") }
                 TextButton(enabled = draft == null && recipe.hsl.isNotEmpty(), onClick = { commit(recipe.copy(hsl = emptyMap())) }) { Text("Reset HSL") }
+            }
+            if (selectedTool == "Masks") {
+                var selectedMask by rememberSaveable { mutableStateOf(0) }
+                val masks = recipe.localAdjustments
+                val index = selectedMask.coerceIn(0, (masks.size - 1).coerceAtLeast(0))
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    TextButton(enabled = draft == null && masks.size < 8, onClick = {
+                        selectedMask = masks.size
+                        commit(recipe.copy(localAdjustments = masks + LocalAdjustment(LocalMask.Radial(.5f, .5f, .35f, .35f))))
+                    }) { Text("Add radial") }
+                    TextButton(enabled = draft == null && masks.size < 8, onClick = {
+                        selectedMask = masks.size
+                        commit(recipe.copy(localAdjustments = masks + LocalAdjustment(LocalMask.Linear(.5f, 0f, .5f, 1f))))
+                    }) { Text("Add linear") }
+                }
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(masks.size) { i ->
+                        FilterChip(selected = i == index, enabled = draft == null, onClick = { selectedMask = i },
+                            label = { Text("${i + 1} · " + if (masks[i].mask is LocalMask.Radial) "Radial" else "Linear") })
+                    }
+                }
+                masks.getOrNull(index)?.let { adjustment ->
+                    fun update(transform: (LocalAdjustment) -> LocalAdjustment) {
+                        val base = draft ?: history.current
+                        val list = base.localAdjustments.toMutableList()
+                        if (index in list.indices) {
+                            list[index] = transform(list[index])
+                            draft = base.copy(localAdjustments = list.toList())
+                        }
+                    }
+                    LabeledEditSlider("Local exposure", adjustment.exposure, -2f..2f, { v -> update { it.copy(exposure = v) } }, onFinished = { draft?.let(::commit) })
+                    LabeledEditSlider("Local contrast", adjustment.contrast, -.7f..1f, { v -> update { it.copy(contrast = v) } }, onFinished = { draft?.let(::commit) })
+                    LabeledEditSlider("Local saturation", adjustment.saturation, -1f..1f, { v -> update { it.copy(saturation = v) } }, onFinished = { draft?.let(::commit) })
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        TextButton(enabled = draft == null, onClick = {
+                            update { a -> a.copy(mask = when (val m = a.mask) {
+                                is LocalMask.Radial -> m.copy(inverted = !m.inverted)
+                                is LocalMask.Linear -> m.copy(inverted = !m.inverted)
+                            }) }
+                            draft?.let(::commit)
+                        }) { Text("Invert") }
+                        TextButton(enabled = draft == null, onClick = {
+                            commit(recipe.copy(localAdjustments = masks.filterIndexed { i, _ -> i != index }))
+                        }) { Text("Delete mask") }
+                    }
+                }
             }
             if (tool?.label == "Denoise") Text(
                 "Denoise can soften fine texture. Compare the preview at full zoom before applying.",
