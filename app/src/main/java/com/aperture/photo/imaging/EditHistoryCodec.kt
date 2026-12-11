@@ -4,9 +4,10 @@ package com.aperture.photo.imaging
 internal object EditHistoryCodec {
     fun encode(history: EditHistory): String = buildString {
         val hasGlow = history.snapshots.any { it.bloom != 0f || it.halation != 0f }
-        val hasMasks = history.snapshots.any { it.localAdjustments.isNotEmpty() }
+        val hasLeak = history.snapshots.any { it.lightLeak != LightLeak() }
+        val hasMasks = hasLeak || history.snapshots.any { it.localAdjustments.isNotEmpty() }
         val hasHsl = hasMasks || history.snapshots.any { it.hsl.isNotEmpty() }
-        append(if (hasMasks) "11," else if (hasHsl) "10," else if (hasGlow) "9," else "8,").append(history.cursor)
+        append(if (hasLeak) "12," else if (hasMasks) "11," else if (hasHsl) "10," else if (hasGlow) "9," else "8,").append(history.cursor)
         for (recipe in history.snapshots) {
             append('\n').append(recipe.film.name)
             append(',').append(recipe.exposure).append(',').append(recipe.contrast)
@@ -29,6 +30,7 @@ internal object EditHistoryCodec {
                 append(',').append(adjustment?.luminance ?: "-")
             }
             if (hasMasks) append(',').append(encodeMasks(recipe.localAdjustments))
+            if (hasLeak) append(',').append(recipe.lightLeak.intensity).append(',').append(recipe.lightLeak.edge.name).append(',').append(recipe.lightLeak.spread)
         }
     }
 
@@ -62,6 +64,7 @@ internal object EditHistoryCodec {
         "9" -> 32
         "10" -> 56
         "11" -> 57
+        "12" -> 60
         else -> null
     }
 
@@ -113,9 +116,15 @@ internal object EditHistoryCodec {
             if (values.any { !it.isFinite() || it !in -1f..1f }) return null
             hsl[band] = HslAdjustment(values[0], values[1], values[2])
         }
+        val leak = if (fieldCount >= 60) {
+            val intensity = parts[57].toFloatOrNull() ?: return null
+            val edge = LeakEdge.entries.firstOrNull { it.name == parts[58] } ?: return null
+            val spread = parts[59].toFloatOrNull() ?: return null
+            try { LightLeak(intensity, edge, spread) } catch (_: IllegalArgumentException) { return null }
+        } else LightLeak()
         return Recipe(film, exposure, contrast, saturation, warmth, vignette, turns, crop, shadows,
             highlights, curves, grainIntensity, grainSize, tint, noiseReduction, sharpening, bloom, halation, hsl.toMap(),
-            if (fieldCount == 57) decodeMasks(parts[56]) ?: return null else emptyList())
+            if (fieldCount >= 57) decodeMasks(parts[56]) ?: return null else emptyList(), leak)
     }
 
     private fun encodeMasks(masks: List<LocalAdjustment>): String =
