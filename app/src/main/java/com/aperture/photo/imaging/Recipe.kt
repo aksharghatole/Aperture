@@ -34,7 +34,8 @@ data class Recipe(
     val sharpening: Float = 0f,
     val bloom: Float = 0f,
     val halation: Float = 0f,
-    val hsl: Map<HueBand, HslAdjustment> = emptyMap()
+    val hsl: Map<HueBand, HslAdjustment> = emptyMap(),
+    val localAdjustments: List<LocalAdjustment> = emptyList()
 )
 
 /** Use the capture look and keep the edited preview's geometry for a like-for-like comparison. */
