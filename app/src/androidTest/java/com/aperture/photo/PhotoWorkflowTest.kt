@@ -79,6 +79,53 @@ class PhotoWorkflowTest {
         } finally { library.delete(photo) }
     }
 
+    @Test fun savedLocalMaskMatchesPreviewAndFullResolutionExport() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val library = PhotoLibrary(context)
+        val pending = library.beginCapture()
+        val fixture = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
+        val photo = try {
+            fixture.eraseColor(Color.BLUE)
+            Canvas(fixture).drawRect(0f, 0f, 160f, 240f, Paint().apply { color = Color.RED })
+            pending.outputStream().use { assertTrue(fixture.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            library.commitCapture(pending, Film.CLEAN)
+        } finally {
+            fixture.recycle()
+            library.discardCapture(pending)
+        }
+        fun verify(bitmap: Bitmap) {
+            val red = bitmap.getPixel(bitmap.width / 4, bitmap.height / 2)
+            val blue = bitmap.getPixel(bitmap.width * 3 / 4, bitmap.height / 2)
+            assertTrue(kotlin.math.abs(Color.red(red) - Color.green(red)) < 12)
+            assertTrue(kotlin.math.abs(Color.red(red) - Color.blue(red)) < 12)
+            assertTrue(Color.blue(blue) > 220 && Color.red(blue) < 30)
+        }
+        try {
+            val original = photo.file.readBytes()
+            val recipe = Recipe(localAdjustments = listOf(
+                com.aperture.photo.imaging.LocalAdjustment(
+                    com.aperture.photo.imaging.LocalMask.Radial(.25f, .5f, .2f, .4f, .5f),
+                    saturation = -1f)))
+            library.saveEdits(photo, EditHistory(Recipe()).commit(recipe))
+            val reopened = PhotoLibrary(context)
+            assertEquals(recipe, reopened.loadEdits(photo)?.current)
+            val preview = reopened.renderSavedPreview(photo, maxEdge = 160)
+            try { verify(preview) } finally { preview.recycle() }
+            val uri = reopened.exportSavedEdits(photo, ExportSettings(quality = 100))
+            try {
+                val exported = checkNotNull(context.contentResolver.openInputStream(uri)).use {
+                    checkNotNull(BitmapFactory.decodeStream(it))
+                }
+                try {
+                    assertEquals(320, exported.width)
+                    assertEquals(240, exported.height)
+                    verify(exported)
+                } finally { exported.recycle() }
+            } finally { context.contentResolver.delete(uri, null, null) }
+            assertArrayEquals(original, photo.file.readBytes())
+        } finally { library.delete(photo) }
+    }
+
     @Test fun savedFilmGlowMatchesPreviewFramingInFullResolutionJpeg() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val library = PhotoLibrary(context)
