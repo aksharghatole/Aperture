@@ -913,10 +913,29 @@ internal fun EditorScreen(
                         label = { Text(option.label, fontSize = 11.sp) })
                 }
                 item { FilterChip(selected = selectedTool == "Masks", enabled = draft == null, onClick = { selectedTool = "Masks" }, label = { Text("Masks") }) }
+                item { FilterChip(selected = selectedTool == "Light leak", enabled = draft == null, onClick = { selectedTool = "Light leak" }, label = { Text("Light leak") }) }
                 item { FilterChip(selected = selectedTool == "HSL", onClick = { selectedTool = "HSL" }, label = { Text("HSL") }) }
             }
             if (tool != null) LabeledEditSlider(tool.label, tool.value, tool.range, tool.change,
                 onFinished = { draft?.let(::commit) })
+            if (selectedTool == "Light leak") {
+                val leak = recipe.lightLeak
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (edge in com.aperture.photo.imaging.LeakEdge.entries) {
+                        FilterChip(selected = leak.edge == edge, enabled = draft == null,
+                            onClick = { commit(recipe.copy(lightLeak = leak.copy(edge = edge))) },
+                            label = { Text(edge.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                    }
+                }
+                LabeledEditSlider("Leak intensity", leak.intensity, 0f..1f,
+                    { v -> val base = draft ?: history.current; draft = base.copy(lightLeak = base.lightLeak.copy(intensity = v)) },
+                    onFinished = { draft?.let(::commit) })
+                LabeledEditSlider("Leak spread", leak.spread, .05f..1f,
+                    { v -> val base = draft ?: history.current; draft = base.copy(lightLeak = base.lightLeak.copy(spread = v)) },
+                    onFinished = { draft?.let(::commit) })
+                TextButton(enabled = draft == null && leak != com.aperture.photo.imaging.LightLeak(),
+                    onClick = { commit(recipe.copy(lightLeak = com.aperture.photo.imaging.LightLeak())) }) { Text("Reset light leak") }
+            }
             if (selectedTool == "HSL") {
                 val band = HueBand.valueOf(selectedBand)
                 val adjustment = recipe.hsl[band] ?: HslAdjustment()
