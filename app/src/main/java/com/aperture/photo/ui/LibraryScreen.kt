@@ -782,11 +782,20 @@ internal fun EditorScreen(
                         val left = (size.width - w) / 2f
                         val top = (size.height - h) / 2f
                         var moveEnd = false
+                        var resizeAxis = 0
                         var active = false
                         detectDragGestures(
                             onDragStart = { pos ->
                                 active = draft == null && w > 0f && h > 0f
                                 val m = history.current.localAdjustments.getOrNull(maskIndex)?.mask
+                                resizeAxis = 0
+                                if (m is LocalMask.Radial) {
+                                    val dx = pos.x - (left + m.centerX * w)
+                                    val dy = pos.y - (top + m.centerY * h)
+                                    val tolerance = 24.dp.toPx()
+                                    if (kotlin.math.abs(dx - m.radiusX * w) <= tolerance && kotlin.math.abs(dy) <= tolerance) resizeAxis = 1
+                                    else if (kotlin.math.abs(dy - m.radiusY * h) <= tolerance && kotlin.math.abs(dx) <= tolerance) resizeAxis = 2
+                                }
                                 if (m is LocalMask.Linear) {
                                     val x = (pos.x - left) / w
                                     val y = (pos.y - top) / h
@@ -806,7 +815,11 @@ internal fun EditorScreen(
                                     val x = ((change.position.x - left) / w).coerceIn(0f, 1f)
                                     val y = ((change.position.y - top) / h).coerceIn(0f, 1f)
                                     val mask = when (val m = old.mask) {
-                                        is LocalMask.Radial -> m.copy(centerX = x, centerY = y)
+                                        is LocalMask.Radial -> when (resizeAxis) {
+                                            1 -> m.copy(radiusX = kotlin.math.abs((change.position.x - left) / w - m.centerX).coerceIn(.01f, 2f))
+                                            2 -> m.copy(radiusY = kotlin.math.abs((change.position.y - top) / h - m.centerY).coerceIn(.01f, 2f))
+                                            else -> m.copy(centerX = x, centerY = y)
+                                        }
                                         is LocalMask.Linear -> runCatching {
                                             if (moveEnd) m.copy(endX = x, endY = y) else m.copy(startX = x, startY = y)
                                         }.getOrDefault(m)
@@ -839,6 +852,10 @@ internal fun EditorScreen(
                                             pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
                                 }
                                 drawCircle(color, radius = 4.dp.toPx(), center = point(m.centerX, m.centerY))
+                                if (moveMask) {
+                                    drawCircle(color, radius = 6.dp.toPx(), center = point(m.centerX + m.radiusX, m.centerY), style = stroke)
+                                    drawCircle(color, radius = 6.dp.toPx(), center = point(m.centerX, m.centerY + m.radiusY), style = stroke)
+                                }
                             }
                             is LocalMask.Linear -> {
                                 val start = point(m.startX, m.startY)
@@ -926,7 +943,7 @@ internal fun EditorScreen(
                 TextButton(onClick = { showMaskOverlay = !showMaskOverlay }) { Text(if (showMaskOverlay) "Hide mask outline" else "Show mask outline") }
                 if (showMaskOverlay && inspection.transform.zoom != 1f) Text("Fit photo to see mask outline")
                 TextButton(enabled = draft == null, onClick = { moveMask = !moveMask; if (moveMask) { showMaskOverlay = true; inspection.reset() } }) { Text(if (moveMask) "Finish moving mask" else "Move mask on photo") }
-                if (moveMask) Text("Drag to move the radial centre or nearest gradient endpoint.")
+                if (moveMask) Text("Drag to move the radial centre or nearest gradient endpoint. Drag radial edge handles to resize.")
                 val masks = recipe.localAdjustments
                 val index = selectedMask.coerceIn(0, (masks.size - 1).coerceAtLeast(0))
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
