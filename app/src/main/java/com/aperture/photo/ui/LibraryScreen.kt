@@ -866,6 +866,33 @@ internal fun EditorScreen(
                             draft = base.copy(localAdjustments = list.toList())
                         }
                     }
+                    var showGeometry by rememberSaveable { mutableStateOf(false) }
+                    TextButton(onClick = { showGeometry = !showGeometry }, enabled = draft == null) {
+                        Text(if (showGeometry) "Hide mask geometry" else "Position and size")
+                    }
+                    if (showGeometry) {
+                        fun geometry(transform: (LocalMask) -> LocalMask) {
+                            update { it.copy(mask = transform(it.mask)) }
+                        }
+                        when (val m = adjustment.mask) {
+                            is LocalMask.Radial -> {
+                                LabeledEditSlider("Center X", m.centerX, 0f..1f, { v -> geometry { (it as LocalMask.Radial).copy(centerX = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("Center Y", m.centerY, 0f..1f, { v -> geometry { (it as LocalMask.Radial).copy(centerY = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("Radius X", m.radiusX, .01f..2f, { v -> geometry { (it as LocalMask.Radial).copy(radiusX = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("Radius Y", m.radiusY, .01f..2f, { v -> geometry { (it as LocalMask.Radial).copy(radiusY = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("Feather", m.feather, .01f..1f, { v -> geometry { (it as LocalMask.Radial).copy(feather = v) } }, onFinished = { draft?.let(::commit) })
+                            }
+                            is LocalMask.Linear -> {
+                                fun endpoint(transform: (LocalMask.Linear) -> LocalMask.Linear) {
+                                    geometry { old -> runCatching { transform(old as LocalMask.Linear) }.getOrDefault(old) }
+                                }
+                                LabeledEditSlider("Start X", m.startX, 0f..1f, { v -> endpoint { it.copy(startX = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("Start Y", m.startY, 0f..1f, { v -> endpoint { it.copy(startY = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("End X", m.endX, 0f..1f, { v -> endpoint { it.copy(endX = v) } }, onFinished = { draft?.let(::commit) })
+                                LabeledEditSlider("End Y", m.endY, 0f..1f, { v -> endpoint { it.copy(endY = v) } }, onFinished = { draft?.let(::commit) })
+                            }
+                        }
+                    }
                     LabeledEditSlider("Local exposure", adjustment.exposure, -2f..2f, { v -> update { it.copy(exposure = v) } }, onFinished = { draft?.let(::commit) })
                     LabeledEditSlider("Local contrast", adjustment.contrast, -.7f..1f, { v -> update { it.copy(contrast = v) } }, onFinished = { draft?.let(::commit) })
                     LabeledEditSlider("Local saturation", adjustment.saturation, -1f..1f, { v -> update { it.copy(saturation = v) } }, onFinished = { draft?.let(::commit) })
