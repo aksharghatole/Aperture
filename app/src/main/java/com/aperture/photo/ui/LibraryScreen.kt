@@ -118,14 +118,18 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
             .onFailure { rollLoadFailed = true }
     }
     val selectedRoll = filmRolls.firstOrNull { it.id == selectedRollId }
+    val sheetScope = rememberCoroutineScope()
+    var sheetExporting by remember { mutableStateOf(false) }
+    var sheetMessage by remember { mutableStateOf<String?>(null) }
     var showContactSheet by rememberSaveable { mutableStateOf(false) }
     if (showContactSheet && selectedRoll != null) {
         val byName = remember(photos) { photos.associateBy { it.file.name } }
-        AlertDialog(onDismissRequest = { showContactSheet = false },
+        AlertDialog(onDismissRequest = { if (!sheetExporting) showContactSheet = false },
             title = { Text("${selectedRoll.name} · Contact sheet") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${selectedRoll.film.title} · ${selectedRoll.photoIds.size}/${selectedRoll.capacity} exposed")
+                    sheetMessage?.let { Text(it) }
                     LazyVerticalGrid(columns = GridCells.Fixed(3),
                         modifier = Modifier.heightIn(max = 360.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -145,7 +149,25 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showContactSheet = false }) { Text("Close") } })
+            confirmButton = {
+                TextButton(enabled = !sheetExporting, onClick = {
+                    sheetExporting = true
+                    sheetMessage = null
+                    sheetScope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { library.exportContactSheet(selectedRoll) }
+                            sheetMessage = "Saved to Pictures/Aperture"
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            sheetMessage = "Contact sheet export failed"
+                        } catch (_: OutOfMemoryError) {
+                            sheetMessage = "Not enough memory to export contact sheet"
+                        } finally { sheetExporting = false }
+                    }
+                }) { Text(if (sheetExporting) "Exporting…" else "Export JPEG") }
+            },
+            dismissButton = { TextButton(enabled = !sheetExporting, onClick = { showContactSheet = false }) { Text("Close") } })
     }
     val rollPhotoNames = selectedRoll?.photoIds?.toSet()
     val visiblePhotos = filterFavoritePhotos(sortedPhotos, favoritesOnly, favoriteNames)
