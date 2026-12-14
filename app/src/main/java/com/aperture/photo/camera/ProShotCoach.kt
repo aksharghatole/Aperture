@@ -38,11 +38,14 @@ internal object ProShotCoach {
 
     fun advise(
         mode: ShootingMode, light: ExposureSuggestion?, preview: PreviewSettings?, recentMovement: Boolean,
-        manualActive: Boolean, range: ManualExposureRange?, compensation: ExposureCompensation?, now: Long
+        manualActive: Boolean, range: ManualExposureRange?, compensation: ExposureCompensation?, now: Long,
+        sustainedPreviewMotion: Boolean = false
     ): ProShotAdvice {
         val fresh = preview?.takeIf { it.fresh(now) }
         val motionHint = if (recentMovement && SettingsCoach.isSlowForHandheld(mode, fresh?.exposureNanos)) {
             "Recent phone movement at this shutter speed. Brace the phone or try a faster shutter."
+        } else if (sustainedPreviewMotion && SettingsCoach.isSlowForHandheld(mode, fresh?.exposureNanos)) {
+            "Movement in the preview at this shutter speed. Try a faster shutter or wait for a still moment."
         } else null
         val metered = range?.let { SettingsCoach.previewExposure(fresh, it, now) }
         val faster = if (range != null && metered != null) {
