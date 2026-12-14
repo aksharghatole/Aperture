@@ -7,6 +7,36 @@ import java.util.UUID
 internal class VirtualFilmRollManager(private val store: VirtualFilmRollStore) {
     @Synchronized fun rolls(): List<VirtualFilmRoll> = store.load()
 
+    @Synchronized fun backupMetadata(): ByteArray? = store.load().takeIf { it.isNotEmpty() }?.let(store::encode)
+
+    fun validateBackupMetadata(bytes: ByteArray) {
+        try {
+            val rolls = store.decode(bytes)
+            val ids = rolls.flatMap { it.photoIds }
+            require(ids.all(LibraryBackup::validName) && ids.distinct().size == ids.size)
+            require(rolls.count { it.canCapture } <= 1)
+        } catch (failure: Exception) {
+            throw BackupException("Invalid film roll metadata.", failure)
+        }
+    }
+
+    @Synchronized fun restoreMetadata(bytes: ByteArray): Int {
+        validateBackupMetadata(bytes)
+        val existing = store.load()
+        val ids = existing.map { it.id }.toMutableSet()
+        val photos = existing.flatMap { it.photoIds }.toMutableSet()
+        val added = mutableListOf<VirtualFilmRoll>()
+        for (roll in store.decode(bytes)) {
+            if (roll.id in ids || roll.photoIds.any { it in photos }) continue
+            // Imported rolls are archival; never replace or compete with the local active roll.
+            added.add(roll.finish())
+            ids.add(roll.id)
+            photos.addAll(roll.photoIds)
+        }
+        if (added.isNotEmpty()) store.save(existing + added)
+        return added.size
+    }
+
     @Synchronized fun active(): VirtualFilmRoll? = store.load().singleOrNull { it.canCapture }
 
     @Synchronized fun start(name: String, film: Film, capacity: Int): VirtualFilmRoll {

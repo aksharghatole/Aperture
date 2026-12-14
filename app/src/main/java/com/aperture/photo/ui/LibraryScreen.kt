@@ -264,8 +264,8 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your originals and saved edits are stored inside Aperture. Uninstalling the app or losing the device removes this library.")
-                    Text("Create a backup in a location you control. It includes original photo bytes and saved edit histories, not favorites or presets. The archive is not encrypted.")
-                    Text("Restore a trusted Aperture backup to add photos and saved edits. Existing filenames and their edits are skipped, never replaced. Restoring requires free local space for the validated archive.")
+                    Text("Create a backup in a location you control. It includes original photo bytes and saved edit histories, and film rolls, not favorites or presets. The archive is not encrypted.")
+                    Text("Restore a trusted Aperture backup to add photos and saved edits. Existing filenames and their edits are skipped, never replaced. Restored rolls are archived; conflicting rolls are skipped. Restoring requires free local space for the validated archive.")
                     Text("Limit: 10,000 photos, 256 MiB per photo, and 16 GiB of photo/edit data per backup.")
                 }
             },

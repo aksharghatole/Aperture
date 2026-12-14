@@ -112,13 +112,18 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
     fun dismissArchiveMessage() { archiveMessage = null }
 
     fun backupLibrary(uri: Uri) = runArchiveOperation("Creating backup…", restoring = false) {
-        val count = library.backupLibrary(uri)
-        "Backup saved · $count photos and their saved edits."
+        val count = library.backupLibrary(uri, rollManager.backupMetadata())
+        "Backup saved · $count photos, saved edits and film rolls."
     }
 
     fun restoreLibrary(uri: Uri) = runArchiveOperation("Validating and restoring backup…", restoring = true) {
-        val result = library.restoreLibrary(uri)
-        "Restored ${result.restored} photos · ${result.skipped} existing names skipped. Existing photos and edits were not overwritten."
+        val result = library.restoreLibrary(uri, rollManager::validateBackupMetadata)
+        val rollCount = try {
+            result.rollMetadata?.let(rollManager::restoreMetadata) ?: 0
+        } catch (_: Exception) {
+            return@runArchiveOperation "Restored ${result.restored} photos, but film roll metadata could not be saved. Existing files were not overwritten."
+        }
+        "Restored ${result.restored} photos · ${result.skipped} existing names skipped · $rollCount film rolls added. Existing photos and edits were not overwritten."
     }
 
     private fun runArchiveOperation(label: String, restoring: Boolean, task: () -> String) {

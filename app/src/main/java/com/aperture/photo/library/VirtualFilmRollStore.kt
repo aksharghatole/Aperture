@@ -12,7 +12,12 @@ internal class VirtualFilmRollStore(file: File) {
 
     @Synchronized fun load(): List<VirtualFilmRoll> {
         if (!atomic.baseFile.exists() && !File(atomic.baseFile.path + ".bak").exists()) return emptyList()
-        val root = JSONObject(atomic.readFully().toString(Charsets.UTF_8))
+        return decode(atomic.readFully())
+    }
+
+    fun decode(bytes: ByteArray): List<VirtualFilmRoll> {
+        require(bytes.size <= LibraryBackup.MaxMetadataBytes)
+        val root = JSONObject(bytes.toString(Charsets.UTF_8))
         require(root.getInt("version") == 1)
         val rows = root.getJSONArray("rolls")
         val rolls = List(rows.length()) { i ->
@@ -26,7 +31,7 @@ internal class VirtualFilmRollStore(file: File) {
         return rolls
     }
 
-    @Synchronized fun save(rolls: List<VirtualFilmRoll>) {
+    fun encode(rolls: List<VirtualFilmRoll>): ByteArray {
         require(rolls.map { it.id }.distinct().size == rolls.size)
         val rows = JSONArray()
         for (roll in rolls) {
@@ -34,7 +39,11 @@ internal class VirtualFilmRollStore(file: File) {
                 .put("film", roll.film.name).put("capacity", roll.capacity)
                 .put("photos", JSONArray(roll.photoIds)).put("closed", roll.closed))
         }
-        val bytes = JSONObject().put("version", 1).put("rolls", rows).toString().toByteArray(Charsets.UTF_8)
+        return JSONObject().put("version", 1).put("rolls", rows).toString().toByteArray(Charsets.UTF_8)
+    }
+
+    @Synchronized fun save(rolls: List<VirtualFilmRoll>) {
+        val bytes = encode(rolls)
         val stream = atomic.startWrite()
         try {
             stream.write(bytes)
