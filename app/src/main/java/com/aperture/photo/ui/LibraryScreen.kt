@@ -118,6 +118,35 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
             .onFailure { rollLoadFailed = true }
     }
     val selectedRoll = filmRolls.firstOrNull { it.id == selectedRollId }
+    var showContactSheet by rememberSaveable { mutableStateOf(false) }
+    if (showContactSheet && selectedRoll != null) {
+        val byName = remember(photos) { photos.associateBy { it.file.name } }
+        AlertDialog(onDismissRequest = { showContactSheet = false },
+            title = { Text("${selectedRoll.name} · Contact sheet") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${selectedRoll.film.title} · ${selectedRoll.photoIds.size}/${selectedRoll.capacity} exposed")
+                    LazyVerticalGrid(columns = GridCells.Fixed(3),
+                        modifier = Modifier.heightIn(max = 360.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(selectedRoll.capacity) { index ->
+                            val photo = selectedRoll.photoIds.getOrNull(index)?.let { byName[it] }
+                            Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFF202020)).padding(4.dp)) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                                    if (photo != null) PhotoThumbnail(photo, library, Modifier.fillMaxSize(), "Frame ${index + 1}")
+                                    else Text(if (index < selectedRoll.photoIds.size) "Missing" else "Unused",
+                                        color = androidx.compose.ui.graphics.Color.LightGray, fontSize = 10.sp)
+                                }
+                                Text((index + 1).toString().padStart(2, '0'),
+                                    color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showContactSheet = false }) { Text("Close") } })
+    }
     val rollPhotoNames = selectedRoll?.photoIds?.toSet()
     val visiblePhotos = filterFavoritePhotos(sortedPhotos, favoritesOnly, favoriteNames)
         .filter { rollPhotoNames == null || it.file.name in rollPhotoNames }
@@ -313,6 +342,8 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                 onClick = { favoritesOnly = true }, label = { Text("Favorites") })
             FilterChip(selected = selectedRollId != null, enabled = !selectMode && !archiving && importing == null,
                 onClick = { showRollPicker = true }, label = { Text(selectedRoll?.name ?: "Film rolls") })
+            if (selectedRoll != null) TextButton(enabled = !selectMode && !archiving && importing == null,
+                onClick = { showContactSheet = true }) { Text("Contact sheet") }
         }
         batchMessage?.let {
             Text(it, modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
