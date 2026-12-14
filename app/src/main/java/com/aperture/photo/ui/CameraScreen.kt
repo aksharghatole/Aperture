@@ -288,7 +288,10 @@ internal fun CameraScreen(
     var autoArmed by rememberSaveable { mutableStateOf(false) }
     var assistUpdating by remember { mutableStateOf(false) }
     var assistMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    val stability = remember(session, mode, zoom.ratio, exposure?.index, assistMode, autoArmed, latestCapture) { ExposureStability() }
+    val stability = remember(session, mode, zoom.ratio, exposure?.index, assistMode, autoArmed, latestCapture) {
+        if (assistMode == ExposureAssistMode.AUTO) ExposureStability(SmartExposure::classifyAutomatic)
+        else ExposureStability()
+    }
     var suggestion by remember(stability) { mutableStateOf<ExposureSuggestion?>(null) }
     val intentionCapabilities = IntentionCameraCapabilities(
         exposureCompensationSupported = exposure?.supported,
