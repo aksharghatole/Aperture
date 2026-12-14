@@ -21,6 +21,7 @@ internal class FrameAnalyzer(
     private val detailTracker = DetailTracker()
     private val faceTracker = PortraitTracker()
     private val lightTracker = SubjectLightTracker()
+    private val motionTracker = PreviewMotionTracker()
     private val portraitDetector by lazy { PortraitDetector() }
 
     override fun analyze(image: ImageProxy) {
@@ -38,6 +39,7 @@ internal class FrameAnalyzer(
                 detailTracker.update(null)
                 faceTracker.update(null)
                 lightTracker.update(null)
+                motionTracker.clear()
             }
             lastFrame = now
             previousMode = mode
@@ -75,7 +77,8 @@ internal class FrameAnalyzer(
             } else null
             val tracked = scene.copy(focus = detailTracker.update(scene.focus), portraitEyes = portrait?.eyes,
                 portraitGroup = portrait?.group, portraitConfidence = portrait?.confidence,
-                subjectLight = lightTracker.update(portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) }))
+                subjectLight = lightTracker.update(portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) }),
+                previewMotion = motionTracker.update(samples))
             onScene(mode, assist, portraitDetection, SceneReading(tracked, now))
         } catch (_: RuntimeException) {
             invalidate(mode, assist, portraitDetection)
@@ -88,6 +91,7 @@ internal class FrameAnalyzer(
         detailTracker.update(null)
         faceTracker.update(null)
         lightTracker.update(null)
+        motionTracker.clear()
         onScene(mode, assist, portraitDetection, null)
     }
 
