@@ -1,0 +1,29 @@
+package com.aperture.photo
+
+import com.aperture.photo.camera.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class SustainedMotionTest {
+    @Test fun motionStreakResetsOnStableFrame() {
+        val tracker = PreviewMotionTracker()
+        val a = IntArray(100) { if (it < 50) 40 else 180 }
+        val b = IntArray(100) { if (it < 50) 180 else 40 }
+        tracker.update(a)
+        assertEquals(1, tracker.update(b)!!.consecutiveChanges)
+        assertEquals(2, tracker.update(a)!!.consecutiveChanges)
+        assertEquals(3, tracker.update(b)!!.consecutiveChanges)
+        assertEquals(0, tracker.update(b)!!.consecutiveChanges)
+        tracker.clear()
+        assertNull(tracker.update(a))
+    }
+
+    @Test fun onlySustainedDimMotionTriggersAdvice() {
+        val scene = Scene(40, .6f, 0f, null, previewMotion = PreviewMotion(30f, .5f, 3))
+        fun advice(s: Scene) = Composition.guidance(s, null, ShootingMode.STREET)
+        assertTrue(advice(scene).contains("Movement in low light"))
+        assertFalse(advice(scene.copy(brightness = 120)).contains("Movement in low light"))
+        assertFalse(advice(scene.copy(previewMotion = PreviewMotion(30f, .5f, 1))).contains("Movement in low light"))
+        assertFalse(Composition.guidance(scene, null, ShootingMode.STREET, manualSubject = true).contains("Movement in low light"))
+    }
+}

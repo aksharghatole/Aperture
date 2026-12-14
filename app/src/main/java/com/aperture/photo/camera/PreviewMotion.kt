@@ -3,13 +3,14 @@ package com.aperture.photo.camera
 import kotlin.math.abs
 
 /** Frame change proxy; cannot distinguish camera motion from subject motion. */
-data class PreviewMotion(val meanResidual: Float, val changedFraction: Float) {
+data class PreviewMotion(val meanResidual: Float, val changedFraction: Float, val consecutiveChanges: Int = 0) {
     val substantialChange: Boolean get() = meanResidual >= 12f && changedFraction >= .20f
 }
 
 internal class PreviewMotionTracker {
     private var previous: IntArray? = null
-    fun clear() { previous = null }
+    private var streak = 0
+    fun clear() { previous = null; streak = 0 }
 
     fun update(samples: IntArray): PreviewMotion? {
         if (samples.isEmpty() || samples.any { it !in 0..255 }) {
@@ -18,6 +19,7 @@ internal class PreviewMotionTracker {
         }
         val old = previous
         if (old == null || old.size != samples.size) {
+            streak = 0
             previous = samples.copyOf()
             return null
         }
@@ -32,6 +34,8 @@ internal class PreviewMotionTracker {
             if (delta >= 20f) changed++
         }
         samples.copyInto(old)
-        return PreviewMotion(residual / samples.size, changed.toFloat() / samples.size)
+        val motion = PreviewMotion(residual / samples.size, changed.toFloat() / samples.size)
+        streak = if (motion.substantialChange) (streak + 1).coerceAtMost(3) else 0
+        return motion.copy(consecutiveChanges = streak)
     }
 }
