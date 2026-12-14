@@ -60,6 +60,8 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
     var rollMessage by mutableStateOf<String?>(null)
         private set
 
+    fun filmRolls(): List<com.aperture.photo.library.VirtualFilmRoll> = rollManager.rolls()
+
     fun startFilmRoll(name: String, film: Film, capacity: Int) {
         if (busy) return
         runCatching { rollManager.start(name, film, capacity) }
