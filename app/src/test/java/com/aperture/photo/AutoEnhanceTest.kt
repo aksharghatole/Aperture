@@ -29,7 +29,8 @@ class AutoEnhanceTest {
             val original = Recipe(film = film)
             val edited = AutoEnhance.editCapturedPhoto(original, cast)
             assertEquals(.1875f, edited.exposure, .0001f)
-            assertEquals(original, edited.copy(exposure = original.exposure))
+            assertEquals(.165f, edited.shadows, .0001f)
+            assertEquals(original, edited.copy(exposure = original.exposure, shadows = original.shadows))
             assertEquals(original, AutoEnhance.editCapturedPhoto(original, review(65, 185)))
         }
     }
