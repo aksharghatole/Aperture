@@ -18,7 +18,7 @@ class ContactSheetRendererTest {
         val red = Bitmap.createBitmap(120, 60, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
         val blue = Bitmap.createBitmap(60, 120, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
         val requested = mutableListOf<String>()
-        val sheet = ContactSheetRenderer.render(roll) { id ->
+        val sheet = ContactSheetRenderer.render(roll, 64L * 1024 * 1024) { id ->
             requested.add(id)
             when (id) {
                 "red" -> red
@@ -44,12 +44,21 @@ class ContactSheetRendererTest {
         }
     }
 
+    @Test fun choosesSmallerTilesUnderMemoryPressure() {
+        assertEquals(480, ContactSheetRenderer.tileSize(36, 64L * 1024 * 1024))
+        assertEquals(240, ContactSheetRenderer.tileSize(36, 16L * 1024 * 1024))
+        try {
+            ContactSheetRenderer.tileSize(36, 1024)
+            fail("Expected insufficient memory")
+        } catch (_: IllegalStateException) { }
+    }
+
     @Test fun failedPreviewReleasesPreviouslyRenderedFrame() {
         val roll = VirtualFilmRoll("test", "Test roll", Film.CLEAN, 12, listOf("first", "second"))
         val first = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
         try {
             try {
-                ContactSheetRenderer.render(roll) { id ->
+                ContactSheetRenderer.render(roll, 64L * 1024 * 1024) { id ->
                     if (id == "first") first else throw IllegalStateException("preview failure")
                 }.recycle()
                 fail("Expected preview failure")
