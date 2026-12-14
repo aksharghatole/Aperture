@@ -321,7 +321,10 @@ internal fun CameraScreen(
             ?.takeIf { it == proLight }
         val manualAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF }
         return ProShotCoach.advise(mode, light, previewSettings, recentMovement, manualExposureActive,
-            cameraCapabilities?.pro?.exposure?.takeIf { manualAllowed }, exposure, now)
+            cameraCapabilities?.pro?.exposure?.takeIf { manualAllowed }, exposure, now,
+            sustainedPreviewMotion = SceneReading.accept(reading, now)?.scene?.previewMotion?.let {
+                it.substantialChange && it.consecutiveChanges >= 3
+            } == true)
     }
 
     fun changeProCompensation(target: Int, lockShutter: Boolean = false, updateSlider: Boolean = false) {
