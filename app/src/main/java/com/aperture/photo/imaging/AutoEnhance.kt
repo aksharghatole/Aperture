@@ -31,7 +31,12 @@ internal object AutoEnhance {
             r.meanLuma >= 185 && r.nearBlackPercent <= 2 -> -.20f
             else -> 0f
         }
-        val shadows = if (r.nearBlackPercent >= 8) .22f else 0f
+        val shadows = when {
+            r.recoverableShadowPercent == null -> if (r.nearBlackPercent >= 8) .22f else 0f
+            r.recoverableShadowPercent >= 15 -> .22f
+            r.recoverableShadowPercent >= 5 -> .10f
+            else -> 0f
+        }
         val highlights = if (r.nearWhitePercent >= 8 || r.channelClippingPercent >= 20) -.18f else 0f
         val contrast = if (r.tonalSpan in 16..65 && r.meanLuma in 80..175 &&
             r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 && r.colorHighlightPercent < 5) .08f else 0f

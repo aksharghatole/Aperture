@@ -11,7 +11,8 @@ internal data class PhotoReview(
     val neutralWarmthCorrection: Float? = null,
     /** Conservative green/magenta adjustment inferred from the same distributed samples. */
     val neutralTintCorrection: Float? = null,
-    val colorHighlightPercent: Int = 0
+    val colorHighlightPercent: Int = 0,
+    val recoverableShadowPercent: Int? = null
 )
 
 /** Measurements of a bounded, evenly sampled rendered preview, not the original sensor data.
@@ -104,7 +105,7 @@ internal object PhotoQuality {
             if (isEmpty()) add("No strong tonal or low-detail warning from these samples. Inspect the photo at higher zoom before exporting.")
         }
         return PhotoReview(count, mean, black, white, channels, span, detail, findings,
-            neutralWarmth, neutralTint, percent(colorHighlights))
+            neutralWarmth, neutralTint, percent(colorHighlights), percent(histogram.sliceArray(6..40).sum()))
     }
 
     private fun estimateNeutralWarmth(

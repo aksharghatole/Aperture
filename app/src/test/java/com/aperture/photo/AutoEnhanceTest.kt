@@ -18,7 +18,7 @@ class AutoEnhanceTest {
     }
     @Test fun mixedRangeUsesLocalTonesWithoutGlobalExposure() {
         val plan = AutoEnhance.propose(review(0, 255))
-        assertTrue(plan.shadows > 0f)
+        assertEquals(0f, plan.shadows, 0f)
         assertTrue(plan.highlights < 0f)
         assertEquals(0f, plan.contrast, 0f)
     }
@@ -29,10 +29,19 @@ class AutoEnhanceTest {
             val original = Recipe(film = film)
             val edited = AutoEnhance.editCapturedPhoto(original, cast)
             assertEquals(.1875f, edited.exposure, .0001f)
-            assertEquals(original, edited.copy(exposure = original.exposure))
+            assertEquals(.165f, edited.shadows, .0001f)
+            assertEquals(original, edited.copy(exposure = original.exposure, shadows = original.shadows))
             assertEquals(original, AutoEnhance.editCapturedPhoto(original, review(65, 185)))
         }
     }
+    @Test fun shadowLiftRequiresVisibleDarkTones() {
+        val dark = checkNotNull(review(20, 150))
+        assertEquals(50, dark.recoverableShadowPercent)
+        assertEquals(.22f, AutoEnhance.propose(dark).shadows, 0f)
+        assertEquals(.10f, AutoEnhance.propose(dark.copy(recoverableShadowPercent = 8)).shadows, 0f)
+        assertEquals(0f, AutoEnhance.propose(review(0, 150)).shadows, 0f)
+    }
+
     @Test fun strengthAndHistoryPreserveOtherEdits() {
         val base = Recipe(film = Film.AMBER, quarterTurns = 1, saturation = .2f,
             grainIntensity = .2f, exposure = 1.9f)
