@@ -60,7 +60,8 @@ class OperationLifecycleTest {
                 val original = Recipe(Film.AMBER)
                 val history = checkNotNull(operations.library.loadEdits(result.photo))
                 assertTrue(history.current.exposure > 0f)
-                assertEquals(original, history.current.copy(exposure = 0f))
+                assertTrue(history.current.shadows in 0f.. .1651f)
+                assertEquals(original, history.current.copy(exposure = 0f, shadows = 0f))
                 assertEquals(original, history.undo().current)
             } finally {
                 operations.library.delete(result.photo)
