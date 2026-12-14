@@ -327,7 +327,8 @@ internal fun CameraScreen(
             cameraCapabilities?.pro?.exposure?.takeIf { manualAllowed }, exposure, now,
             sustainedPreviewMotion = SceneReading.accept(reading, now)?.scene?.previewMotion?.let {
                 it.substantialChange && it.consecutiveChanges >= 3
-            } == true)
+            } == true,
+            phoneSteady = motion.tracker.status(now) == Steadiness.STEADY)
     }
 
     fun changeProCompensation(target: Int, lockShutter: Boolean = false, updateSlider: Boolean = false) {
