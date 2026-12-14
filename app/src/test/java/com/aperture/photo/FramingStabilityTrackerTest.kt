@@ -51,6 +51,18 @@ class FramingStabilityTrackerTest {
         assertFalse(sample(at = 600, now = 700))
     }
 
+    @Test fun previewMovementResetsGateEvenWithStableSubjectPosition() {
+        assertFalse(sample(at = 200))
+        assertFalse(sample(at = 400))
+        assertTrue(sample(at = 600))
+        val moving = aligned.copy(previewMotion = PreviewMotion(30f, .5f))
+        assertFalse(tracker.isFreshlyStable(SceneReading(moving, 600), 650))
+        assertFalse(sample(scene = moving, at = 800))
+        assertFalse(sample(at = 1000))
+        assertFalse(sample(at = 1200))
+        assertTrue(sample(at = 1400))
+    }
+
     @Test fun userSelectedAnchorControlsWhetherFramingIsReady() {
         val centered = FramingStabilityTracker(100L, ShootingMode.STREET, CompositionAnchor.CENTER)
         for (time in 200L..600L step 200) {
