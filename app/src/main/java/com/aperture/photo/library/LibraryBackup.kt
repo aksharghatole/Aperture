@@ -19,7 +19,7 @@ import java.security.MessageDigest
 
 internal class BackupException(message: String, cause: Throwable? = null) : IOException(message, cause)
 internal data class BackupPhoto(val name: String, val original: File, val sidecar: File?)
-internal data class RestoreResult(val restored: Int, val skipped: Int)
+internal data class RestoreResult(val restored: Int, val skipped: Int, val rollMetadata: ByteArray? = null)
 
 /**
  * A streaming, uncompressed local archive. No archive-controlled directories or executable data.
@@ -29,6 +29,9 @@ internal data class RestoreResult(val restored: Int, val skipped: Int)
 internal object LibraryBackup {
     private const val Magic = 0x4150424B // APBK
     private const val Version = 1
+    private const val MetadataVersion = 2
+    internal const val MaxMetadataBytes = 4 * 1024 * 1024
+    private data class Verified(val photos: List<BackupPhoto>, val metadata: ByteArray?)
     const val MaxPhotos = 10_000
     const val MaxOriginalBytes = 256L * 1024 * 1024
     const val MaxPayloadBytes = 16L * 1024 * 1024 * 1024
@@ -38,7 +41,8 @@ internal object LibraryBackup {
 
     fun validName(name: String): Boolean = photoName.matches(name)
 
-    fun write(output: OutputStream, photos: List<BackupPhoto>): Int {
+    fun write(output: OutputStream, photos: List<BackupPhoto>, rollMetadata: ByteArray? = null): Int {
+        if (rollMetadata != null && rollMetadata.size !in 1..MaxMetadataBytes) throw BackupException("Invalid roll metadata size.")
         validateCount(photos.size)
         val names = HashSet<String>()
         var total = 0L
@@ -56,7 +60,7 @@ internal object LibraryBackup {
         val hashed = DigestOutputStream(BufferedOutputStream(output), digest)
         val data = DataOutputStream(hashed)
         data.writeInt(Magic)
-        data.writeInt(Version)
+        data.writeInt(if (rollMetadata == null) Version else MetadataVersion)
         data.writeInt(photos.size)
         photos.forEachIndexed { index, photo ->
             val (original, sidecar) = sizes[index]
@@ -65,6 +69,10 @@ internal object LibraryBackup {
             copySource(photo.original, original, data)
             data.writeInt(sidecar.toInt())
             photo.sidecar?.let { copySource(it, sidecar, data) }
+        }
+        if (rollMetadata != null) {
+            data.writeInt(rollMetadata.size)
+            data.write(rollMetadata)
         }
         hashed.on(false)
         data.write(digest.digest())
@@ -78,6 +86,7 @@ internal object LibraryBackup {
         directory: File,
         stagingRoot: File,
         availableBytes: () -> Long = { stagingRoot.usableSpace },
+        validateRollMetadata: (ByteArray) -> Unit = { throw BackupException("Film roll metadata is not supported by this restore path.") },
         validatePhoto: (File) -> Unit = {}
     ): RestoreResult {
         if (!directory.isDirectory || (!stagingRoot.isDirectory && !stagingRoot.mkdirs())) {
@@ -86,7 +95,9 @@ internal object LibraryBackup {
         checkStorage(0L, availableBytes())
         val staging = Files.createTempDirectory(stagingRoot.toPath(), "restore-").toFile()
         try {
-            val verified = read(input, staging, availableBytes)
+            val archive = read(input, staging, availableBytes)
+            archive.metadata?.let(validateRollMetadata)
+            val verified = archive.photos
             for (entry in verified) validatePhoto(entry.original)
             val moved = mutableListOf<File>()
             var restored = 0
@@ -122,18 +133,20 @@ internal object LibraryBackup {
                 )
                 throw failure
             }
-            return RestoreResult(restored, skipped)
+            return RestoreResult(restored, skipped, archive.metadata)
         } finally {
             staging.deleteRecursively()
         }
     }
 
-    private fun read(input: InputStream, staging: File, availableBytes: () -> Long): List<BackupPhoto> {
+    private fun read(input: InputStream, staging: File, availableBytes: () -> Long): Verified {
         val digest = MessageDigest.getInstance("SHA-256")
         val hashed = DigestInputStream(BufferedInputStream(input), digest)
         val data = DataInputStream(hashed)
         try {
-            if (data.readInt() != Magic || data.readInt() != Version) {
+            val magic = data.readInt()
+            val version = data.readInt()
+            if (magic != Magic || version !in Version..MetadataVersion) {
                 throw BackupException("Not a supported Aperture backup.")
             }
             val count = data.readInt()
@@ -159,13 +172,18 @@ internal object LibraryBackup {
                 } else null
                 photos.add(BackupPhoto(name, original, sidecar))
             }
+            val metadata = if (version == MetadataVersion) {
+                val size = data.readInt()
+                if (size !in 1..MaxMetadataBytes) throw BackupException("Invalid roll metadata size.")
+                ByteArray(size).also { data.readFully(it) }
+            } else null
             hashed.on(false)
             val expected = ByteArray(DigestBytes)
             data.readFully(expected)
             if (!MessageDigest.isEqual(expected, digest.digest()) || data.read() != -1) {
                 throw BackupException("Backup checksum or length does not match.")
             }
-            return photos
+            return Verified(photos, metadata)
         } catch (failure: EOFException) {
             throw BackupException("Backup is incomplete or damaged.", failure)
         } catch (failure: UTFDataFormatException) {
