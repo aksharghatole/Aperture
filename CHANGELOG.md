@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add selective HSL color editing, radial and linear local masks, and adjustable light leaks with saved edit history and JPEG rendering.
+- Add virtual film rolls with 12/24/36-frame capacities, capture membership, gallery filtering, numbered contact sheets and memory-aware JPEG export.
+- Include film roll metadata in checksummed library backups, preserving existing rolls and importing restored rolls as archives.
+- Refine Pro guidance for high ISO, slow Night exposures, motion evidence and exhausted exposure compensation.
+
 ## 0.3.29
 
 - Add a live shot check under Pro settings. Sustained preview readings can suggest a small exposure adjustment. Measured phone movement at a slow shutter can prompt you to brace the phone or try a supported faster shutter and ISO pair. Tap the suggestion to apply it.
