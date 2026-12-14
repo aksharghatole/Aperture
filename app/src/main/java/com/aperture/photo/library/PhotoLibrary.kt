@@ -289,7 +289,7 @@ class PhotoLibrary(private val context: Context) {
         val favoritesLock = Any()
     }
 
-    internal fun backupLibrary(uri: Uri): Int = synchronized(editFileLock) {
+    internal fun backupLibrary(uri: Uri, rollMetadata: ByteArray? = null): Int = synchronized(editFileLock) {
         val photos = all()
         // Resolve AtomicFile recovery before opening the settled raw sidecar for backup.
         val records = photos.map { photo ->
@@ -304,13 +304,13 @@ class PhotoLibrary(private val context: Context) {
             BackupPhoto(photo.file.name, photo.file, sidecar)
         }
         val output = resolver.openOutputStream(uri, "wt") ?: throw BackupException("Could not open the backup destination.")
-        output.use { LibraryBackup.write(it, records) }
+        output.use { LibraryBackup.write(it, records, rollMetadata) }
     }
 
-    internal fun restoreLibrary(uri: Uri): RestoreResult = synchronized(editFileLock) {
+    internal fun restoreLibrary(uri: Uri, validateRollMetadata: (ByteArray) -> Unit = { throw BackupException("Unsupported roll metadata") }): RestoreResult = synchronized(editFileLock) {
         val input = resolver.openInputStream(uri) ?: throw BackupException("Could not open the backup file.")
         input.use {
-            LibraryBackup.restore(it, directory, restoreStaging, validatePhoto = PhotoRenderer::validateStillImport)
+            LibraryBackup.restore(it, directory, restoreStaging, validateRollMetadata = validateRollMetadata, validatePhoto = PhotoRenderer::validateStillImport)
         }
     }
 
