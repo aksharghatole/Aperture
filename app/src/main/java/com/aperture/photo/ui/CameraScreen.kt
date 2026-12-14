@@ -143,6 +143,9 @@ internal fun CameraScreen(
     val owner = LocalLifecycleOwner.current
     val haptics = LocalHapticFeedback.current
     var moreMenuOpen by remember { mutableStateOf(false) }
+    var rollDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var rollName by rememberSaveable { mutableStateOf("") }
+    var rollCapacity by rememberSaveable { mutableIntStateOf(36) }
     var granted by remember { mutableStateOf(cameraPermission(context)) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val cameraPreferences = remember(context) { context.getSharedPreferences("camera", Context.MODE_PRIVATE) }
@@ -151,6 +154,40 @@ internal fun CameraScreen(
             cameraPreferences.getString(CreativeIntention.PreferenceKey, null)))
     }
     var film by rememberSaveable { mutableStateOf(creativeIntention.defaultFilm ?: Film.CLEAN) }
+    if (rollDialogOpen) {
+        val activeRoll = operations.activeFilmRoll
+        AlertDialog(onDismissRequest = { rollDialogOpen = false },
+            title = { Text("Virtual film roll") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (activeRoll != null) {
+                        Text(activeRoll.name)
+                        Text("${activeRoll.remaining} of ${activeRoll.capacity} frames remaining")
+                        Text(activeRoll.film.name)
+                    } else {
+                        OutlinedTextField(value = rollName, onValueChange = { rollName = it },
+                            label = { Text("Roll name") }, singleLine = true)
+                        Text("Film: ${film.name}")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (capacity in listOf(12, 24, 36)) {
+                                FilterChip(selected = rollCapacity == capacity, onClick = { rollCapacity = capacity },
+                                    label = { Text("$capacity") })
+                            }
+                        }
+                    }
+                    operations.rollMessage?.let { Text(it) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !operations.captureBusy && (activeRoll != null || rollName.isNotBlank()),
+                    onClick = {
+                        if (activeRoll != null) operations.finishFilmRoll()
+                        else operations.startFilmRoll(rollName, film, rollCapacity)
+                        if (operations.rollMessage == null) rollDialogOpen = false
+                    }) { Text(if (activeRoll != null) "Finish roll" else "Start roll") }
+            },
+            dismissButton = { TextButton(onClick = { rollDialogOpen = false }) { Text("Close") } })
+    }
     var guide by remember {
         mutableStateOf(runCatching {
             CompositionGuide.valueOf(cameraPreferences.getString("composition_guide", CompositionGuide.AUTO.name)!!)
@@ -512,7 +549,7 @@ internal fun CameraScreen(
     }
     val modeSuggestAllowed = analyzeScenes && granted && ready && analysisAvailable && !busy &&
         pendingShutter == null && steadyShot == null && !assistUpdating && !proUpdating &&
-        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !moreMenuOpen &&
+        !aligningReference && !markingSubject && !referenceDialogOpen && !cueSettingsOpen && !coachOpen && !moreMenuOpen && !rollDialogOpen &&
         (!autoSceneActive || manualSubject == null)
     fun applyShootingMode(next: ShootingMode) {
         if (mode != next) {
@@ -1283,6 +1320,10 @@ internal fun CameraScreen(
                     Box {
                         TextButton(enabled = !busy, onClick = { moreMenuOpen = true }) { Text("More") }
                         DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
+                            DropdownMenuItem(text = { Text(operations.activeFilmRoll?.let { "Film roll · ${it.remaining} left" } ?: "Film roll") }, onClick = {
+                                moreMenuOpen = false
+                                rollDialogOpen = true
+                            })
                             DropdownMenuItem(text = { Text("Diagnostics") }, onClick = {
                                 moreMenuOpen = false
                                 openDiagnostics()
