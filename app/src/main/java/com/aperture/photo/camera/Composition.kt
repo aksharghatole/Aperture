@@ -150,6 +150,8 @@ object Composition {
             else -> "Use the grid to frame your subject"
         })
         if (scene == null) return manualGuide
+        if (scene.brightness in 0..7 && scene.shadowFraction >= .95f)
+            return CompositionAdvice("Preview is almost black · check the lens or find more light")
         if (scene.brightness in 8 until lowLightBrightness && scene.previewMotion?.let {
                 it.substantialChange && it.consecutiveChanges >= 3
             } == true) {
