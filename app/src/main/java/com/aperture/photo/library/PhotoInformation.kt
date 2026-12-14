@@ -51,3 +51,10 @@ fun readPhotoInformation(file: File): PhotoInformation {
         orientation = orientation
     )
 }
+
+/** Read capture sensitivity without decoding pixels; missing metadata is not an error. */
+internal fun readCaptureIso(file: File): Int? = runCatching {
+    val exif = ExifInterface(file)
+    (exif.getAttribute("PhotographicSensitivity") ?: exif.getAttribute("ISOSpeedRatings"))
+        ?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+}.getOrNull()

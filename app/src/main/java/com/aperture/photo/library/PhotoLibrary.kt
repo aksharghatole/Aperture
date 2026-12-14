@@ -244,7 +244,7 @@ class PhotoLibrary(private val context: Context) {
             source.recycle()
         }
         val candidate = try {
-            AutoEnhance.editCapturedPhoto(original, samplePhotoReview(preview))
+            AutoEnhance.editCapturedPhoto(original, samplePhotoReview(preview), readCaptureIso(photo.file))
         } finally {
             preview.recycle()
         }

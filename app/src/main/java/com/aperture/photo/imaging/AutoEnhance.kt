@@ -19,8 +19,20 @@ internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 
 
 /** Mild tonal suggestions, not a restoration of clipped data or an aesthetic score. */
 internal object AutoEnhance {
-    fun editCapturedPhoto(base: Recipe, review: PhotoReview?): Recipe =
-        propose(review, sourceReview = null).apply(base, strength = .75f)
+    fun editCapturedPhoto(base: Recipe, review: PhotoReview?, captureIso: Int? = null): Recipe {
+        val plan = propose(review, sourceReview = null)
+        // ISO is a risk proxy, not a measurement of image noise.
+        val liftScale = when {
+            captureIso == null || captureIso <= 0 -> 1f
+            captureIso >= 3200 -> .25f
+            captureIso >= 1600 -> .5f
+            else -> 1f
+        }
+        return plan.copy(
+            exposure = if (plan.exposure > 0f) plan.exposure * liftScale else plan.exposure,
+            shadows = plan.shadows * liftScale
+        ).apply(base, strength = .75f)
+    }
 
     fun propose(review: PhotoReview?, sourceReview: PhotoReview? = review): EnhancePlan {
         val r = review ?: return EnhancePlan()
