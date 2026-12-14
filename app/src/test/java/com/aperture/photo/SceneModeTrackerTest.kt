@@ -98,4 +98,19 @@ class SceneModeTrackerTest {
         t.clear()
         assertNull(t.automaticMode(SceneReading(dim, 4_250), 4_250))
     }
+    @Test fun nearBlackFramesDoNotTriggerNightCoachingOrAutomaticFraming() {
+        val obstructed = dim.copy(brightness = 3)
+        assertNull(SceneModePolicy.classify(obstructed))
+        assertNull(SceneModePolicy.classify(dim.copy(brightness = 7)))
+        assertEquals(SceneModeSuggestion.DIM, SceneModePolicy.classify(dim.copy(brightness = 8)))
+        val guided = SceneModeTracker()
+        val automatic = SceneModeTracker()
+        repeat(5) { index ->
+            val at = 1000L + index * 350L
+            val reading = SceneReading(obstructed, at)
+            assertNull(guided.update(reading, at))
+            assertEquals(if (index == 4) ShootingMode.STREET else null,
+                automatic.automaticMode(reading, at))
+        }
+    }
 }
