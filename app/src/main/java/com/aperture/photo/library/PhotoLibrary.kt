@@ -339,6 +339,37 @@ class PhotoLibrary(private val context: Context) {
     fun exportSavedEdits(photo: Photo, settings: ExportSettings = ExportSettings()): Uri =
         export(photo, loadEdits(photo)?.current ?: Recipe(photo.film), settings)
 
+    internal fun exportContactSheet(roll: VirtualFilmRoll): Uri {
+        val photos = all().associateBy { it.file.name }
+        val sheet = ContactSheetRenderer.render(roll) { id ->
+            photos[id]?.let { renderSavedPreview(it, 480) }
+        }
+        val name = "Aperture-${System.currentTimeMillis()}-${UUID.randomUUID()}.jpg"
+        synchronized(recoveryLock) { activeExports.add(name) }
+        try {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aperture")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("Could not create contact sheet")
+            return publishPendingExport(uri, write = { pending ->
+                val stream = resolver.openOutputStream(pending) ?: throw IOException("Could not write contact sheet")
+                stream.use {
+                    if (!sheet.compress(Bitmap.CompressFormat.JPEG, 92, it)) throw IOException("Could not encode contact sheet")
+                }
+            }, publish = { pending ->
+                val published = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                if (resolver.update(pending, published, null, null) != 1) throw IOException("Could not publish contact sheet")
+            }, cleanup = { pending -> resolver.delete(pending, null, null) })
+        } finally {
+            sheet.recycle()
+            synchronized(recoveryLock) { activeExports.remove(name) }
+        }
+    }
+
     fun export(photo: Photo, recipe: Recipe, settings: ExportSettings = ExportSettings()): Uri {
         val source = PhotoRenderer.decodeForExport(photo.file, recipe, settings.longEdge)
         val rendered = try {
