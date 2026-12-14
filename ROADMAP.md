@@ -121,3 +121,11 @@ Camera exposure diagnostics use a fixed 32-bin histogram over the existing 40×4
 - Add perspective, HSL, and color grading.
 - Add local adjustment masks. Manual sharpening and noise reduction are available as reversible recipe edits. Explore Camera2 RAW capability and DNG decode and export on supported hardware.
 - Profile GPU processing, full-resolution memory use, and compatibility on Android 10+ devices.
+
+## Advanced Darkroom and film rolls
+
+- [x] Selective HSL, local radial/linear masks, touch positioning and light leaks with reversible history and export.
+- [x] Virtual film roll capture, gallery archive, contact sheet preview and adaptive JPEG export.
+- [x] Checksummed roll backup and conflict-aware restore with instrumentation coverage.
+- [ ] Validate touch controls, camera film preview consistency and full roll export on physical devices.
+- [ ] Detect per-lens RAW capability and compatible capture configurations before implementing DNG capture.
