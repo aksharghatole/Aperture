@@ -49,8 +49,9 @@ internal object ShootingCoach {
         }
         // A user marker is fixed in viewfinder space; tracked eyes are fresh evidence, not recognition.
         val focus = marker?.center?.let { FocusSuggestion(it, "Focus / meter at marker") }
-            ?: if (mode == ShootingMode.PORTRAIT && scene?.portraitGroup == null)
-                scene?.portraitEyes?.let { FocusSuggestion(it, "Focus / meter near eyes") }
+            ?: if (mode == ShootingMode.PORTRAIT && scene != null && scene.portraitGroup == null &&
+                SceneModePolicy.classify(scene) == SceneModeSuggestion.PEOPLE)
+                scene.portraitEyes?.let { FocusSuggestion(it, "Focus / meter near eyes") }
             else null
         val validFocus = focus?.takeIf { it.point.x in 0f..1f && it.point.y in 0f..1f }
         val timer = mode == ShootingMode.NIGHT || (mode == ShootingMode.MACRO &&
