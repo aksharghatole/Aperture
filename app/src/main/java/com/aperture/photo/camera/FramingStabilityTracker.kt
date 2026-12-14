@@ -30,6 +30,10 @@ internal class FramingStabilityTracker(
         if (previousTime != null && fresh.sampledAtMillis - previousTime >= SceneReading.MaxAgeMillis) clear()
 
         val scene = fresh.scene
+        if (scene.previewMotion?.substantialChange == true) {
+            clear()
+            return false
+        }
         val subject = if (mode == ShootingMode.PORTRAIT) {
             scene.portraitGroup?.eyeCenter ?: scene.portraitEyes
         } else scene.focus
@@ -52,7 +56,8 @@ internal class FramingStabilityTracker(
 
     fun isFreshlyStable(reading: SceneReading?, nowMillis: Long): Boolean {
         val fresh = SceneReading.accept(reading, nowMillis) ?: return false
-        return stableCount >= RequiredSamples && previousAt == fresh.sampledAtMillis
+        return fresh.scene.previewMotion?.substantialChange != true &&
+            stableCount >= RequiredSamples && previousAt == fresh.sampledAtMillis
     }
 
     private companion object {
