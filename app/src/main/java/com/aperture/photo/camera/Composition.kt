@@ -37,7 +37,8 @@ data class Scene(
     val exposureDiagnostics: ExposureDiagnostics? = null,
     val portraitGroup: PortraitGroup? = null,
     /** Native face-detector confidence for the evidence above; null when no face was accepted. */
-    val portraitConfidence: Float? = null
+    val portraitConfidence: Float? = null,
+    val lightDistribution: LightDistribution? = null
 )
 
 /** Finds a dominant cluster of detail in the preview. This is not object recognition. */
@@ -90,7 +91,8 @@ object Composition {
             shadows.toFloat() / samples.size,
             highlights.toFloat() / samples.size,
             focus,
-            exposureDiagnostics = ExposureDiagnostics.from(samples)
+            exposureDiagnostics = ExposureDiagnostics.from(samples),
+            lightDistribution = LightDistribution.measure(samples, width, height)
         )
     }
 
