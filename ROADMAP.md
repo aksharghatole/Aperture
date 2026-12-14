@@ -1,5 +1,19 @@
 # Roadmap
 
+## Current implementation priorities
+
+Build an intelligent camera that helps beginners take professional-looking photos automatically and learn through optional coaching. Use the existing backlog below as implementation context, not a requirement to complete every historical idea.
+
+1. Reliable capture and physical-device validation; continue independent software work when hardware is unavailable (#114, #115).
+2. Expand offline scene and subject recognition with confidence and fallback (#113).
+3. Unify existing scene, lighting, composition and motion evidence for automatic settings and coaching; avoid unnecessary rewrites.
+4. Improve subject-aware lighting, exposure and actionable, stable coaching.
+5. Add validated subject-motion analysis and capture assistance (#116).
+6. Improve natural, reversible scene-aware enhancement and post-capture feedback.
+7. Extend reference photography and learning feedback (#112).
+
+Performance, accessibility, privacy and regression tests apply throughout. RAW and niche editing features are secondary unless they directly improve automatic image quality. Keep planning lightweight and implement the next unblocked improvement.
+
 - [x] Add CameraX exposure compensation with capability-gated controls.
 - [x] Add capability-gated pinch zoom and supported zoom presets.
 - [x] Add switchable composition guides independent of shooting mode.
