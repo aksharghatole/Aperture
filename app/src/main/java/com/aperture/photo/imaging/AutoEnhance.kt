@@ -19,8 +19,15 @@ internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 
 
 /** Mild tonal suggestions, not a restoration of clipped data or an aesthetic score. */
 internal object AutoEnhance {
-    fun editCapturedPhoto(base: Recipe, review: PhotoReview?): Recipe =
-        propose(review, sourceReview = null).apply(base, strength = .75f)
+    fun editCapturedPhoto(base: Recipe, review: PhotoReview?): Recipe {
+        val plan = propose(review, sourceReview = null)
+        // A broad tonal range in a predominantly dark or bright image can be
+        // intentional (silhouette, night, high-key). Avoid global exposure shifts.
+        val preserveMood = review != null && review.tonalSpan >= 120 &&
+            (review.meanLuma <= 75 || review.meanLuma >= 185)
+        return (if (preserveMood) plan.copy(exposure = 0f) else plan)
+            .apply(base, strength = .75f)
+    }
 
     fun propose(review: PhotoReview?, sourceReview: PhotoReview? = review): EnhancePlan {
         val r = review ?: return EnhancePlan()
