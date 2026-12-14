@@ -12,6 +12,14 @@ internal data class CameraZoomRange(val minRatio: Float, val maxRatio: Float) {
     val supported: Boolean get() = minRatio.isFinite() && maxRatio.isFinite() && maxRatio > minRatio
 }
 
+internal data class RawOutputSize(val width: Int, val height: Int) {
+    val pixels: Long get() = width.toLong() * height
+}
+
+internal fun normalizeRawSizes(sizes: List<RawOutputSize>): List<RawOutputSize> =
+    sizes.filter { it.width > 0 && it.height > 0 }.distinct()
+        .sortedWith(compareByDescending<RawOutputSize> { it.pixels }.thenByDescending { it.width })
+
 /** Capabilities observed for the currently bound lens and use-case combination. */
 internal data class CameraCapabilities(
     val frameAnalysis: Boolean = false,
@@ -25,7 +33,8 @@ internal data class CameraCapabilities(
     val manualSensorReported: Boolean? = null,
     val whiteBalanceModes: List<String> = emptyList(),
     val pro: ProCapabilities = ProCapabilities(),
-    val rawSensorReported: Boolean? = null
+    val rawSensorReported: Boolean? = null,
+    val rawOutputSizes: List<RawOutputSize> = emptyList()
 ) {
     /** The UI names the controls Pro can actually use instead of implying full manual sensor control. */
     fun proControlSummary(): String = buildList {
@@ -50,7 +59,12 @@ internal data class CameraCapabilities(
             add("Zoom range: ${"%.1f".format(it.minRatio)}–${"%.1f".format(it.maxRatio)}×")
         }
         when (rawSensorReported) {
-            true -> add("Camera2 reports RAW sensor capability; DNG capture is not enabled yet.")
+            true -> {
+                add("Camera2 reports RAW sensor capability; DNG capture is not enabled yet.")
+                val sizes = normalizeRawSizes(rawOutputSizes)
+                if (sizes.isEmpty()) add("RAW_SENSOR output sizes unavailable.")
+                else add("RAW_SENSOR outputs: " + sizes.joinToString(", ") { "${it.width}×${it.height}" })
+            }
             false -> add("Camera2 does not report RAW sensor capability.")
             null -> Unit
         }
