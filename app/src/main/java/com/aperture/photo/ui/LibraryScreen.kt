@@ -108,7 +108,41 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
             sortPhotos(photos, sortMode, captures)
         }
     }
+    var filmRolls by remember { mutableStateOf(emptyList<com.aperture.photo.library.VirtualFilmRoll>()) }
+    var rollLoadFailed by remember { mutableStateOf(false) }
+    var selectedRollId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showRollPicker by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(operations, operations.libraryRevision, operations.activeFilmRoll) {
+        val result = withContext(Dispatchers.IO) { runCatching { operations.filmRolls() } }
+        result.onSuccess { filmRolls = it; rollLoadFailed = false }
+            .onFailure { rollLoadFailed = true }
+    }
+    val selectedRoll = filmRolls.firstOrNull { it.id == selectedRollId }
+    val rollPhotoNames = selectedRoll?.photoIds?.toSet()
     val visiblePhotos = filterFavoritePhotos(sortedPhotos, favoritesOnly, favoriteNames)
+        .filter { rollPhotoNames == null || it.file.name in rollPhotoNames }
+    if (showRollPicker) {
+        AlertDialog(onDismissRequest = { showRollPicker = false },
+            title = { Text("Film rolls") },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    TextButton(onClick = { selectedRollId = null; showRollPicker = false }) { Text("All rolls and photos") }
+                    if (rollLoadFailed) Text("Could not read film rolls.")
+                    else if (filmRolls.isEmpty()) Text("Start a film roll in the camera.")
+                    filmRolls.asReversed().forEach { roll ->
+                        val count = photos.count { it.file.name in roll.photoIds }
+                        TextButton(onClick = { selectedRollId = roll.id; showRollPicker = false }) {
+                            Column {
+                                Text(roll.name)
+                                Text("${roll.film.title} · $count available · ${if (roll.canCapture) "Active" else "Completed"}",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRollPicker = false }) { Text("Close") } })
+    }
     val pending = if (selectMode) visiblePhotos.filter { it.file.name in selected } else emptyList()
     val stopBatch = progress?.stopping == true
     comparePhotos?.let { candidates ->
@@ -137,7 +171,7 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
     }
 
     LaunchedEffect(importResult) {
-        if (importResult != null && importResult.imported > 0) favoritesOnly = false
+        if (importResult != null && importResult.imported > 0) { favoritesOnly = false; selectedRollId = null }
         importResult?.openSingle?.let { photo ->
             operations.consumeImportResult()
             open(photo)
@@ -272,11 +306,13 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
                 "Processed ${progress.completed} of ${progress.total}",
                 modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !favoritesOnly, enabled = !selectMode && !archiving,
                 onClick = { favoritesOnly = false }, label = { Text("All") })
             FilterChip(selected = favoritesOnly, enabled = !selectMode && !archiving,
                 onClick = { favoritesOnly = true }, label = { Text("Favorites") })
+            FilterChip(selected = selectedRollId != null, enabled = !selectMode && !archiving && importing == null,
+                onClick = { showRollPicker = true }, label = { Text(selectedRoll?.name ?: "Film rolls") })
         }
         batchMessage?.let {
             Text(it, modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
@@ -289,7 +325,7 @@ internal fun LibraryScreen(photos: List<Photo>, operations: PhotoOperations, bac
         }
         if (visiblePhotos.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (favoritesOnly) "No favorite photos yet." else "Take or import a photo to get started.",
+                Text(if (selectedRoll != null) "No matching photos in this roll." else if (favoritesOnly) "No favorite photos yet." else "Take or import a photo to get started.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
