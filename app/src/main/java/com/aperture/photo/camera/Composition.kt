@@ -150,6 +150,11 @@ object Composition {
         })
         if (scene == null) return manualGuide
         if (scene.brightness < lowLightBrightness && scene.shadowFraction > .45f) return CompositionCue.LOW_LIGHT.advice()
+        if (portrait && scene.portraitGroup == null && scene.portraitEyes != null &&
+            scene.portraitConfidence?.let { it in PortraitFraming.MinSingleConfidence..1f } == true &&
+            scene.subjectLight?.possibleBacklight == true) {
+            return CompositionAdvice("Subject looks darker than surroundings · try facing a softer light")
+        }
         if (scene.highlightFraction > .28f) return CompositionCue.HIGHLIGHTS.advice()
         if (horizonOnly) {
             return CompositionAdvice(if (roll == null) "Use the grid to judge the horizon" else "Camera level")
