@@ -24,7 +24,8 @@ internal data class CameraCapabilities(
     val zoomRange: CameraZoomRange? = null,
     val manualSensorReported: Boolean? = null,
     val whiteBalanceModes: List<String> = emptyList(),
-    val pro: ProCapabilities = ProCapabilities()
+    val pro: ProCapabilities = ProCapabilities(),
+    val rawSensorReported: Boolean? = null
 ) {
     /** The UI names the controls Pro can actually use instead of implying full manual sensor control. */
     fun proControlSummary(): String = buildList {
@@ -47,6 +48,11 @@ internal data class CameraCapabilities(
         }
         zoomRange?.takeIf { it.supported }?.let {
             add("Zoom range: ${"%.1f".format(it.minRatio)}–${"%.1f".format(it.maxRatio)}×")
+        }
+        when (rawSensorReported) {
+            true -> add("Camera2 reports RAW sensor capability; DNG capture is not enabled yet.")
+            false -> add("Camera2 does not report RAW sensor capability.")
+            null -> Unit
         }
         when (manualSensorReported) {
             true -> if (pro.exposure == null) add("Manual ISO and shutter request ranges are unavailable for this lens.")

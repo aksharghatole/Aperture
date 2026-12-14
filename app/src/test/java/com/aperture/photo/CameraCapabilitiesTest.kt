@@ -47,4 +47,11 @@ class CameraCapabilitiesTest {
         assertEquals("Camera2 does not report manual sensor capability.",
             CameraCapabilities(manualSensorReported = false).hardwareSummary())
     }
+    @org.junit.Test fun rawMetadataDoesNotAdvertiseAnActiveCaptureControl() {
+        val reported = CameraCapabilities(rawSensorReported = true)
+        org.junit.Assert.assertTrue(reported.hardwareSummary().orEmpty().contains("DNG capture is not enabled"))
+        org.junit.Assert.assertFalse(reported.proControlSummary().contains("RAW"))
+        org.junit.Assert.assertTrue(CameraCapabilities(rawSensorReported = false).hardwareSummary().orEmpty().contains("does not report RAW"))
+        org.junit.Assert.assertNull(CameraCapabilities().hardwareSummary())
+    }
 }

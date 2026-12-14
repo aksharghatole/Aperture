@@ -487,6 +487,8 @@ internal class CameraSession(
             zoomRange = zoomRange,
             manualSensorReported = requestCapabilities?.contains(
                 CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR),
+            rawSensorReported = requestCapabilities?.contains(
+                CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_RAW),
             whiteBalanceModes = awbModes,
             pro = advanced
         ))
