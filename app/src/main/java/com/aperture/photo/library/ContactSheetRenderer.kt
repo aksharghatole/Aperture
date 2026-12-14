@@ -7,11 +7,25 @@ import android.graphics.Paint
 import android.graphics.RectF
 
 internal object ContactSheetRenderer {
-    fun render(roll: VirtualFilmRoll, preview: (String) -> Bitmap?): Bitmap {
-        val cell = 480
-        val pitch = 504
+    private fun availableBudget(): Long {
+        val runtime = Runtime.getRuntime()
+        return (runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()).coerceAtLeast(0L) / 2
+    }
+
+    internal fun tileSize(capacity: Int, budgetBytes: Long): Int {
+        require(capacity in listOf(12, 24, 36))
+        return listOf(480, 360, 240, 160).firstOrNull { cell ->
+            val width = 3L * (cell + 24) + 24
+            val height = 96L + capacity / 3 * (cell + 48)
+            width * height * 4 + 4L * 1024 * 1024 <= budgetBytes
+        } ?: throw IllegalStateException("Not enough memory for contact sheet")
+    }
+
+    fun render(roll: VirtualFilmRoll, budgetBytes: Long = availableBudget(), preview: (String) -> Bitmap?): Bitmap {
+        val cell = tileSize(roll.capacity, budgetBytes)
+        val pitch = cell + 24
         val header = 96
-        val rowHeight = 528
+        val rowHeight = cell + 48
         val output = Bitmap.createBitmap(3 * pitch + 24, header + (roll.capacity / 3) * rowHeight, Bitmap.Config.ARGB_8888)
         try {
             val canvas = Canvas(output)
