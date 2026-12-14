@@ -17,6 +17,11 @@ internal enum class ExposureSuggestion(val text: String) {
 
 internal object SmartExposure {
     fun classify(scene: Scene, mode: ShootingMode): ExposureSuggestion {
+        // Reject invalid or nearly black evidence before recommending exposure changes.
+        if (scene.brightness !in 8..255 ||
+            scene.shadowFraction !in 0f..1f || scene.highlightFraction !in 0f..1f ||
+            scene.shadowFraction + scene.highlightFraction > 1.0001f)
+            return ExposureSuggestion.BALANCED
         // Preview luma is an estimate, not RAW clipping or an understanding of the subject.
         if (scene.shadowFraction >= .35f && scene.highlightFraction >= .18f)
             return ExposureSuggestion.MIXED

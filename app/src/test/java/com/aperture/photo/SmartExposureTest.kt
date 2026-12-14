@@ -59,4 +59,18 @@ class SmartExposureTest {
         assertNull(SmartExposure.target(ExposureSuggestion.BALANCED, ev.copy(index = boost), automatic = true))
         assertNull(SmartExposure.target(ExposureSuggestion.DARK, ev.copy(maxIndex = 0), automatic = true))
     }
+    @Test fun invalidOrObstructedPreviewCannotTriggerExposureCorrection() {
+        for (scene in listOf(dark.copy(brightness = 3), dark.copy(brightness = -1),
+            bright.copy(brightness = 256), dark.copy(shadowFraction = Float.NaN),
+            bright.copy(highlightFraction = Float.POSITIVE_INFINITY),
+            dark.copy(shadowFraction = .9f, highlightFraction = .5f))) {
+            for (mode in listOf(ShootingMode.STREET, ShootingMode.NIGHT)) {
+                val suggestion = SmartExposure.classify(scene, mode)
+                assertEquals(ExposureSuggestion.BALANCED, suggestion)
+                assertNull(SmartExposure.target(suggestion, ev, automatic = true))
+            }
+        }
+        assertEquals(ExposureSuggestion.DARK,
+            SmartExposure.classify(dark.copy(brightness = 8), ShootingMode.STREET))
+    }
 }
