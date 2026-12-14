@@ -53,6 +53,28 @@ internal data class EditorExport(
 /** Retains in-process photo operations across Activity recreation. */
 internal class PhotoOperations(application: Application) : AndroidViewModel(application) {
     val library = PhotoLibrary(application)
+    private val rollManager = com.aperture.photo.library.VirtualFilmRollManager(
+        com.aperture.photo.library.VirtualFilmRollStore(File(application.filesDir, "virtual-rolls.json")))
+    var activeFilmRoll by mutableStateOf(runCatching { rollManager.active() }.getOrNull())
+        private set
+    var rollMessage by mutableStateOf<String?>(null)
+        private set
+
+    fun startFilmRoll(name: String, film: Film, capacity: Int) {
+        if (busy) return
+        runCatching { rollManager.start(name, film, capacity) }
+            .onSuccess { activeFilmRoll = it; rollMessage = null }
+            .onFailure { rollMessage = "Could not start film roll" }
+    }
+
+    fun finishFilmRoll() {
+        if (busy) return
+        val roll = activeFilmRoll ?: return
+        runCatching { rollManager.finish(roll.id) }
+            .onSuccess { activeFilmRoll = null; rollMessage = null }
+            .onFailure { rollMessage = "Could not finish film roll" }
+    }
+
     var libraryRevision by mutableIntStateOf(0)
         private set
     var captureBusy by mutableStateOf(false)
@@ -176,6 +198,8 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
 
     fun capture(film: Film, autoEdit: Boolean = false, request: (File, (Boolean) -> Unit) -> Unit) {
         if (busy) return
+        val captureRoll = activeFilmRoll
+        val captureFilm = captureRoll?.film ?: film
         val pending = try {
             library.beginCapture()
         } catch (_: Exception) {
@@ -200,11 +224,17 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
                 captureBusy = false
                 return
             }
-            val photo = runCatching { library.commitCapture(pending, film) }.getOrNull()
+            val photo = runCatching { library.commitCapture(pending, captureFilm) }.getOrNull()
             if (photo == null) {
                 captureMessage = "Could not save the photo"
                 captureBusy = false
-            } else if (!autoEdit) {
+            } else {
+                if (captureRoll != null) {
+                    runCatching { rollManager.record(captureRoll.id, photo.file.name) }
+                        .onSuccess { activeFilmRoll = it.takeIf { r -> r.canCapture }; rollMessage = if (it.canCapture) null else "Film roll complete" }
+                        .onFailure { rollMessage = "Photo saved, but roll frame could not be recorded" }
+                }
+                if (!autoEdit) {
                 publish(photo, CaptureOutcome.SAVED)
             } else {
                 captureMessage = "Auto editing photo…"
@@ -221,6 +251,7 @@ internal class PhotoOperations(application: Application) : AndroidViewModel(appl
                     }
                 }
             }
+        }
         }
         try {
             request(pending, ::complete)
