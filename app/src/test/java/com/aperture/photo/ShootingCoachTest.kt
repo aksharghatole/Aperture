@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ShootingCoachTest {
     private val eyes = FocusRegion(.4f, .33f)
-    private val scene = Scene(42, .8f, .01f, null, portraitEyes = eyes)
+    private val scene = Scene(42, .8f, .01f, null, portraitEyes = eyes, portraitConfidence = .8f)
     private val reading = SceneReading(scene, 1000L)
 
     @Test fun eachModeHasDistinctPracticalLessonWithoutAnalysis() {
@@ -25,6 +25,18 @@ class ShootingCoachTest {
         assertEquals(marker.center, ShootingCoach.advise(ShootingMode.PORTRAIT, reading, 1100, marker).focus?.point)
         assertNull(ShootingCoach.advise(ShootingMode.PORTRAIT, reading, 1800, null).focus)
         assertNull(ShootingCoach.advise(ShootingMode.PORTRAIT, reading, 900, null).liveTip)
+    }
+
+    @Test fun eyeCoachingRequiresConfidentPortraitEvidenceButManualMarkerStillWorks() {
+        for (confidence in listOf(null, .64f, Float.NaN, Float.POSITIVE_INFINITY, 1.1f)) {
+            val uncertain = SceneReading(scene.copy(portraitConfidence = confidence), 1000L)
+            assertNull(ShootingCoach.advise(ShootingMode.PORTRAIT, uncertain, 1100, null).focus)
+            val marker = ManualSubject(FocusRegion(.7f, .5f))
+            assertEquals(marker.center,
+                ShootingCoach.advise(ShootingMode.PORTRAIT, uncertain, 1100, marker).focus?.point)
+        }
+        val threshold = SceneReading(scene.copy(portraitConfidence = .65f), 1000L)
+        assertEquals(eyes, ShootingCoach.advise(ShootingMode.PORTRAIT, threshold, 1100, null).focus?.point)
     }
 
     @Test fun timerIsOnlySuggestedForNightOrDimMacro() {
