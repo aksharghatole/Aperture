@@ -35,6 +35,13 @@ internal object SmartExposure {
     /** Preserve native AE when a brightness boost could worsen motion blur. */
     fun classifyAutomatic(scene: Scene, mode: ShootingMode): ExposureSuggestion {
         val suggestion = classify(scene, mode)
+        // A confidently detected, persistently dark portrait region is a reason
+        // not to darken the entire frame solely to protect background highlights.
+        val backlitPortrait = mode == ShootingMode.PORTRAIT && scene.portraitGroup == null &&
+            scene.portraitEyes != null &&
+            scene.portraitConfidence?.let { it in PortraitFraming.MinSingleConfidence..1f } == true &&
+            scene.subjectLight?.possibleBacklight == true
+        if (backlitPortrait && suggestion == ExposureSuggestion.BRIGHT) return ExposureSuggestion.MIXED
         val moving = scene.previewMotion?.let { it.substantialChange && it.consecutiveChanges >= 3 } == true
         return if (moving && suggestion == ExposureSuggestion.DARK) ExposureSuggestion.BALANCED else suggestion
     }
