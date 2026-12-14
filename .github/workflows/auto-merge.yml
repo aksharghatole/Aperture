@@ -1,0 +1,43 @@
+name: Safe auto-merge
+on:
+  workflow_run:
+    workflows: [Android, Android device tests]
+    types: [completed]
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+concurrency:
+  group: safe-auto-merge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      TRUSTED_AUTHOR: aksharghatole
+    steps:
+      - name: Verify current PR and both Android workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never check out or execute PR code in this privileged workflow.
+          protected=$(gh api "repos/$GH_REPO/branches/main" --jq '.protected')
+          if [[ "$protected" != true ]]; then
+            echo "::warning::Configure main branch protection before unattended merging."
+            exit 0
+          fi
+          prs=$(gh pr list --base main --state open --limit 100 --json number,headRefOid,isDraft,isCrossRepository,author)
+          number=$(jq -r --arg sha "$HEAD_SHA" --arg author "$TRUSTED_AUTHOR" '[.[] | select(.headRefOid == $sha and .isDraft == false and .isCrossRepository == false and .author.login == $author)] | if length == 1 then .[0].number else empty end' <<< "$prs")
+          [[ -n "$number" ]] || exit 0
+          runs=$(gh api --paginate "repos/$GH_REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" | jq -s '[.[].workflow_runs[]]')
+          for name in "Android" "Android device tests"; do
+            if ! jq -e --arg name "$name" '[.[] | select(.name == $name)] | sort_by(.created_at, .id) | last | .status == "completed" and .conclusion == "success"' <<< "$runs" >/dev/null; then
+              echo "Waiting for successful $name"
+              exit 0
+            fi
+          done
+          gh pr merge "$number" --auto --squash --match-head-commit "$HEAD_SHA"
