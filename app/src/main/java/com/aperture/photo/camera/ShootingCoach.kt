@@ -52,6 +52,9 @@ internal object ShootingCoach {
             ?: if (mode == ShootingMode.PORTRAIT && scene != null && scene.portraitGroup == null &&
                 SceneModePolicy.classify(scene) == SceneModeSuggestion.PEOPLE)
                 scene.portraitEyes?.let { FocusSuggestion(it, "Focus / meter near eyes") }
+            else if (mode in setOf(ShootingMode.MACRO, ShootingMode.FOOD) && scene != null &&
+                scene.brightness in 8..255 && scene.previewMotion?.substantialChange != true)
+                scene.focus?.let { FocusSuggestion(it, "Focus / meter on prominent detail") }
             else null
         val validFocus = focus?.takeIf { it.point.x in 0f..1f && it.point.y in 0f..1f }
         val timer = mode == ShootingMode.NIGHT || (mode == ShootingMode.MACRO &&
