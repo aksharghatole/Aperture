@@ -32,6 +32,13 @@ internal object SmartExposure {
         return ExposureSuggestion.BALANCED
     }
 
+    /** Preserve native AE when a brightness boost could worsen motion blur. */
+    fun classifyAutomatic(scene: Scene, mode: ShootingMode): ExposureSuggestion {
+        val suggestion = classify(scene, mode)
+        val moving = scene.previewMotion?.let { it.substantialChange && it.consecutiveChanges >= 3 } == true
+        return if (moving && suggestion == ExposureSuggestion.DARK) ExposureSuggestion.BALANCED else suggestion
+    }
+
     /** One small adjustment, bounded by lens capabilities and a one-EV safety envelope. */
     fun target(suggestion: ExposureSuggestion, exposure: ExposureCompensation?, automatic: Boolean = false): Int? {
         val e = exposure?.takeIf { it.supported && it.stepEv.isFinite() } ?: return null
