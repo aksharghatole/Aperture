@@ -1317,6 +1317,14 @@ internal fun CameraScreen(
                     }) {
                         Text("Reference")
                     }
+                    operations.activeFilmRoll?.let { activeRoll ->
+                        TextButton(enabled = !busy, onClick = {
+                            steadyShot = null
+                            rollDialogOpen = true
+                        }, modifier = Modifier.semantics {
+                            contentDescription = "${activeRoll.name}, ${activeRoll.remaining} of ${activeRoll.capacity} frames remaining, ${activeRoll.film.name}"
+                        }) { Text("${activeRoll.remaining}/${activeRoll.capacity}") }
+                    }
                     Box {
                         TextButton(enabled = !busy, onClick = { moreMenuOpen = true }) { Text("More") }
                         DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
@@ -1336,6 +1344,10 @@ internal fun CameraScreen(
                         }
                     }
                 }
+            }
+            operations.rollMessage?.let { message ->
+                Text(message, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
             }
             if (wideLayout) {
                 Row(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp),
