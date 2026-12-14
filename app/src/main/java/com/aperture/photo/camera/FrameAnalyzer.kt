@@ -72,7 +72,8 @@ internal class FrameAnalyzer(
                 faceTracker.update(portraitDetector.detect(frame, mirrored))
             } else null
             val tracked = scene.copy(focus = detailTracker.update(scene.focus), portraitEyes = portrait?.eyes,
-                portraitGroup = portrait?.group, portraitConfidence = portrait?.confidence)
+                portraitGroup = portrait?.group, portraitConfidence = portrait?.confidence,
+                subjectLight = portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) })
             onScene(mode, assist, portraitDetection, SceneReading(tracked, now))
         } catch (_: RuntimeException) {
             invalidate(mode, assist, portraitDetection)
