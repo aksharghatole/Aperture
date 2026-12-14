@@ -38,6 +38,8 @@ class FilmRollBackupTest {
             assertTrue(destination.rolls().last().closed)
             assertEquals(listOf("frame_CLEAN.photo"), destination.rolls().last().photoIds)
             assertEquals(0, destination.restoreMetadata(requireNotNull(result.rollMetadata)))
+            assertEquals(active, destination.active())
+            assertEquals(1, destination.rolls().count { it.id == roll.id })
         } finally { root.deleteRecursively() }
     }
 
