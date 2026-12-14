@@ -54,4 +54,15 @@ class CameraCapabilitiesTest {
         org.junit.Assert.assertTrue(CameraCapabilities(rawSensorReported = false).hardwareSummary().orEmpty().contains("does not report RAW"))
         org.junit.Assert.assertNull(CameraCapabilities().hardwareSummary())
     }
+    @Test fun rawSizesArePositiveUniqueAndOrdered() {
+        val large = com.aperture.photo.camera.RawOutputSize(4000, 3000)
+        val small = com.aperture.photo.camera.RawOutputSize(2000, 1500)
+        val sizes = com.aperture.photo.camera.normalizeRawSizes(listOf(small, large, small,
+            com.aperture.photo.camera.RawOutputSize(0, 100)))
+        assertEquals(listOf(large, small), sizes)
+        val summary = CameraCapabilities(rawSensorReported = true, rawOutputSizes = sizes).hardwareSummary().orEmpty()
+        org.junit.Assert.assertTrue(summary.contains("4000×3000, 2000×1500"))
+        org.junit.Assert.assertFalse(CameraCapabilities(rawSensorReported = false, rawOutputSizes = sizes)
+            .hardwareSummary().orEmpty().contains("4000"))
+    }
 }

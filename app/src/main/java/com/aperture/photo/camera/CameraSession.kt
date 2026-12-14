@@ -489,6 +489,14 @@ internal class CameraSession(
                 CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR),
             rawSensorReported = requestCapabilities?.contains(
                 CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_RAW),
+            rawOutputSizes = if (requestCapabilities?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true) {
+                runCatching {
+                    normalizeRawSizes(camera2Info?.getCameraCharacteristic(
+                        CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                        ?.getOutputSizes(android.graphics.ImageFormat.RAW_SENSOR)
+                        ?.map { RawOutputSize(it.width, it.height) }.orEmpty())
+                }.getOrDefault(emptyList())
+            } else emptyList(),
             whiteBalanceModes = awbModes,
             pro = advanced
         ))
