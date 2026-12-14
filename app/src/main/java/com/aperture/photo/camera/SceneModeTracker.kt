@@ -14,7 +14,8 @@ internal object SceneModePolicy {
             scene.portraitConfidence?.let { it.isFinite() && it in portraitThreshold..1f } == true) {
             return SceneModeSuggestion.PEOPLE
         }
-        if (scene.brightness in 0..55 && scene.shadowFraction in .65f..1f &&
+        // Near-black frames may indicate an obstructed lens, not a night scene.
+        if (scene.brightness in 8..55 && scene.shadowFraction in .65f..1f &&
             scene.highlightFraction in 0f..0.12f)
             return SceneModeSuggestion.DIM
         return null
@@ -28,12 +29,12 @@ internal class SceneModeTracker {
     fun clear() { lastAt = null; previous = null; count = 0 }
 
     fun update(reading: SceneReading?, now: Long): SceneModeSuggestion? {
-        observe(reading, now, automatic = false)
+        observe(reading, now)
         return previous.takeIf { count >= 3 }
     }
 
     fun automaticMode(reading: SceneReading?, now: Long): ShootingMode? {
-        observe(reading, now, automatic = true)
+        observe(reading, now)
         return when {
             previous != null && count >= 4 -> previous?.mode
             previous == null && count >= 5 -> ShootingMode.STREET
@@ -41,7 +42,7 @@ internal class SceneModeTracker {
         }
     }
 
-    private fun observe(reading: SceneReading?, now: Long, automatic: Boolean) {
+    private fun observe(reading: SceneReading?, now: Long) {
         val fresh = SceneReading.accept(reading, now)
         if (fresh == null) {
             clear()
@@ -51,10 +52,7 @@ internal class SceneModeTracker {
         if (last != null && (fresh.sampledAtMillis < last ||
                 fresh.sampledAtMillis - last >= SceneReading.MaxAgeMillis)) clear()
         if (lastAt == fresh.sampledAtMillis) return
-        val next = SceneModePolicy.classify(fresh.scene)?.takeUnless {
-            // An almost black preview can be an obstructed lens; keep general framing in Auto.
-            automatic && it == SceneModeSuggestion.DIM && fresh.scene.brightness < 8
-        }
+        val next = SceneModePolicy.classify(fresh.scene)
         count = if (next == previous) (count + 1).coerceAtMost(5) else 1
         previous = next
         lastAt = fresh.sampledAtMillis
