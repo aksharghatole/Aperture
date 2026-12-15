@@ -32,4 +32,14 @@ class PortraitAutoExposureTest {
                 backlit.copy(portraitConfidence = confidence), ShootingMode.PORTRAIT))
         }
     }
+
+    @Test fun protectedPortraitDoesNotRequestGlobalExposureAdjustment() {
+        val suggestion = SmartExposure.classifyAutomatic(backlit, ShootingMode.PORTRAIT)
+        for (index in -3..3) {
+            val exposure = ExposureCompensation(index, -6, 6, 1f / 3f)
+            assertNull(SmartExposure.target(suggestion, exposure, automatic = true))
+        }
+        val guided = SmartExposure.classify(backlit, ShootingMode.PORTRAIT)
+        assertEquals(-2, SmartExposure.target(guided, ExposureCompensation(0, -6, 6, 1f / 3f)))
+    }
 }
