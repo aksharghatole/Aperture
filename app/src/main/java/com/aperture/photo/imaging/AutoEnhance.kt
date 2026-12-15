@@ -19,14 +19,21 @@ internal data class EnhancePlan(val exposure: Float = 0f, val contrast: Float = 
 
 /** Mild tonal suggestions, not a restoration of clipped data or an aesthetic score. */
 internal object AutoEnhance {
-    fun editCapturedPhoto(base: Recipe, review: PhotoReview?): Recipe {
+    fun editCapturedPhoto(base: Recipe, review: PhotoReview?, captureIso: Int? = null): Recipe {
         val plan = propose(review, sourceReview = null)
-        // A broad tonal range in a predominantly dark or bright image can be
-        // intentional (silhouette, night, high-key). Avoid global exposure shifts.
+        // ISO is a risk proxy, not a measurement of image noise.
+        val liftScale = when {
+            captureIso == null || captureIso <= 0 -> 1f
+            captureIso >= 3200 -> .25f
+            captureIso >= 1600 -> .5f
+            else -> 1f
+        }
         val preserveMood = review != null && review.tonalSpan >= 120 &&
             (review.meanLuma <= 75 || review.meanLuma >= 185)
-        return (if (preserveMood) plan.copy(exposure = 0f) else plan)
-            .apply(base, strength = .75f)
+        return plan.copy(
+            exposure = if (preserveMood) 0f else if (plan.exposure > 0f) plan.exposure * liftScale else plan.exposure,
+            shadows = plan.shadows * liftScale
+        ).apply(base, strength = .75f)
     }
 
     fun propose(review: PhotoReview?, sourceReview: PhotoReview? = review): EnhancePlan {
@@ -34,14 +41,19 @@ internal object AutoEnhance {
         // An almost completely clipped frame has too little evidence for a useful correction.
         if (r.nearBlackPercent >= 90 || r.nearWhitePercent >= 90) return EnhancePlan()
         val exposure = when {
-            r.meanLuma <= 75 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 -> .25f
+            r.meanLuma <= 75 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 && r.colorHighlightPercent < 5 -> .25f
             r.meanLuma >= 185 && r.nearBlackPercent <= 2 -> -.20f
             else -> 0f
         }
-        val shadows = if (r.nearBlackPercent >= 8) .22f else 0f
+        val shadows = when {
+            r.recoverableShadowPercent == null -> if (r.nearBlackPercent >= 8) .22f else 0f
+            r.recoverableShadowPercent >= 15 -> .22f
+            r.recoverableShadowPercent >= 5 -> .10f
+            else -> 0f
+        }
         val highlights = if (r.nearWhitePercent >= 8 || r.channelClippingPercent >= 20) -.18f else 0f
         val contrast = if (r.tonalSpan in 16..65 && r.meanLuma in 80..175 &&
-            r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5) .08f else 0f
+            r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 && r.colorHighlightPercent < 5) .08f else 0f
         val warmth = sourceReview?.neutralWarmthCorrection ?: 0f
         val tint = sourceReview?.neutralTintCorrection ?: 0f
         return EnhancePlan(exposure, contrast, shadows, highlights, warmth, tint)
