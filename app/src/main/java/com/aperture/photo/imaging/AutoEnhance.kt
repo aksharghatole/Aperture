@@ -28,8 +28,10 @@ internal object AutoEnhance {
             captureIso >= 1600 -> .5f
             else -> 1f
         }
+        val preserveMood = review != null && review.tonalSpan >= 120 &&
+            (review.meanLuma <= 75 || review.meanLuma >= 185)
         return plan.copy(
-            exposure = if (plan.exposure > 0f) plan.exposure * liftScale else plan.exposure,
+            exposure = if (preserveMood) 0f else if (plan.exposure > 0f) plan.exposure * liftScale else plan.exposure,
             shadows = plan.shadows * liftScale
         ).apply(base, strength = .75f)
     }
