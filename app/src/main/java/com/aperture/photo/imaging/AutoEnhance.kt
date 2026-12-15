@@ -41,19 +41,14 @@ internal object AutoEnhance {
         // An almost completely clipped frame has too little evidence for a useful correction.
         if (r.nearBlackPercent >= 90 || r.nearWhitePercent >= 90) return EnhancePlan()
         val exposure = when {
-            r.meanLuma <= 75 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 && r.colorHighlightPercent < 5 -> .25f
+            r.meanLuma <= 75 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 -> .25f
             r.meanLuma >= 185 && r.nearBlackPercent <= 2 -> -.20f
             else -> 0f
         }
-        val shadows = when {
-            r.recoverableShadowPercent == null -> if (r.nearBlackPercent >= 8) .22f else 0f
-            r.recoverableShadowPercent >= 15 -> .22f
-            r.recoverableShadowPercent >= 5 -> .10f
-            else -> 0f
-        }
+        val shadows = if (r.nearBlackPercent >= 8) .22f else 0f
         val highlights = if (r.nearWhitePercent >= 8 || r.channelClippingPercent >= 20) -.18f else 0f
         val contrast = if (r.tonalSpan in 16..65 && r.meanLuma in 80..175 &&
-            r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5 && r.colorHighlightPercent < 5) .08f else 0f
+            r.nearBlackPercent <= 2 && r.nearWhitePercent <= 2 && r.channelClippingPercent <= 5) .08f else 0f
         val warmth = sourceReview?.neutralWarmthCorrection ?: 0f
         val tint = sourceReview?.neutralTintCorrection ?: 0f
         return EnhancePlan(exposure, contrast, shadows, highlights, warmth, tint)
