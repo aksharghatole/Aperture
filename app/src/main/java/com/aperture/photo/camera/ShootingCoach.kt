@@ -43,6 +43,9 @@ internal object ShootingCoach {
             if (suggestion == ExposureSuggestion.BRIGHT &&
                 SmartExposure.classifyAutomatic(it, mode) == ExposureSuggestion.MIXED)
                 "Your subject may be backlit. Try turning them toward soft light or tap near the eyes to meter."
+            else if (suggestion == ExposureSuggestion.DARK &&
+                SmartExposure.classifyAutomatic(it, mode) == ExposureSuggestion.BALANCED)
+                "Movement in low light may blur the photo. Add light or wait for the subject to become still."
             else when (suggestion) {
                 ExposureSuggestion.MIXED -> "Strong contrast in the preview. Try a different angle or softer light."
                 ExposureSuggestion.DARK -> "The preview is dark. Add light or steady the phone for still subjects."
