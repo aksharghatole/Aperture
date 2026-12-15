@@ -42,6 +42,16 @@ class AutoEnhanceTest {
         assertEquals(0f, AutoEnhance.propose(review(0, 150)).shadows, 0f)
     }
 
+    @Test fun captureEnhancementPreservesBroadRangeDarkAndBrightMood() {
+        val dark = checkNotNull(review(25, 60)).copy(meanLuma = 65, tonalSpan = 150)
+        val bright = checkNotNull(review(180, 220)).copy(meanLuma = 195, tonalSpan = 150)
+        val base = Recipe(Film.CLEAN)
+        assertTrue(AutoEnhance.propose(dark).exposure > 0f)
+        assertTrue(AutoEnhance.propose(bright).exposure < 0f)
+        assertEquals(base.exposure, AutoEnhance.editCapturedPhoto(base, dark).exposure, 0f)
+        assertEquals(base.exposure, AutoEnhance.editCapturedPhoto(base, bright).exposure, 0f)
+    }
+
     @Test fun strengthAndHistoryPreserveOtherEdits() {
         val base = Recipe(film = Film.AMBER, quarterTurns = 1, saturation = .2f,
             grainIntensity = .2f, exposure = 1.9f)
