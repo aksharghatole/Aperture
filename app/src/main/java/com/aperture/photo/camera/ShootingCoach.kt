@@ -39,7 +39,11 @@ internal object ShootingCoach {
                 "Brace the phone or use a tripod; a timer helps for still scenes.")
         }
         val tip = scene?.let {
-            when (SmartExposure.classify(it, mode)) {
+            val suggestion = SmartExposure.classify(it, mode)
+            if (suggestion == ExposureSuggestion.BRIGHT &&
+                SmartExposure.classifyAutomatic(it, mode) == ExposureSuggestion.MIXED)
+                "Your subject may be backlit. Try turning them toward soft light or tap near the eyes to meter."
+            else when (suggestion) {
                 ExposureSuggestion.MIXED -> "Strong contrast in the preview. Try a different angle or softer light."
                 ExposureSuggestion.DARK -> "The preview is dark. Add light or steady the phone for still subjects."
                 ExposureSuggestion.BRIGHT -> "The preview is bright. Check bright areas before capturing."
