@@ -22,4 +22,14 @@ class PortraitAutoExposureTest {
         }
         assertEquals(ExposureSuggestion.BRIGHT, SmartExposure.classifyAutomatic(backlit, ShootingMode.STREET))
     }
+
+    @Test fun portraitConfidenceMustBeWithinSupportedRange() {
+        val threshold = PortraitFraming.MinSingleConfidence
+        assertEquals(ExposureSuggestion.MIXED, SmartExposure.classifyAutomatic(
+            backlit.copy(portraitConfidence = threshold), ShootingMode.PORTRAIT))
+        for (confidence in listOf(threshold - .01f, -1f, 1.01f, Float.POSITIVE_INFINITY)) {
+            assertEquals(ExposureSuggestion.BRIGHT, SmartExposure.classifyAutomatic(
+                backlit.copy(portraitConfidence = confidence), ShootingMode.PORTRAIT))
+        }
+    }
 }
