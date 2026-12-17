@@ -5,6 +5,13 @@ import kotlin.math.abs
 /** Frame change proxy; cannot distinguish camera motion from subject motion. */
 data class PreviewMotion(val meanResidual: Float, val changedFraction: Float, val consecutiveChanges: Int = 0) {
     val substantialChange: Boolean get() = meanResidual >= 12f && changedFraction >= .20f
+
+    /** Conservative shutter gate, not evidence that an individual subject is still.
+     * Both measured signals must be quiet; unknown or invalid readings must not authorize capture.
+     */
+    internal val quietEnoughForCapture: Boolean
+        get() = meanResidual >= 0f && meanResidual < 12f &&
+            changedFraction >= 0f && changedFraction < .20f && consecutiveChanges == 0
 }
 
 internal class PreviewMotionTracker {

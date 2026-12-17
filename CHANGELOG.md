@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prevent the opt-in steady shutter from firing on missing, conflicting, or ambiguous preview-motion evidence. Three fresh, aligned frames must provide quiet measured preview change; this is not a subject-motion diagnosis.
+
 - Add selective HSL color editing, radial and linear local masks, and adjustable light leaks with saved edit history and JPEG rendering.
 - Add virtual film rolls with 12/24/36-frame capacities, capture membership, gallery filtering, numbered contact sheets and memory-aware JPEG export.
 - Include film roll metadata in checksummed library backups, preserving existing rolls and importing restored rolls as archives.
