@@ -6,7 +6,8 @@ import org.junit.Test
 
 class FramingStabilityTrackerTest {
     private val tracker = FramingStabilityTracker(armedAtMillis = 100, mode = ShootingMode.STREET)
-    private val aligned = Scene(120, .1f, .05f, FocusRegion(1f / 3f, 1f / 3f))
+    private val aligned = Scene(120, .1f, .05f, FocusRegion(1f / 3f, 1f / 3f),
+        previewMotion = PreviewMotion(0f, 0f))
 
     private fun sample(scene: Scene = aligned, at: Long, now: Long = at, roll: Float? = 0f) =
         tracker.update(SceneReading(scene, at), roll, now)
@@ -61,6 +62,49 @@ class FramingStabilityTrackerTest {
         assertFalse(sample(at = 1000))
         assertFalse(sample(at = 1200))
         assertTrue(sample(at = 1400))
+    }
+
+    @Test fun missingOrUncertainPreviewMotionCancelsReadyFraming() {
+        val suspect = listOf(
+            null, PreviewMotion(Float.NaN, 0f), PreviewMotion(0f, Float.POSITIVE_INFINITY),
+            PreviewMotion(-1f, 0f), PreviewMotion(0f, -.1f),
+            PreviewMotion(12f, .05f), PreviewMotion(1f, .20f), PreviewMotion(1f, .1f, 1)
+        )
+        for (motion in suspect) {
+            val gate = FramingStabilityTracker(100L, ShootingMode.STREET)
+            for (time in 200L..600L step 200) {
+                assertEquals(time == 600L, gate.update(SceneReading(aligned, time), 0f, time))
+            }
+            val uncertain = aligned.copy(previewMotion = motion)
+            assertFalse(gate.isFreshlyStable(SceneReading(uncertain, 600), 650))
+            assertFalse(gate.update(SceneReading(uncertain, 800), 0f, 800))
+            assertFalse(gate.update(SceneReading(aligned, 1000), 0f, 1000))
+            assertFalse(gate.update(SceneReading(aligned, 1200), 0f, 1200))
+            assertTrue(gate.update(SceneReading(aligned, 1400), 0f, 1400))
+        }
+    }
+
+    @Test fun conflictingTimestampAndOutOfOrderEvidenceResetStability() {
+        assertFalse(sample(at = 200))
+        assertFalse(sample(at = 400))
+        assertTrue(sample(at = 600))
+        val conflict = aligned.copy(focus = FocusRegion(.35f, .35f))
+        assertFalse(tracker.isFreshlyStable(SceneReading(conflict, 600), 650))
+        assertFalse(sample(scene = conflict, at = 600, now = 650))
+        assertFalse(sample(at = 800))
+        assertFalse(sample(at = 1000))
+        assertTrue(sample(at = 1200))
+        assertFalse(sample(at = 1100, now = 1250))
+        assertFalse(sample(at = 1400))
+        assertFalse(sample(at = 1600))
+        assertTrue(sample(at = 1800))
+    }
+
+    @Test fun invalidSubjectCoordinatesCannotAuthorizeCapture() {
+        val invalid = aligned.copy(focus = FocusRegion(Float.NaN, .33f))
+        assertFalse(sample(scene = invalid, at = 200))
+        assertFalse(sample(scene = invalid, at = 400))
+        assertFalse(sample(scene = invalid, at = 600))
     }
 
     @Test fun userSelectedAnchorControlsWhetherFramingIsReady() {

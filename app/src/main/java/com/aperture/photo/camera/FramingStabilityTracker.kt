@@ -8,29 +8,33 @@ internal class FramingStabilityTracker(
     private val mode: ShootingMode,
     private val anchor: CompositionAnchor = CompositionAnchor.AUTO
 ) {
-    private var previousAt: Long? = null
+    private var previousReading: SceneReading? = null
     private var previousSubject: FocusRegion? = null
     private var stableCount = 0
 
     fun clear() {
-        previousAt = null
+        previousReading = null
         previousSubject = null
         stableCount = 0
     }
 
     fun update(reading: SceneReading?, roll: Float?, nowMillis: Long): Boolean {
         val fresh = SceneReading.accept(reading, nowMillis) ?: run { clear(); return false }
-        if (fresh.sampledAtMillis < armedAtMillis) return false
+        if (fresh.sampledAtMillis < armedAtMillis) { clear(); return false }
         if (roll != null && !roll.isFinite()) {
             clear()
             return false
         }
-        val previousTime = previousAt
-        if (previousTime != null && fresh.sampledAtMillis < previousTime) return false
+        val previousTime = previousReading?.sampledAtMillis
+        if (previousTime != null && (fresh.sampledAtMillis < previousTime ||
+                (fresh.sampledAtMillis == previousTime && fresh != previousReading))) {
+            clear()
+            return false
+        }
         if (previousTime != null && fresh.sampledAtMillis - previousTime >= SceneReading.MaxAgeMillis) clear()
 
         val scene = fresh.scene
-        if (scene.previewMotion?.substantialChange == true) {
+        if (scene.previewMotion?.quietEnoughForCapture != true) {
             clear()
             return false
         }
@@ -39,7 +43,7 @@ internal class FramingStabilityTracker(
         } else scene.focus
         val advice = Composition.advice(scene, roll, mode, analysisAvailable = true,
             anchor = anchor, manualSubject = false)
-        if (subject == null || advice.cue != null) {
+        if (subject == null || subject.x !in 0f..1f || subject.y !in 0f..1f || advice.cue != null) {
             clear()
             return false
         }
@@ -49,15 +53,15 @@ internal class FramingStabilityTracker(
         stableCount = if (prior != null && hypot(subject.x - prior.x, subject.y - prior.y) <= MaxSubjectShift) {
             (stableCount + 1).coerceAtMost(RequiredSamples)
         } else 1
-        previousAt = fresh.sampledAtMillis
+        previousReading = fresh
         previousSubject = subject
         return stableCount >= RequiredSamples
     }
 
     fun isFreshlyStable(reading: SceneReading?, nowMillis: Long): Boolean {
         val fresh = SceneReading.accept(reading, nowMillis) ?: return false
-        return fresh.scene.previewMotion?.substantialChange != true &&
-            stableCount >= RequiredSamples && previousAt == fresh.sampledAtMillis
+        return fresh.scene.previewMotion?.quietEnoughForCapture == true &&
+            stableCount >= RequiredSamples && previousReading == fresh
     }
 
     private companion object {

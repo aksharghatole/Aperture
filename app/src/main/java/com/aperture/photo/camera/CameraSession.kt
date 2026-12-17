@@ -765,7 +765,7 @@ internal class CameraSession(
             activeCapabilities?.frameAnalysis != true || shootingMode != mode ||
             view.display?.rotation != boundRotation || currentZoom != zoomRatio ||
             view.previewStreamState.value != PreviewView.StreamState.STREAMING ||
-            reading.scene.previewMotion?.substantialChange == true ||
+            reading.scene.previewMotion?.quietEnoughForCapture != true ||
             !sceneFreshness.isCurrent(reading, now) || !focusFeedback.canAuthorizeCapture(focusRequestId, now)) {
             completed(false)
             return
