@@ -20,6 +20,10 @@ class ExposureCompensationTest {
     fun hidesControlWhenDeviceHasNoCompensationRange() {
         assertFalse(ExposureCompensation(0, 0, 0, .5f).supported)
         assertFalse(ExposureCompensation(0, -3, 3, 0f).supported)
+        assertFalse(ExposureCompensation(0, -3, 3, Float.POSITIVE_INFINITY).supported)
+        assertFalse(ExposureCompensation(0, -3, 3, Float.NaN).supported)
+        assertFalse(ExposureCompensation(4, -3, 3, .5f).supported)
+        assertFalse(ExposureCompensation(-4, -3, 3, .5f).supported)
         assertTrue(ExposureCompensation(0, -3, 3, .5f).supported)
     }
 }
