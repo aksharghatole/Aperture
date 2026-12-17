@@ -64,8 +64,9 @@ internal object ShootingCoach {
                 scene.focus?.let { FocusSuggestion(it, "Focus / meter on prominent detail") }
             else null
         val validFocus = focus?.takeIf { it.point.x in 0f..1f && it.point.y in 0f..1f }
-        val timer = mode == ShootingMode.NIGHT || (mode == ShootingMode.MACRO &&
-            scene != null && scene.brightness <= 85 && scene.shadowFraction >= .4f)
+        val timer = scene?.previewMotion?.substantialChange != true &&
+            (mode == ShootingMode.NIGHT || (mode == ShootingMode.MACRO &&
+                scene != null && scene.brightness <= 85 && scene.shadowFraction >= .4f))
         return ShootingAdvice(lesson, tip, validFocus, timer)
     }
 }
