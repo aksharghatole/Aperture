@@ -42,6 +42,17 @@ class CameraCapabilitiesTest {
             capabilities.hardwareSummary())
     }
 
+    @Test fun invalidZoomRangesAreNotReportedAsAvailable() {
+        val invalid = listOf(CameraZoomRange(0f, 4f), CameraZoomRange(-1f, 4f),
+            CameraZoomRange(2f, 1f), CameraZoomRange(1f, Float.POSITIVE_INFINITY),
+            CameraZoomRange(Float.NaN, 4f))
+        for (range in invalid) {
+            org.junit.Assert.assertFalse(range.supported)
+            org.junit.Assert.assertNull(CameraCapabilities(zoomRange = range).hardwareSummary())
+        }
+        org.junit.Assert.assertTrue(CameraZoomRange(.5f, 4f).supported)
+    }
+
     @Test fun unknownHardwareMetadataDoesNotInventRangesOrModes() {
         assertEquals(null, CameraCapabilities().hardwareSummary())
         assertEquals("Camera2 does not report manual sensor capability.",
