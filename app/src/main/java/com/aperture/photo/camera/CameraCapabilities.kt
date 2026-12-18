@@ -9,7 +9,7 @@ internal data class CameraExposureRange(
 }
 
 internal data class CameraZoomRange(val minRatio: Float, val maxRatio: Float) {
-    val supported: Boolean get() = minRatio.isFinite() && maxRatio.isFinite() && maxRatio > minRatio
+    val supported: Boolean get() = minRatio.isFinite() && maxRatio.isFinite() && minRatio > 0f && maxRatio > minRatio
 }
 
 internal data class RawOutputSize(val width: Int, val height: Int) {
