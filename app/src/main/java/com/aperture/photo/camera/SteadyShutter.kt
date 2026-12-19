@@ -7,6 +7,7 @@ internal class SteadyShutter(private val armedAt: Long) {
     var countdownStartedAt: Long? = null
         private set
     private var finished = false
+    private var lastReadyAt: Long? = null
 
     fun update(now: Long, ready: Boolean): SteadyShutterStep {
         if (finished) return SteadyShutterStep.FINISHED
@@ -20,6 +21,12 @@ internal class SteadyShutter(private val armedAt: Long) {
             finished = true
             return SteadyShutterStep.LOST_EVIDENCE
         }
+        val previousReady = lastReadyAt
+        if (start != null && previousReady != null && (now < previousReady || now - previousReady > MaxEvidenceGapMillis)) {
+            finished = true
+            return SteadyShutterStep.LOST_EVIDENCE
+        }
+        lastReadyAt = now
         if (start == null) {
             countdownStartedAt = now
         } else if (now - start >= CountdownMillis) {
@@ -31,5 +38,6 @@ internal class SteadyShutter(private val armedAt: Long) {
 
     private companion object {
         const val CountdownMillis = 1_000L
+        const val MaxEvidenceGapMillis = 500L
     }
 }
