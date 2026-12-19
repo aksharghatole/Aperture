@@ -593,16 +593,16 @@ internal class CameraSession(
         if (!CameraControlPolicy.allowsZoom(activeCapabilities)) return
         val current = camera ?: return
         val state = current.cameraInfo.zoomState.value ?: return
-        current.cameraControl.setZoomRatio(
-            CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio).clamp(state.zoomRatio * scale)
-        )
+        val target = CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio).request(state.zoomRatio * scale) ?: return
+        current.cameraControl.setZoomRatio(target)
     }
 
     fun setZoomRatio(ratio: Float) {
         if (!CameraControlPolicy.allowsZoom(activeCapabilities)) return
         val current = camera ?: return
         val state = current.cameraInfo.zoomState.value ?: return
-        current.cameraControl.setZoomRatio(CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio).clamp(ratio))
+        val target = CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio).request(ratio) ?: return
+        current.cameraControl.setZoomRatio(target)
     }
 
     fun focus(x: Float, y: Float) {
