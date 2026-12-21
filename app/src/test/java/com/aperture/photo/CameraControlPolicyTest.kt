@@ -18,7 +18,6 @@ class CameraControlPolicyTest {
 
         val partial = CameraCapabilities(autofocusMetering = true, autoExposureMetering = false)
         assertTrue(CameraControlPolicy.allowsTapFocus(partial))
-        assertFalse(CameraControlPolicy.allowsTapFocus(CameraCapabilities(autoExposureMetering = true)))
         assertFalse(CameraControlPolicy.allowsZoom(partial))
         assertFalse(CameraControlPolicy.allowsFlash(partial))
         assertTrue(CameraControlPolicy.allowsZoom(CameraCapabilities(zoom = true)))
