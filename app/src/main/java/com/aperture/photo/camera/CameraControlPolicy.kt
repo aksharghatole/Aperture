@@ -23,9 +23,15 @@ internal object CameraControlPolicy {
         mode: CameraOperatingMode,
         exposureCompensationSupported: Boolean,
         autoCorrectionArmed: Boolean,
-        source: ExposureRequestSource
+        source: ExposureRequestSource,
+        proExposureOverrideActive: Boolean = false,
+        proRequestPending: Boolean = false
     ): Boolean {
         if (!exposureCompensationSupported) return false
+        // Do not race a new compensation request against manual ISO/shutter or
+        // a pending Pro reset. A lens rebind is the one unconditional reset path.
+        if (source != ExposureRequestSource.LENS_REBIND_RESET &&
+            (proExposureOverrideActive || proRequestPending)) return false
         return when (source) {
             ExposureRequestSource.AUTO_EVIDENCE ->
                 mode == CameraOperatingMode.INTELLIGENT_AUTO && autoCorrectionArmed
