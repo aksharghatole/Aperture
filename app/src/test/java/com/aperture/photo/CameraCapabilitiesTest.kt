@@ -59,7 +59,9 @@ class CameraCapabilitiesTest {
             CameraExposureRange(2, 1, 1f),
             CameraExposureRange(-6, 6, 0f),
             CameraExposureRange(-6, 6, Float.NaN),
-            CameraExposureRange(-6, 6, Float.POSITIVE_INFINITY)
+            CameraExposureRange(-6, 6, Float.POSITIVE_INFINITY),
+            CameraExposureRange(Int.MIN_VALUE, 1, Float.MAX_VALUE),
+            CameraExposureRange(-1, Int.MAX_VALUE, Float.MAX_VALUE)
         )
         for (range in invalid) {
             org.junit.Assert.assertFalse(range.supported)
