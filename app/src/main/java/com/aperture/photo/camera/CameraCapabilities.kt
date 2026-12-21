@@ -5,7 +5,10 @@ internal data class CameraExposureRange(
     val maxIndex: Int,
     val stepEv: Float
 ) {
-    val supported: Boolean get() = minIndex < maxIndex && stepEv > 0f && stepEv.isFinite()
+    val minEv: Float get() = minIndex * stepEv
+    val maxEv: Float get() = maxIndex * stepEv
+    val supported: Boolean get() =
+        minIndex < maxIndex && stepEv > 0f && stepEv.isFinite() && minEv.isFinite() && maxEv.isFinite()
 }
 
 internal data class CameraZoomRange(val minRatio: Float, val maxRatio: Float) {
@@ -53,7 +56,7 @@ internal data class CameraCapabilities(
     /** Details distinguish hardware metadata from controls Aperture currently applies. */
     fun hardwareSummary(): String? = buildList {
         exposureRange?.takeIf { it.supported }?.let {
-            add("Exposure range: ${"%.1f".format(it.minIndex * it.stepEv)} to ${"%.1f".format(it.maxIndex * it.stepEv)} EV")
+            add("Exposure range: ${"%.1f".format(it.minEv)} to ${"%.1f".format(it.maxEv)} EV")
         }
         zoomRange?.takeIf { it.supported }?.let {
             add("Zoom range: ${"%.1f".format(it.minRatio)}–${"%.1f".format(it.maxRatio)}×")
