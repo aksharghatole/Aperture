@@ -11,11 +11,14 @@ import org.junit.Test
 class CameraControlPolicyTest {
     @Test fun capabilityGatesRejectUnknownAndPartialHardwareSupport() {
         assertFalse(CameraControlPolicy.allowsTapFocus(null))
+        // AE metering alone can meter a region but cannot focus the lens.
+        assertFalse(CameraControlPolicy.allowsTapFocus(CameraCapabilities(autoExposureMetering = true)))
         assertFalse(CameraControlPolicy.allowsZoom(null))
         assertFalse(CameraControlPolicy.allowsFlash(null))
 
         val partial = CameraCapabilities(autofocusMetering = true, autoExposureMetering = false)
         assertTrue(CameraControlPolicy.allowsTapFocus(partial))
+        assertFalse(CameraControlPolicy.allowsTapFocus(CameraCapabilities(autoExposureMetering = true)))
         assertFalse(CameraControlPolicy.allowsZoom(partial))
         assertFalse(CameraControlPolicy.allowsFlash(partial))
         assertTrue(CameraControlPolicy.allowsZoom(CameraCapabilities(zoom = true)))
