@@ -53,6 +53,21 @@ class CameraCapabilitiesTest {
         org.junit.Assert.assertTrue(CameraZoomRange(.5f, 4f).supported)
     }
 
+    @Test fun invalidExposureRangesAreNotReportedAsAvailable() {
+        val invalid = listOf(
+            CameraExposureRange(0, 0, 1f),
+            CameraExposureRange(2, 1, 1f),
+            CameraExposureRange(-6, 6, 0f),
+            CameraExposureRange(-6, 6, Float.NaN),
+            CameraExposureRange(-6, 6, Float.POSITIVE_INFINITY)
+        )
+        for (range in invalid) {
+            org.junit.Assert.assertFalse(range.supported)
+            org.junit.Assert.assertNull(CameraCapabilities(exposureRange = range).hardwareSummary())
+        }
+        org.junit.Assert.assertTrue(CameraExposureRange(-6, 6, 1f / 3f).supported)
+    }
+
     @Test fun unknownHardwareMetadataDoesNotInventRangesOrModes() {
         assertEquals(null, CameraCapabilities().hardwareSummary())
         assertEquals("Camera2 does not report manual sensor capability.",
