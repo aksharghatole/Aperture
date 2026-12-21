@@ -42,8 +42,6 @@ class SteadyShutterTest {
         assertEquals(SteadyShutterStep.TIMED_OUT, shutter.update(10_100L, ready = true))
         assertEquals(SteadyShutterStep.FINISHED, shutter.update(10_101L, ready = true))
     }
-}
-
 
     @Test fun evidenceGapAtTheLimitRemainsValid() {
         val shutter = SteadyShutter(100L)
@@ -59,3 +57,4 @@ class SteadyShutterTest {
         assertEquals(SteadyShutterStep.LOST_EVIDENCE, shutter.update(1_501L, ready = true))
         assertEquals(SteadyShutterStep.FINISHED, shutter.update(1_600L, ready = true))
     }
+}
