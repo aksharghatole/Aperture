@@ -46,9 +46,9 @@ class SteadyShutterTest {
     @Test fun evidenceGapAtTheLimitRemainsValid() {
         val shutter = SteadyShutter(100L)
         assertEquals(SteadyShutterStep.COUNTDOWN, shutter.update(1_000L, ready = true))
-        assertEquals(SteadyShutterStep.COUNTDOWN, shutter.update(1_500L, ready = true))
-        assertEquals(SteadyShutterStep.COUNTDOWN, shutter.update(2_000L, ready = true))
-        assertEquals(SteadyShutterStep.CAPTURE, shutter.update(2_500L, ready = true))
+        assertEquals(SteadyShutterStep.COUNTDOWN, shutter.update(1_400L, ready = true))
+        assertEquals(SteadyShutterStep.COUNTDOWN, shutter.update(1_900L, ready = true))
+        assertEquals(SteadyShutterStep.CAPTURE, shutter.update(2_000L, ready = true))
     }
 
     @Test fun evidenceGapBeyondTheLimitCancelsTheOneShot() {
