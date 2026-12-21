@@ -31,4 +31,11 @@ class CameraZoomTest {
         assertEquals(listOf(1f, 2f), CameraZoom(1f, 1f, 2.4f).presets())
         assertEquals(listOf(2f, 3f), CameraZoom(2f, 1.5f, 3.5f).presets())
     }
+
+    @Test
+    fun hidesPresetsWhenLiveZoomStateIsInvalid() {
+        assertEquals(emptyList<Float>(), CameraZoom(Float.NaN, 1f, 4f).presets())
+        assertEquals(emptyList<Float>(), CameraZoom(5f, 1f, 4f).presets())
+        assertEquals(emptyList<Float>(), CameraZoom(2f, 4f, 1f).presets())
+    }
 }
