@@ -560,8 +560,14 @@ internal class CameraSession(
             range.lower < range.upper && it.exposureCompensationStep.toFloat().let { step -> step > 0f && step.isFinite() }
         } == true
         if (closed || current == null || state == null ||
-            (source == ExposureRequestSource.PRO_CONTROL && (proControls.state.updating || proControls.state.settings.exposure != null)) ||
-            !CameraControlPolicy.allowsExposureChange(operatingMode, supported, autoCorrectionArmed, source)) {
+            !CameraControlPolicy.allowsExposureChange(
+                operatingMode,
+                supported,
+                autoCorrectionArmed,
+                source,
+                proExposureOverrideActive = proControls.state.settings.exposure != null,
+                proRequestPending = proControls.state.updating
+            )) {
             completed(false)
             return
         }

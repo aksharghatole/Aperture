@@ -55,12 +55,39 @@ class CameraControlPolicyTest {
             ExposureRequestSource.RESET_FOR_INTELLIGENT_AUTO))
     }
 
-    @Test fun supportedLensRebindResetIsAllowedInEveryMode() {
+    @Test fun manualExposureOverrideBlocksCompensationUntilAutomaticResetCompletes() {
+        assertFalse(allows(CameraOperatingMode.INTELLIGENT_AUTO,
+            ExposureRequestSource.AUTO_EVIDENCE, armed = true, proExposureOverrideActive = true))
+        assertFalse(allows(CameraOperatingMode.GUIDED,
+            ExposureRequestSource.GUIDED_CONFIRMATION, proExposureOverrideActive = true))
+        assertFalse(allows(CameraOperatingMode.PRO,
+            ExposureRequestSource.PRO_CONTROL, proExposureOverrideActive = true))
+        assertTrue(allows(CameraOperatingMode.INTELLIGENT_AUTO,
+            ExposureRequestSource.AUTO_EVIDENCE, armed = true))
+    }
+
+    @Test fun pendingProRequestBlocksCompensationUntilItsReadbackCompletes() {
         for (mode in CameraOperatingMode.entries) {
-            assertTrue(allows(mode, ExposureRequestSource.LENS_REBIND_RESET))
+            for (source in ExposureRequestSource.entries.filter { it != ExposureRequestSource.LENS_REBIND_RESET }) {
+                assertFalse(allows(mode, source, armed = true, proRequestPending = true))
+            }
         }
     }
 
-    private fun allows(mode: CameraOperatingMode, source: ExposureRequestSource, armed: Boolean = false) =
-        CameraControlPolicy.allowsExposureChange(mode, true, armed, source)
+    @Test fun supportedLensRebindResetIsAllowedInEveryModeEvenDuringProReset() {
+        for (mode in CameraOperatingMode.entries) {
+            assertTrue(allows(mode, ExposureRequestSource.LENS_REBIND_RESET,
+                proExposureOverrideActive = true, proRequestPending = true))
+        }
+    }
+
+    private fun allows(
+        mode: CameraOperatingMode,
+        source: ExposureRequestSource,
+        armed: Boolean = false,
+        proExposureOverrideActive: Boolean = false,
+        proRequestPending: Boolean = false
+    ) = CameraControlPolicy.allowsExposureChange(
+        mode, true, armed, source, proExposureOverrideActive, proRequestPending
+    )
 }
