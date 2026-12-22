@@ -574,7 +574,12 @@ internal class CameraSession(
         val range = state.exposureCompensationRange
         val target = index.coerceIn(range.lower, range.upper)
         val generation = ++exposureRequestGeneration
-        val future = current.cameraControl.setExposureCompensationIndex(target)
+        val future = try {
+            current.cameraControl.setExposureCompensationIndex(target)
+        } catch (_: Exception) {
+            completed(false)
+            return
+        }
         future.addListener({
             val success = runCatching { future.get() == target }.getOrDefault(false)
             val currentRequest = generation == exposureRequestGeneration && camera === current &&
