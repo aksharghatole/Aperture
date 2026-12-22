@@ -42,6 +42,26 @@ class CameraCapabilitiesTest {
             capabilities.hardwareSummary())
     }
 
+    @Test fun delayedZoomStatePromotesTheBoundLensCapabilityWithoutChangingOtherEvidence() {
+        val initial = CameraCapabilities(frameAnalysis = true, autofocusMetering = true)
+        val refreshed = initial.withObservedZoomRange(CameraZoomRange(1f, 6f))
+
+        assertTrue(refreshed.zoom)
+        assertEquals(CameraZoomRange(1f, 6f), refreshed.zoomRange)
+        assertTrue(refreshed.frameAnalysis)
+        assertTrue(refreshed.autofocusMetering)
+        assertFalse(initial.zoom)
+        assertEquals(null, initial.zoomRange)
+    }
+
+    @Test fun invalidObservedZoomStateKeepsZoomUnavailable() {
+        val initial = CameraCapabilities(zoom = true, zoomRange = CameraZoomRange(1f, 4f))
+        val refreshed = initial.withObservedZoomRange(CameraZoomRange(1f, 1f))
+
+        assertFalse(refreshed.zoom)
+        assertEquals(CameraZoomRange(1f, 1f), refreshed.zoomRange)
+    }
+
     @Test fun invalidZoomRangesAreNotReportedAsAvailable() {
         val invalid = listOf(CameraZoomRange(0f, 4f), CameraZoomRange(-1f, 4f),
             CameraZoomRange(2f, 1f), CameraZoomRange(1f, Float.POSITIVE_INFINITY),
