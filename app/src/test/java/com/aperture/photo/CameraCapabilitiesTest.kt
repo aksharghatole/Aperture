@@ -4,6 +4,8 @@ import com.aperture.photo.camera.CameraCapabilities
 import com.aperture.photo.camera.CameraExposureRange
 import com.aperture.photo.camera.CameraZoomRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraCapabilitiesTest {
@@ -40,6 +42,26 @@ class CameraCapabilitiesTest {
             "Manual ISO and shutter request ranges are unavailable for this lens. · " +
             "Camera2 white-balance modes: auto, daylight.",
             capabilities.hardwareSummary())
+    }
+
+    @Test fun delayedZoomStatePromotesTheBoundLensCapabilityWithoutChangingOtherEvidence() {
+        val initial = CameraCapabilities(frameAnalysis = true, autofocusMetering = true)
+        val refreshed = initial.withObservedZoomRange(CameraZoomRange(1f, 6f))
+
+        assertTrue(refreshed.zoom)
+        assertEquals(CameraZoomRange(1f, 6f), refreshed.zoomRange)
+        assertTrue(refreshed.frameAnalysis)
+        assertTrue(refreshed.autofocusMetering)
+        assertFalse(initial.zoom)
+        assertEquals(null, initial.zoomRange)
+    }
+
+    @Test fun invalidObservedZoomStateKeepsZoomUnavailable() {
+        val initial = CameraCapabilities(zoom = true, zoomRange = CameraZoomRange(1f, 4f))
+        val refreshed = initial.withObservedZoomRange(CameraZoomRange(1f, 1f))
+
+        assertFalse(refreshed.zoom)
+        assertEquals(CameraZoomRange(1f, 1f), refreshed.zoomRange)
     }
 
     @Test fun invalidZoomRangesAreNotReportedAsAvailable() {

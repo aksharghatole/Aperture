@@ -588,6 +588,8 @@ internal class CameraSession(
         val current = camera ?: return
         val observer = Observer<ZoomState> { state ->
             if (!closed && camera === current && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                val range = CameraZoomRange(state.minZoomRatio, state.maxZoomRatio)
+                activeCapabilities?.let { publishCapabilities(it.withObservedZoomRange(range)) }
                 onZoom(CameraZoom(state.zoomRatio, state.minZoomRatio, state.maxZoomRatio))
             }
         }
