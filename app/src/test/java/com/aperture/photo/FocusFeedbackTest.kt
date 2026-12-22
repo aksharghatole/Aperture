@@ -46,6 +46,29 @@ class FocusFeedbackTest {
         assertNull(tracker.complete(unsupported.requestId, successful = true))
     }
 
+    @Test fun expiredFocusLockDiscardsLateCameraCompletion() {
+        val tracker = FocusFeedbackTracker()
+        val request = tracker.request(.5f, .5f, autofocusSupported = true,
+            exposureMeteringSupported = true, now = 1_000L)
+
+        assertNull(tracker.complete(request.requestId, successful = true, now = 6_000L))
+        assertFalse(tracker.canAuthorizeCapture(request.requestId, 6_000L))
+    }
+
+    @Test fun focusCompletionMustFallInsideTheOriginalRequestWindow() {
+        val earlyTracker = FocusFeedbackTracker()
+        val early = earlyTracker.request(.5f, .5f, autofocusSupported = true,
+            exposureMeteringSupported = true, now = 1_000L)
+        assertNull(earlyTracker.complete(early.requestId, successful = true, now = 999L))
+
+        val boundaryTracker = FocusFeedbackTracker()
+        val boundary = boundaryTracker.request(.5f, .5f, autofocusSupported = true,
+            exposureMeteringSupported = true, now = 1_000L)
+        assertEquals(FocusStatus.SUCCESS,
+            boundaryTracker.complete(boundary.requestId, successful = true, now = 5_999L)?.status)
+        assertFalse(boundaryTracker.canAuthorizeCapture(boundary.requestId, 5_500L))
+    }
+
     @Test fun newerTapAndSessionClearDiscardStaleCompletions() {
         val tracker = FocusFeedbackTracker()
         val first = tracker.request(.2f, .3f, autofocusSupported = true, exposureMeteringSupported = true)

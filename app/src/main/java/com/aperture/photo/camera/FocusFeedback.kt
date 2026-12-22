@@ -40,9 +40,11 @@ internal class FocusFeedbackTracker {
     fun canAuthorizeCapture(id: Int, now: Long): Boolean =
         active?.let { it.requestId == id && it.canAuthorizeCapture(now) } == true
 
-    fun complete(id: Int, successful: Boolean): FocusFeedback? {
+    fun complete(id: Int, successful: Boolean, now: Long? = null): FocusFeedback? {
         val current = active?.takeIf {
-            it.requestId == id && it.status in setOf(FocusStatus.PENDING, FocusStatus.METERING)
+            it.requestId == id && it.status in setOf(FocusStatus.PENDING, FocusStatus.METERING) &&
+                (now == null || (now >= it.requestedAt &&
+                    now - it.requestedAt < FocusFeedback.CameraLockMillis))
         } ?: return null
         val result = when {
             !successful -> FocusStatus.FAILED

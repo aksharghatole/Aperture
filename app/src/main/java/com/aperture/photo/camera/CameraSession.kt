@@ -650,10 +650,10 @@ internal class CameraSession(
                     val meteringResult = future.get()
                     if (autofocusSupported) meteringResult.isFocusSuccessful else true
                 }.getOrDefault(false)
-                focusFeedback.complete(requested.requestId, result)?.let(onFocus)
+                focusFeedback.complete(requested.requestId, result, SystemClock.elapsedRealtime())?.let(onFocus)
             }, main)
         } catch (_: Exception) {
-            focusFeedback.complete(requested.requestId, false)?.let(onFocus)
+            focusFeedback.complete(requested.requestId, false, SystemClock.elapsedRealtime())?.let(onFocus)
         }
     }
 
