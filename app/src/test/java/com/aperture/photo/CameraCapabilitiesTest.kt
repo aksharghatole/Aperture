@@ -4,6 +4,8 @@ import com.aperture.photo.camera.CameraCapabilities
 import com.aperture.photo.camera.CameraExposureRange
 import com.aperture.photo.camera.CameraZoomRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraCapabilitiesTest {
