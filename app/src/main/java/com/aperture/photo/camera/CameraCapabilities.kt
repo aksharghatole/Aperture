@@ -39,6 +39,10 @@ internal data class CameraCapabilities(
     val rawSensorReported: Boolean? = null,
     val rawOutputSizes: List<RawOutputSize> = emptyList()
 ) {
+    /** Refreshes the zoom capability when CameraX publishes its initially asynchronous ZoomState. */
+    fun withObservedZoomRange(range: CameraZoomRange): CameraCapabilities =
+        copy(zoom = range.supported, zoomRange = range)
+
     /** The UI names the controls Pro can actually use instead of implying full manual sensor control. */
     fun proControlSummary(): String = buildList {
         if (exposureCompensation) add("exposure compensation")
