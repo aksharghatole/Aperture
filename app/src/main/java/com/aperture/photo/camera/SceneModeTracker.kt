@@ -49,8 +49,15 @@ internal class SceneModeTracker {
             return
         }
         val last = lastAt
-        if (last != null && (fresh.sampledAtMillis < last ||
-                fresh.sampledAtMillis - last >= SceneReading.MaxAgeMillis)) clear()
+        if (last != null) {
+            if (fresh.sampledAtMillis < last) {
+                // A delayed analyzer callback must not reset and then seed a new
+                // sequence with an older frame.
+                clear()
+                return
+            }
+            if (fresh.sampledAtMillis - last >= SceneReading.MaxAgeMillis) clear()
+        }
         if (lastAt == fresh.sampledAtMillis) return
         val next = SceneModePolicy.classify(fresh.scene)
         count = if (next == previous) (count + 1).coerceAtMost(5) else 1
