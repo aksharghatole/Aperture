@@ -18,7 +18,7 @@ class IsoAwareEnhanceTest {
         assertEquals(normal.shadows * .25f, veryHigh.shadows, .0001f)
         assertEquals(normal, AutoEnhance.editCapturedPhoto(base, dark))
         assertEquals(normal, AutoEnhance.editCapturedPhoto(base, dark, -1))
-        val bright = dark.copy(meanLuma = 200, recoverableShadowPercent = 0)
+        val bright = dark.copy(meanLuma = 200, darkTonePercent = 0)
         assertEquals(AutoEnhance.editCapturedPhoto(base, bright, 100),
             AutoEnhance.editCapturedPhoto(base, bright, 3200))
     }
