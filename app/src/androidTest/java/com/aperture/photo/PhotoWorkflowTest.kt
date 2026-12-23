@@ -447,7 +447,7 @@ class PhotoWorkflowTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val library = PhotoLibrary(context)
         val pending = library.beginCapture()
-        val source = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888)
+        val source = Bitmap.createBitmap(480, 320, Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.rgb(224, 80, 23))
         try {
             pending.outputStream().use { assertTrue(source.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
@@ -485,9 +485,9 @@ class PhotoWorkflowTest {
                 context.contentResolver.openInputStream(uri)!!.use {
                     val output = BitmapFactory.decodeStream(it)
                     try {
-                        assertEquals(320, output.width)
-                        assertEquals(720, output.height)
-                        val pixel = output.getPixel(160, 360)
+                        assertEquals(160, output.width)
+                        assertEquals(360, output.height)
+                        val pixel = output.getPixel(80, 180)
                         assertEquals(Color.red(pixel), Color.green(pixel))
                         assertEquals(Color.green(pixel), Color.blue(pixel))
                     } finally {
