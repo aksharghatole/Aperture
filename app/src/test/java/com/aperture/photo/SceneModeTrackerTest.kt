@@ -120,7 +120,9 @@ class SceneModeTrackerTest {
             assertNull(tracker.automaticMode(SceneReading(face, at), at))
         }
         assertNull(tracker.automaticMode(SceneReading(face, 1_350L), 1_350L))
-        assertNull(tracker.automaticMode(SceneReading(face, 1_500L), 1_500L))
+        // Four genuinely spaced samples (1,000, 1,150, 1,350, 1,500) qualify.
+        assertEquals(ShootingMode.PORTRAIT,
+            tracker.automaticMode(SceneReading(face, 1_500L), 1_500L))
         assertEquals(ShootingMode.PORTRAIT,
             tracker.automaticMode(SceneReading(face, 1_700L), 1_700L))
     }
