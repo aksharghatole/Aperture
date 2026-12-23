@@ -72,6 +72,16 @@ class SteadinessTrackerTest {
         assertFalse(tracker.hasRecentMovement(1050))
     }
 
+    @Test fun unreliableAccuracyIsTreatedAsLostEvidenceForArmedCapture() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        for (time in 0L..1_000L step 100) tracker.quiet(time)
+        assertFalse(tracker.hasStaleSamples(1_000))
+        tracker.setSensorReliable(MotionChannel.TRANSLATION, false)
+        assertTrue(tracker.hasStaleSamples(1_000))
+        assertEquals(Steadiness.WAITING, tracker.status(1_000))
+    }
+
     @Test fun unreliableSensorCannotAuthorizeSteadyCaptureUntilAccuracyRecovers() {
         val tracker = SteadinessTracker()
         tracker.start(true)
