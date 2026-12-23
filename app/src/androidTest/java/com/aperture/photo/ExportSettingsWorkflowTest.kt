@@ -46,7 +46,7 @@ class ExportSettingsWorkflowTest {
                 library.saveEdits(photo, EditHistory(Recipe()).commit(recipe))
                 val sidecar = File(photo.file.parentFile, "${photo.file.name}.edits")
                 val saved = sidecar.readBytes()
-                assertEquals(ImageSize(180, 160), library.exportDimensions(photo))
+                assertEquals(ImageSize(240, 120), library.exportDimensions(photo))
                 val outputs = mutableListOf<Uri>()
                 try {
                     val high = library.export(photo, recipe, ExportSettings(90, 96)).also(outputs::add)
@@ -61,10 +61,10 @@ class ExportSettingsWorkflowTest {
                         } finally { decoded.recycle() }
                         return bytes.size
                     }
-                    val highBytes = jpeg(high, 90, 80)
-                    val lowBytes = jpeg(low, 90, 80)
+                    val highBytes = jpeg(high, 90, 45)
+                    val lowBytes = jpeg(low, 90, 45)
                     assertTrue("Quality should affect JPEG encoding", lowBytes < highBytes)
-                    jpeg(noUpscale, 180, 160)
+                    jpeg(noUpscale, 240, 120)
                     assertArrayEquals(original, photo.file.readBytes())
                     assertArrayEquals(saved, sidecar.readBytes())
                     assertEquals(recipe, library.loadEdits(photo)?.current)
