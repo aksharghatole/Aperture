@@ -20,6 +20,11 @@ internal object SceneModePolicy {
             return SceneModeSuggestion.DIM
         return null
     }
+
+    private companion object {
+        // Ignore near-duplicate frames; the analyzer normally samples at 200–350 ms.
+        const val MinimumSampleIntervalMillis = 150L
+    }
 }
 
 internal class SceneModeTracker {
@@ -49,9 +54,15 @@ internal class SceneModeTracker {
             return
         }
         val last = lastAt
-        if (last != null && (fresh.sampledAtMillis < last ||
-                fresh.sampledAtMillis - last >= SceneReading.MaxAgeMillis)) clear()
-        if (lastAt == fresh.sampledAtMillis) return
+        if (last != null) {
+            val elapsed = fresh.sampledAtMillis - last
+            if (elapsed < 0L) {
+                clear()
+                return
+            }
+            if (elapsed == 0L || elapsed < MinimumSampleIntervalMillis) return
+            if (elapsed >= SceneReading.MaxAgeMillis) clear()
+        }
         val next = SceneModePolicy.classify(fresh.scene)
         count = if (next == previous) (count + 1).coerceAtMost(5) else 1
         previous = next
