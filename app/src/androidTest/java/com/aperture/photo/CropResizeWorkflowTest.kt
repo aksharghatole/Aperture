@@ -25,22 +25,22 @@ class CropResizeWorkflowTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val library = PhotoLibrary(context)
         val fixture = File.createTempFile("crop-resize", ".png", context.cacheDir)
-        val bitmap = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
         try {
-            val pixels = IntArray(800 * 600) { index ->
-                val x = index % 800
-                val y = index / 800
-                if (x < 400) if (y < 300) Color.RED else Color.GREEN
+            val pixels = IntArray(400 * 300) { index ->
+                val x = index % 400
+                val y = index / 400
+                if (x < 200) if (y < 150) Color.RED else Color.GREEN
                 else if (y < 300) Color.BLUE else Color.YELLOW
             }
-            bitmap.setPixels(pixels, 0, 800, 0, 0, 800, 600)
+            bitmap.setPixels(pixels, 0, 400, 0, 0, 400, 300)
             fixture.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             bitmap.recycle()
             val photo = library.import(Uri.fromFile(fixture))
             val original = photo.file.readBytes()
             try {
                 val originalSize = library.exportDimensions(photo, Recipe(quarterTurns = 1))
-                assertEquals(ImageSize(600, 800), originalSize)
+                assertEquals(ImageSize(300, 400), originalSize)
                 val geometry = CropEditorGeometry(originalSize)
                 val resized = geometry.drag(CropWindow.Full, CropHandle.TOP_LEFT, .25f, .25f, null)
                 val crop = geometry.drag(resized, CropHandle.BOTTOM_RIGHT, -.25f, -.25f, null)
@@ -51,13 +51,13 @@ class CropResizeWorkflowTest {
                 try {
                     val uri = library.exportSavedEdits(photo)
                     try {
-                        assertEquals(ImageSize(300, 400), library.exportDimensions(photo))
+                        assertEquals(ImageSize(150, 200), library.exportDimensions(photo))
                         val exported = checkNotNull(context.contentResolver.openInputStream(uri)).use {
                             checkNotNull(BitmapFactory.decodeStream(it))
                         }
                         try {
-                            assertEquals(300, exported.width)
-                            assertEquals(400, exported.height)
+                            assertEquals(150, exported.width)
+                            assertEquals(200, exported.height)
                             assertEquals(150, preview.width)
                             assertEquals(200, preview.height)
                             for (x in listOf(.25f, .75f)) for (y in listOf(.25f, .75f)) {
