@@ -9,7 +9,7 @@ class PreviewShutterCoachTest {
         val advice = ProShotCoach.advise(ShootingMode.STREET, null,
             PreviewSettings(100_000_000, 200, 1000), false, false, null, null, 1100,
             sustainedPreviewMotion = true)
-        assertTrue(advice.motionHint!!.contains("Movement in the preview"))
+        assertTrue(advice.motionHint!!.contains("preview is changing"))
         assertNull(advice.adjustment)
     }
 
