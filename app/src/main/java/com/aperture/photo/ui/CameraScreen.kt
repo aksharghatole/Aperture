@@ -1489,7 +1489,6 @@ fun FilmPicker(film: Film, onChange: (Film) -> Unit) {
     }
 }
 
-@Composable
 internal fun cameraGuideDescription(
     mode: ShootingMode,
     guide: CompositionGuide,
