@@ -8,7 +8,7 @@ class IsoAwareEnhanceTest {
     @Test fun highIsoReducesOnlyPositiveTonalLifts() {
         val base = Recipe(Film.CLEAN)
         val dark = PhotoReview(4096, 50, 0, 0, 0, 40, null, emptyList(),
-            recoverableShadowPercent = 30)
+            darkTonePercent = 30)
         val normal = AutoEnhance.editCapturedPhoto(base, dark, 100)
         val high = AutoEnhance.editCapturedPhoto(base, dark, 1600)
         val veryHigh = AutoEnhance.editCapturedPhoto(base, dark, 3200)
