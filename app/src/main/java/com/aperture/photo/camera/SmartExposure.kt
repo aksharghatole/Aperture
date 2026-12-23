@@ -74,6 +74,11 @@ internal class ExposureStability(
     private var lastAt: Long? = null
     private var count = 0
 
+    private companion object {
+        // Frame analysis normally samples every 200–350 ms; ignore near-duplicates.
+        const val MinimumSampleIntervalMillis = 150L
+    }
+
     fun update(reading: SceneReading?, now: Long, mode: ShootingMode): ExposureSuggestion? {
         val sample = SceneReading.accept(reading, now)
         if (sample == null) {
@@ -81,10 +86,16 @@ internal class ExposureStability(
             return null
         }
         val prior = lastAt
-        if (prior != null && sample.sampledAtMillis == prior)
-            return previous.takeIf { count >= 3 }
-        if (prior != null && (sample.sampledAtMillis < prior ||
-                sample.sampledAtMillis - prior >= SceneReading.MaxAgeMillis)) clear()
+        if (prior != null) {
+            val elapsed = sample.sampledAtMillis - prior
+            if (elapsed == 0L) return previous.takeIf { count >= 3 }
+            if (elapsed < 0L) {
+                clear()
+                return null
+            }
+            if (elapsed < MinimumSampleIntervalMillis) return previous.takeIf { count >= 3 }
+            if (elapsed >= SceneReading.MaxAgeMillis) clear()
+        }
         val next = classify(sample.scene, mode)
         if (next == null) {
             clear()
