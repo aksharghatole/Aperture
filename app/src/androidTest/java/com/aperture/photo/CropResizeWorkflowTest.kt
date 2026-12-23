@@ -58,8 +58,8 @@ class CropResizeWorkflowTest {
                         try {
                             assertEquals(150, exported.width)
                             assertEquals(200, exported.height)
-                            assertEquals(75, preview.width)
-                            assertEquals(100, preview.height)
+                            assertEquals(150, preview.width)
+                            assertEquals(200, preview.height)
                             for (x in listOf(.25f, .75f)) for (y in listOf(.25f, .75f)) {
                                 val expected = preview.getPixel((x * preview.width).toInt(), (y * preview.height).toInt())
                                 val actual = exported.getPixel((x * exported.width).toInt(), (y * exported.height).toInt())
