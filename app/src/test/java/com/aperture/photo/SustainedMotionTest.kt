@@ -9,13 +9,13 @@ class SustainedMotionTest {
         val tracker = PreviewMotionTracker()
         val a = IntArray(100) { if (it < 50) 40 else 180 }
         val b = IntArray(100) { if (it < 50) 180 else 40 }
-        tracker.update(a)
-        assertEquals(1, tracker.update(b)!!.consecutiveChanges)
-        assertEquals(2, tracker.update(a)!!.consecutiveChanges)
-        assertEquals(3, tracker.update(b)!!.consecutiveChanges)
-        assertEquals(0, tracker.update(b)!!.consecutiveChanges)
+        tracker.update(a, 1000)
+        assertEquals(1, tracker.update(b, 1200)!!.consecutiveChanges)
+        assertEquals(2, tracker.update(a, 1400)!!.consecutiveChanges)
+        assertEquals(3, tracker.update(b, 1600)!!.consecutiveChanges)
+        assertEquals(0, tracker.update(b, 1800)!!.consecutiveChanges)
         tracker.clear()
-        assertNull(tracker.update(a))
+        assertNull(tracker.update(a, 2000))
     }
 
     @Test fun onlySustainedDimMotionTriggersAdvice() {
