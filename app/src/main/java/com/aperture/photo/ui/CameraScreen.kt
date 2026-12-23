@@ -1510,6 +1510,7 @@ internal fun cameraGuideDescription(
     return "Viewfinder composition guidance. ${mode.title} mode, ${mode.framing.title} framing. $grid. $target."
 }
 
+@Composable
 private fun GuideOverlay(
     scene: Scene?, roll: Float?, mode: ShootingMode, guide: CompositionGuide,
     anchor: CompositionAnchor, manualSubject: ManualSubject?, markingSubject: Boolean, modifier: Modifier
