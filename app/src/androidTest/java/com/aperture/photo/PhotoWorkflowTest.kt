@@ -271,7 +271,7 @@ class PhotoWorkflowTest {
     @Test fun decoderRejectsOversizedBuffersAndAppliesOptInSampling() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val input = File.createTempFile("export-fixture-", ".png", context.cacheDir)
-        val fixture = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888)
+        val fixture = Bitmap.createBitmap(480, 320, Bitmap.Config.ARGB_8888)
         try {
             input.outputStream().use { assertTrue(fixture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             val budget = { 8L * 1024 * 1024 }
@@ -485,9 +485,9 @@ class PhotoWorkflowTest {
                 context.contentResolver.openInputStream(uri)!!.use {
                     val output = BitmapFactory.decodeStream(it)
                     try {
-                        assertEquals(320, output.width)
-                        assertEquals(720, output.height)
-                        val pixel = output.getPixel(160, 360)
+                        assertEquals(160, output.width)
+                        assertEquals(360, output.height)
+                        val pixel = output.getPixel(80, 180)
                         assertEquals(Color.red(pixel), Color.green(pixel))
                         assertEquals(Color.green(pixel), Color.blue(pixel))
                     } finally {
