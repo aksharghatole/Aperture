@@ -33,7 +33,7 @@ class CropResizeWorkflowTest {
                 if (x < 200) if (y < 150) Color.RED else Color.GREEN
                 else if (y < 150) Color.BLUE else Color.YELLOW
             }
-            bitmap.setPixels(pixels, 0, 800, 0, 0, 400, 300)
+            bitmap.setPixels(pixels, 0, 400, 0, 0, 400, 300)
             fixture.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             bitmap.recycle()
             val photo = library.import(Uri.fromFile(fixture))
