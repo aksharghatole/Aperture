@@ -60,6 +60,13 @@ class CompositionTest {
             Composition.guidance(null, null, ShootingMode.LANDSCAPE, analysisAvailable = false))
     }
 
+    @Test fun lowLightMotionCueDescribesPreviewChangeWithoutClaimingSubjectMotion() {
+        val scene = Scene(30, .8f, 0f, null,
+            previewMotion = com.aperture.photo.camera.PreviewMotion(30f, .5f, 3))
+        assertEquals("Preview changing in low light · steady the camera or find more light",
+            Composition.guidance(scene, null, Framing.CENTER))
+    }
+
     @Test fun trackerWithholdsSingleFramesAndDropsDisappearingOrMovingDetail() {
         val tracker = DetailTracker()
         val left = FocusRegion(.2f, .3f)
