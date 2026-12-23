@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoCoachingTest {
-    private fun review(nearBlack: Int = 0, nearWhite: Int = 0) = PhotoReview(
-        sampleCount = 4096,
+    private fun review(nearBlack: Int = 0, nearWhite: Int = 0, sampleCount: Int = 4096) = PhotoReview(
+        sampleCount = sampleCount,
         meanLuma = 128,
         nearBlackPercent = nearBlack,
         nearWhitePercent = nearWhite,
@@ -17,6 +17,15 @@ class PhotoCoachingTest {
         detailPercent = 20,
         findings = emptyList()
     )
+
+    @Test fun withholdsAdviceWhenThePreviewHasTooFewOpaqueSamples() {
+        assertTrue(PhotoCoaching.suggestions(review(nearWhite = 40, sampleCount = 1023)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(nearBlack = 40, nearWhite = 40, sampleCount = 0)).isEmpty())
+    }
+
+    @Test fun acceptsAdviceAtTheMinimumSampleCount() {
+        assertEquals(1, PhotoCoaching.suggestions(review(nearWhite = 18, sampleCount = 1024)).size)
+    }
 
     @Test fun givesOptionalHighlightAdviceOnlyWhenThresholdIsMet() {
         assertTrue(PhotoCoaching.suggestions(review(nearWhite = 9)).isEmpty())
