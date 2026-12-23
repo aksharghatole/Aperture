@@ -10,8 +10,10 @@ class SceneMotionCoachingTest {
             moved, false, null, null, 1100, sustainedPreviewMotion = sceneMoving, phoneSteady = steady)
 
     @Test fun steadyPhoneAndMovingPreviewHaveDistinctAdvice() {
-        assertTrue(advice(false, true, true).motionHint!!.contains("Phone appears steady"))
-        assertTrue(advice(false, false, true).motionHint!!.contains("Movement in the preview"))
+        assertTrue(advice(false, true, true).motionHint!!.contains("preview is changing"))
+        assertTrue(advice(false, true, true).motionHint!!.contains("If your subject is moving"))
+        assertTrue(advice(false, false, true).motionHint!!.contains("preview is changing"))
+        assertTrue(advice(false, false, true).motionHint!!.contains("Brace the phone"))
         assertTrue(advice(true, true, true).motionHint!!.contains("Recent phone movement"))
         assertNull(advice(false, true, false).motionHint)
     }
