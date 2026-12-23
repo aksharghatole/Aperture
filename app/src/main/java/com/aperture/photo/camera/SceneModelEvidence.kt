@@ -61,8 +61,13 @@ internal class SceneModelEvidenceTracker(
             ?: run { clear(); return null }
         val previousAt = lastSampleAt
         if (previousAt != null) {
-            if (accepted.sampledAtMillis <= previousAt ||
-                accepted.sampledAtMillis - previousAt > maxGapMillis) clear()
+            if (accepted.sampledAtMillis <= previousAt) {
+                // An out-of-order or duplicate frame is not fresh evidence. Drop it
+                // instead of allowing it to seed a new consensus sequence.
+                clear()
+                return null
+            }
+            if (accepted.sampledAtMillis - previousAt > maxGapMillis) clear()
         }
         if (lastSampleAt == accepted.sampledAtMillis) return null
         if (candidate == accepted.label) {
