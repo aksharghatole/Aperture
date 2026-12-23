@@ -21,16 +21,16 @@ internal object SceneModePolicy {
         return null
     }
 
-    private companion object {
-        // Ignore near-duplicate frames; the analyzer normally samples at 200–350 ms.
-        const val MinimumSampleIntervalMillis = 150L
-    }
 }
 
 internal class SceneModeTracker {
     private var lastAt: Long? = null
     private var previous: SceneModeSuggestion? = null
     private var count = 0
+    private companion object {
+        // Ignore near-duplicate frames; the analyzer normally samples at 200–350 ms.
+        const val MinimumSampleIntervalMillis = 150L
+    }
     fun clear() { lastAt = null; previous = null; count = 0 }
 
     fun update(reading: SceneReading?, now: Long): SceneModeSuggestion? {
