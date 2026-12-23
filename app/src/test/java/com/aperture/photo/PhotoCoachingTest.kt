@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoCoachingTest {
-    private fun review(nearBlack: Int = 0, nearWhite: Int = 0) = PhotoReview(
-        sampleCount = 4096,
+    private fun review(sampleCount: Int = 4096, nearBlack: Int = 0, nearWhite: Int = 0) = PhotoReview(
+        sampleCount = sampleCount,
         meanLuma = 128,
         nearBlackPercent = nearBlack,
         nearWhitePercent = nearWhite,
@@ -42,5 +42,11 @@ class PhotoCoachingTest {
     @Test fun doesNotInventAProblemForBalancedOrUnconventionalPhotos() {
         assertTrue(PhotoCoaching.suggestions(review()).isEmpty())
         assertTrue(PhotoCoaching.suggestions(review(nearBlack = 9, nearWhite = 9)).isEmpty())
+    }
+
+    @Test fun malformedOrInsufficientMeasurementsNeverProduceAdvice() {
+        assertTrue(PhotoCoaching.suggestions(review(sampleCount = 63, nearWhite = 90)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(nearWhite = -1)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(nearBlack = 101)).isEmpty())
     }
 }
