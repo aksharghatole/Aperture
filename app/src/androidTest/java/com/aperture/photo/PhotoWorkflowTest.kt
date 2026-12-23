@@ -447,7 +447,7 @@ class PhotoWorkflowTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val library = PhotoLibrary(context)
         val pending = library.beginCapture()
-        val source = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888)
+        val source = Bitmap.createBitmap(480, 320, Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.rgb(224, 80, 23))
         try {
             pending.outputStream().use { assertTrue(source.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
