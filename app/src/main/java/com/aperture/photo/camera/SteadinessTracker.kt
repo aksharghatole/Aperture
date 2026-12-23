@@ -89,7 +89,7 @@ internal class SteadinessTracker {
         available && channels.values.all { channel -> channel.quietSince?.let { it <= since } == true }
 
     fun hasStaleSamples(now: Long): Boolean = channels.values.any { channel ->
-        channel.last?.let { now < it || now - it > MaxGapMillis } == true
+        !channel.reliable || channel.last?.let { now < it || now - it > MaxGapMillis } == true
     }
     companion object {
         const val HoldMillis = 900L
