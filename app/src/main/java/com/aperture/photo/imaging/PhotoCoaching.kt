@@ -10,6 +10,9 @@ internal data class PhotoCoachingTip(
 
 internal object PhotoCoaching {
     fun suggestions(review: PhotoReview): List<PhotoCoachingTip> {
+        // Tiny/partially transparent previews are too noisy for percentage-based advice.
+        if (review.sampleCount < MinimumSamples) return emptyList()
+
         val highlights = review.nearWhitePercent
         val shadows = review.nearBlackPercent
 
@@ -44,4 +47,5 @@ internal object PhotoCoaching {
         }
         return tips.take(2)
     }
+    private const val MinimumSamples = 1_024
 }
