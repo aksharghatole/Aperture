@@ -113,4 +113,15 @@ class SceneModeTrackerTest {
                 automatic.automaticMode(reading, at))
         }
     }
+
+    @Test fun nearDuplicateFramesCannotSatisfySceneStability() {
+        val tracker = SceneModeTracker()
+        for (at in listOf(1_000L, 1_050L, 1_100L, 1_150L, 1_200L)) {
+            assertNull(tracker.automaticMode(SceneReading(face, at), at))
+        }
+        assertNull(tracker.automaticMode(SceneReading(face, 1_350L), 1_350L))
+        assertNull(tracker.automaticMode(SceneReading(face, 1_500L), 1_500L))
+        assertEquals(ShootingMode.PORTRAIT,
+            tracker.automaticMode(SceneReading(face, 1_700L), 1_700L))
+    }
 }
