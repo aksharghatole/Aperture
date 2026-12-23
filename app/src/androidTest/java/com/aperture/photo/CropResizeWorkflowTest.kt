@@ -31,7 +31,7 @@ class CropResizeWorkflowTest {
                 val x = index % 400
                 val y = index / 400
                 if (x < 200) if (y < 150) Color.RED else Color.GREEN
-                else if (y < 300) Color.BLUE else Color.YELLOW
+                else if (y < 150) Color.BLUE else Color.YELLOW
             }
             bitmap.setPixels(pixels, 0, 400, 0, 0, 400, 300)
             fixture.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
