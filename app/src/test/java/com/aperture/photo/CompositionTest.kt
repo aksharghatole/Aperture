@@ -72,6 +72,17 @@ class CompositionTest {
         assertNull(tracker.update(right))
     }
 
+    @Test fun invalidDetailCoordinatesResetTheStabilitySequence() {
+        val tracker = DetailTracker()
+        val valid = FocusRegion(.4f, .4f)
+        assertNull(tracker.update(valid))
+        assertNull(tracker.update(FocusRegion(Float.NaN, .4f)))
+        assertNull(tracker.update(valid))
+        assertEquals(valid, tracker.update(valid))
+        assertNull(tracker.update(FocusRegion(1.2f, .4f)))
+        assertNull(tracker.update(valid))
+    }
+
     @Test fun portraitUsesEyesAndWithholdsAimingWhenOnlyVisualDetailIsAvailable() {
         val scene = Scene(130, 0f, 0f, FocusRegion(.8f, .5f))
         assertEquals("Place the eyes near the upper guide", Composition.guidance(scene, 0f, ShootingMode.PORTRAIT))
