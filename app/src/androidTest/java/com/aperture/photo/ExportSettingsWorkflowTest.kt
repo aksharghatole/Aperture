@@ -26,14 +26,14 @@ class ExportSettingsWorkflowTest {
         val library = PhotoLibrary(context)
         val resolver = context.contentResolver
         val fixture = File.createTempFile("export-options", ".jpg", context.cacheDir)
-        val bitmap = Bitmap.createBitmap(720, 480, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
         try {
             val random = Random(123)
-            val pixels = IntArray(720 * 480) {
+            val pixels = IntArray(320 * 240) {
                 val value = random.nextInt(256)
                 Color.rgb(value, (value + 40) % 256, (value + 90) % 256)
             }
-            bitmap.setPixels(pixels, 0, 720, 0, 0, 720, 480)
+            bitmap.setPixels(pixels, 0, 320, 0, 0, 320, 240)
             fixture.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
             ExifInterface(fixture).apply {
                 setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
@@ -46,11 +46,11 @@ class ExportSettingsWorkflowTest {
                 library.saveEdits(photo, EditHistory(Recipe()).commit(recipe))
                 val sidecar = File(photo.file.parentFile, "${photo.file.name}.edits")
                 val saved = sidecar.readBytes()
-                assertEquals(ImageSize(540, 240), library.exportDimensions(photo))
+                assertEquals(ImageSize(180, 160), library.exportDimensions(photo))
                 val outputs = mutableListOf<Uri>()
                 try {
-                    val high = library.export(photo, recipe, ExportSettings(333, 96)).also(outputs::add)
-                    val low = library.exportSavedEdits(photo, ExportSettings(333, 15)).also(outputs::add)
+                    val high = library.export(photo, recipe, ExportSettings(90, 96)).also(outputs::add)
+                    val low = library.exportSavedEdits(photo, ExportSettings(90, 15)).also(outputs::add)
                     val noUpscale = library.exportSavedEdits(photo, ExportSettings(1000, 50)).also(outputs::add)
                     fun jpeg(uri: Uri, width: Int, height: Int): Int {
                         val bytes = checkNotNull(resolver.openInputStream(uri)).use { it.readBytes() }
@@ -61,10 +61,10 @@ class ExportSettingsWorkflowTest {
                         } finally { decoded.recycle() }
                         return bytes.size
                     }
-                    val highBytes = jpeg(high, 333, 148)
-                    val lowBytes = jpeg(low, 333, 148)
+                    val highBytes = jpeg(high, 90, 80)
+                    val lowBytes = jpeg(low, 90, 80)
                     assertTrue("Quality should affect JPEG encoding", lowBytes < highBytes)
-                    jpeg(noUpscale, 540, 240)
+                    jpeg(noUpscale, 180, 160)
                     assertArrayEquals(original, photo.file.readBytes())
                     assertArrayEquals(saved, sidecar.readBytes())
                     assertEquals(recipe, library.loadEdits(photo)?.current)
