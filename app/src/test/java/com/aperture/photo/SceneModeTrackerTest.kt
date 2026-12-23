@@ -113,4 +113,15 @@ class SceneModeTrackerTest {
                 automatic.automaticMode(reading, at))
         }
     }
+    @Test fun outOfOrderFramesAreDiscardedInsteadOfSeedingNewEvidence() {
+        val tracker = SceneModeTracker()
+        assertNull(tracker.update(SceneReading(face, 1_000), 1_000))
+        assertNull(tracker.update(SceneReading(face, 1_350), 1_350))
+        assertNull(tracker.update(SceneReading(face, 1_200), 1_400))
+        assertNull(tracker.update(SceneReading(face, 1_550), 1_550))
+        assertNull(tracker.update(SceneReading(face, 1_900), 1_900))
+        assertEquals(SceneModeSuggestion.PEOPLE,
+            tracker.update(SceneReading(face, 2_250), 2_250))
+    }
+
 }
