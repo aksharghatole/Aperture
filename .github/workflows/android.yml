@@ -22,3 +22,28 @@ jobs:
           name: aperture-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  places365-opt-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Build with the optional Places365 model
+        run: ./gradlew assembleDebug -PincludePlaces365Model=true
+      - name: Verify model is packaged in the opt-in APK
+        run: |
+          test -s app/src/main/assets/places_fp16.tflite
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'assets/places_fp16\.tflite'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aperture-debug-places365
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
