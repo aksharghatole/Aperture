@@ -47,6 +47,31 @@ internal object SettingsCoach {
     fun isSlowForHandheld(mode: ShootingMode, exposureNanos: Long?): Boolean =
         exposureNanos != null && exposureNanos > 1_000_000_000L / handheldDenominator(mode)
 
+    /** Conservative starting points, not a guarantee of freezing every subject. */
+    fun subjectMotionShutterNanos(category: String): Long {
+        val denominator = when (category.lowercase()) {
+            "sports ball", "bird", "frisbee", "motorcycle", "skateboard", "surfboard",
+            "skis", "snowboard", "kite" -> 1_000
+            "person", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear",
+            "zebra", "giraffe", "bicycle", "car", "airplane", "bus", "train", "truck", "boat" -> 500
+            else -> 250
+        }
+        return 1_000_000_000L / denominator
+    }
+
+    /** Return a compensated Pro pair only when the lens can support both requested values. */
+    fun subjectMotionExposure(
+        category: String,
+        current: ManualExposure,
+        range: ManualExposureRange
+    ): ManualExposure? {
+        val targetShutter = subjectMotionShutterNanos(category)
+        if (current.shutterNanos <= targetShutter || targetShutter !in range.shutterNanos) return null
+        val requiredIso = (current.iso.toDouble() * current.shutterNanos / targetShutter).roundToInt()
+        if (requiredIso !in range.iso) return null
+        return ManualExposure(requiredIso, targetShutter).takeIf(range::supports)
+    }
+
     fun advise(mode: ShootingMode, sample: PreviewSettings?, now: Long): SettingsAdvice {
         val minimumDenominator = handheldDenominator(mode)
         val target = if (mode == ShootingMode.NIGHT)
