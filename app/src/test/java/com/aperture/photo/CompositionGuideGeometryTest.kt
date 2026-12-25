@@ -4,6 +4,8 @@ import com.aperture.photo.camera.CompositionGuide
 import com.aperture.photo.camera.CompositionGuideGeometry
 import com.aperture.photo.camera.NormalizedGuideLine
 import com.aperture.photo.camera.ShootingMode
+import com.aperture.photo.camera.CompositionAnchor
+import com.aperture.photo.ui.cameraGuideDescription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,4 +31,28 @@ class CompositionGuideGeometryTest {
         assertEquals(NormalizedGuideLine(.382f, 0f, .382f, 1f),
             CompositionGuideGeometry.lines(CompositionGuide.GOLDEN, ShootingMode.STREET).first())
     }
+    @Test
+    fun cameraGuideDescriptionExplainsVisualGuidesAndSubjectTargetWithoutPixels() {
+        val automatic = cameraGuideDescription(
+            ShootingMode.PORTRAIT, CompositionGuide.AUTO, CompositionAnchor.AUTO,
+            hasManualSubject = false, markingSubject = false
+        )
+        assertTrue(automatic.contains("Portrait mode"))
+        assertTrue(automatic.contains("Automatic composition guide"))
+        assertTrue(automatic.contains("Automatic subject placement"))
+
+        val manual = cameraGuideDescription(
+            ShootingMode.LANDSCAPE, CompositionGuide.OFF, CompositionAnchor.LOWER_RIGHT,
+            hasManualSubject = true, markingSubject = false
+        )
+        assertTrue(manual.contains("Composition grid off"))
+        assertTrue(manual.contains("Manual subject target placed"))
+
+        val placing = cameraGuideDescription(
+            ShootingMode.STREET, CompositionGuide.THIRDS, CompositionAnchor.AUTO,
+            hasManualSubject = false, markingSubject = true
+        )
+        assertTrue(placing.contains("Tap the preview to place a subject target"))
+    }
+
 }

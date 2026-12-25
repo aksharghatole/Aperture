@@ -1489,6 +1489,27 @@ fun FilmPicker(film: Film, onChange: (Film) -> Unit) {
     }
 }
 
+internal fun cameraGuideDescription(
+    mode: ShootingMode,
+    guide: CompositionGuide,
+    anchor: CompositionAnchor,
+    hasManualSubject: Boolean,
+    markingSubject: Boolean
+): String {
+    val grid = when (guide) {
+        CompositionGuide.AUTO -> "Automatic composition guide"
+        CompositionGuide.OFF -> "Composition grid off"
+        else -> "${guide.title} composition grid"
+    }
+    val target = when {
+        markingSubject -> "Tap the preview to place a subject target"
+        hasManualSubject -> "Manual subject target placed"
+        anchor == CompositionAnchor.AUTO -> "Automatic subject placement"
+        else -> "${anchor.title} subject placement"
+    }
+    return "Viewfinder composition guidance. ${mode.title} mode, ${mode.framing.title} framing. $grid. $target."
+}
+
 @Composable
 private fun GuideOverlay(
     scene: Scene?, roll: Float?, mode: ShootingMode, guide: CompositionGuide,
@@ -1497,7 +1518,9 @@ private fun GuideOverlay(
     val framing = mode.framing
     val accent = MaterialTheme.colorScheme.primary
     val manual = markingSubject || manualSubject != null
-    Canvas(modifier) {
+    Canvas(modifier.semantics {
+        contentDescription = cameraGuideDescription(mode, guide, anchor, manualSubject != null, markingSubject)
+    }) {
         val white = Color.White.copy(alpha = .37f)
         val center = Offset(size.width / 2, size.height / 2)
         CompositionGuideGeometry.lines(guide, mode).forEach { line ->
