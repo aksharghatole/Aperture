@@ -9,7 +9,7 @@ internal enum class SceneModeSuggestion(val mode: ShootingMode, val reason: Stri
     STREET(ShootingMode.STREET, "Street scene detected. Watch the background and wait for a clean moment.")
 }
 
-/** Only frontal portrait evidence and measured dim light can produce a specialized mode. */
+/** Only stable face, measured-light, or semantic-model evidence can suggest a specialized mode. */
 internal object SceneModePolicy {
     fun classify(scene: Scene, semanticLabel: String? = null): SceneModeSuggestion? {
         val portraitThreshold = if (scene.portraitGroup != null) PortraitFraming.MinGroupConfidence
