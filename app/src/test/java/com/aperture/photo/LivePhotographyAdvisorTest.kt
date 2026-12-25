@@ -116,7 +116,7 @@ class LivePhotographyAdvisorTest {
     @Test fun slowNightShutterDoesNotGetAnOverconfidentFasterShutterPrescription() {
         val advice = advise(
             mode = ShootingMode.NIGHT,
-            scene = dark.copy(previewMotion = PreviewMotion(18f, .32f, 3)),
+            scene = dark,
             preview = PreviewSettings(250_000_000L, 800, 1_000L),
             exposure = ExposureSuggestion.NIGHT
         )
