@@ -51,9 +51,14 @@ internal object Places365ImagePreprocessor {
                     270 -> (crop.left + sourceWidth - 1f - ry) to (crop.top + rx)
                     else -> (crop.left + rx) to (crop.top + ry)
                 }
-                val yy = sample(yBuffer, yBase, sx, sy, y.rowStride, y.pixelStride)
-                val uu = sample(uBuffer, uBase, sx / 2f, sy / 2f, u.rowStride, u.pixelStride) - 128f
-                val vv = sample(vBuffer, vBase, sx / 2f, sy / 2f, v.rowStride, v.pixelStride) - 128f
+                val yy = sample(yBuffer, yBase, sx, sy, y.rowStride, y.pixelStride,
+                    image.width - 1, image.height - 1)
+                val chromaWidth = (image.width + 1) / 2
+                val chromaHeight = (image.height + 1) / 2
+                val uu = sample(uBuffer, uBase, sx / 2f, sy / 2f, u.rowStride, u.pixelStride,
+                    chromaWidth - 1, chromaHeight - 1) - 128f
+                val vv = sample(vBuffer, vBase, sx / 2f, sy / 2f, v.rowStride, v.pixelStride,
+                    chromaWidth - 1, chromaHeight - 1) - 128f
                 val luma = (yy - 16f).coerceAtLeast(0f)
                 val red = ((298f * luma + 409f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
                 val green = ((298f * luma - 100f * uu - 208f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
@@ -73,14 +78,18 @@ internal object Places365ImagePreprocessor {
         x: Float,
         y: Float,
         rowStride: Int,
-        pixelStride: Int
+        pixelStride: Int,
+        maxX: Int,
+        maxY: Int
     ): Float {
-        val x0 = floor(x).toInt()
-        val y0 = floor(y).toInt()
-        val x1 = x0 + 1
-        val y1 = y0 + 1
-        val fx = x - x0
-        val fy = y - y0
+        val safeX = x.coerceIn(0f, maxX.toFloat())
+        val safeY = y.coerceIn(0f, maxY.toFloat())
+        val x0 = floor(safeX).toInt()
+        val y0 = floor(safeY).toInt()
+        val x1 = (x0 + 1).coerceAtMost(maxX)
+        val y1 = (y0 + 1).coerceAtMost(maxY)
+        val fx = safeX - x0
+        val fy = safeY - y0
         fun at(px: Int, py: Int): Float =
             (buffer.get(base + py * rowStride + px * pixelStride).toInt() and 0xff).toFloat()
         val top = at(x0, y0) * (1f - fx) + at(x1, y0) * fx
