@@ -1,0 +1,38 @@
+package com.aperture.photo
+
+import com.aperture.photo.camera.Places365LabelMapper
+import com.aperture.photo.camera.Places365OutputDecoder
+import org.junit.Assert.*
+import org.junit.Test
+
+class Places365OutputDecoderTest {
+    @Test fun mapsKnownSceneClassesAndRejectsUnknownClasses() {
+        assertEquals("landscape", Places365LabelMapper.canonicalLabel("beach"))
+        assertEquals("architecture", Places365LabelMapper.canonicalLabel("building_facade"))
+        assertEquals("food", Places365LabelMapper.canonicalLabel("restaurant"))
+        assertNull(Places365LabelMapper.canonicalLabel("unknown_scene"))
+    }
+
+    @Test fun convertsLogitsToCanonicalPrediction() {
+        val labels = listOf("beach", "mountain", "restaurant")
+        val result = Places365OutputDecoder.decode(labels, floatArrayOf(4f, 1f, 0f), 500L)
+        assertNotNull(result)
+        assertEquals("landscape", result?.label)
+        assertTrue(result!!.confidence > result.runnerUpConfidence)
+        assertEquals(500L, result.sampledAtMillis)
+    }
+
+    @Test fun refusesSameCanonicalCategoryAsRunnerUp() {
+        val result = Places365OutputDecoder.decode(
+            listOf("beach", "mountain", "restaurant"), floatArrayOf(4f, 3f, 0f), 500L
+        )
+        assertNull(result)
+    }
+
+    @Test fun rejectsMalformedScoresAndTimestamps() {
+        assertNull(Places365OutputDecoder.decode(listOf("beach"), floatArrayOf(Float.NaN), 1L))
+        assertNull(Places365OutputDecoder.decode(listOf("beach"), floatArrayOf(1f), -1L))
+        assertNull(Places365OutputDecoder.decode(listOf("beach"), floatArrayOf(1f, 0f), 1L))
+        assertNull(Places365OutputDecoder.decode(listOf("unknown"), floatArrayOf(1f), 1L))
+    }
+}
