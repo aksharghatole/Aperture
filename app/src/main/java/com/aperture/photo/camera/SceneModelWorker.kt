@@ -18,6 +18,7 @@ internal class SceneModelWorker(
     private val generation = AtomicLong()
     @Volatile private var inFlight = false
     @Volatile private var closed = false
+    @Volatile private var unavailable = false
     private var runner: Places365LiteRtRunner? = null
 
     @Synchronized
@@ -27,7 +28,7 @@ internal class SceneModelWorker(
         prepareInput: () -> ByteBuffer?,
         onResult: (SceneModelPrediction?) -> Unit
     ): Boolean {
-        if (closed || !enabled || inFlight ||
+        if (closed || unavailable || !enabled || inFlight ||
             !throttle.shouldStart(sampledAtMillis, enabled, inFlight)) return false
         val input = prepareInput() ?: return false
         require(input.isDirect && input.remaining() == InputBytes)
@@ -39,10 +40,23 @@ internal class SceneModelWorker(
         executor.execute {
             try {
                 if (closed || ticket != generation.get()) return@execute
-                val active = runner ?: createRunner().also { runner = it }
-                val result = runCatching { active.predict(snapshot, sampledAtMillis) }.getOrNull()
+                val active = runner ?: runCatching { createRunner() }.getOrNull()?.also { runner = it }
+                if (active == null) {
+                    unavailable = true
+                    if (!closed && ticket == generation.get()) onResult(null)
+                    return@execute
+                }
+                val result = try {
+                    active.predict(snapshot, sampledAtMillis)
+                } catch (_: Exception) {
+                    unavailable = true
+                    runner = null
+                    runCatching { active.close() }
+                    null
+                }
                 if (!closed && ticket == generation.get()) onResult(result)
             } catch (_: Exception) {
+                unavailable = true
                 if (!closed && ticket == generation.get()) onResult(null)
             } finally {
                 inFlight = false
