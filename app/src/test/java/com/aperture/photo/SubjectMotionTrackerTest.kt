@@ -78,6 +78,29 @@ class SubjectMotionTrackerTest {
         assertNull(lostTracker.update(reading(2_000L, person(.45f)), Steadiness.STEADY, 2_000L))
     }
 
+    @Test fun alternatingBoxJitterCannotCountAsSustainedSubjectMovement() {
+        val tracker = SubjectMotionTracker()
+        assertNull(tracker.update(reading(1_000L, person(.20f)), Steadiness.STEADY, 1_000L))
+        assertNull(tracker.update(reading(1_500L, person(.28f)), Steadiness.STEADY, 1_500L))
+        assertNull(tracker.update(reading(2_000L, person(.20f)), Steadiness.STEADY, 2_000L))
+        assertNull(tracker.update(reading(2_500L, person(.28f)), Steadiness.STEADY, 2_500L))
+        assertNull(tracker.update(reading(3_000L, person(.20f)), Steadiness.STEADY, 3_000L))
+    }
+
+    @Test fun broadFrameWideChangeInvalidatesSubjectMotionEvenWhenImuIsSteady() {
+        val tracker = SubjectMotionTracker()
+        assertNull(tracker.update(reading(1_000L, person(.20f)), Steadiness.STEADY, 1_000L))
+        val broadChange = scene.copy(previewMotion = PreviewMotion(22f, .62f, 3))
+        assertNull(tracker.update(
+            SceneReading(broadChange, 1_500L,
+                subjectDetection = SubjectDetectionReading(listOf(person(.30f)), 1_500L)),
+            Steadiness.STEADY,
+            1_500L
+        ))
+        assertNull(tracker.update(reading(2_000L, person(.40f)), Steadiness.STEADY, 2_000L))
+        assertNull(tracker.update(reading(2_500L, person(.50f)), Steadiness.STEADY, 2_500L))
+    }
+
     @Test fun staticCocoCategoriesDoNotClaimSubjectMotion() {
         val tracker = SubjectMotionTracker()
         fun chair(at: Long, center: Float) = SceneReading(
