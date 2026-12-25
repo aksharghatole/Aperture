@@ -113,4 +113,28 @@ class SceneModeTrackerTest {
                 automatic.automaticMode(reading, at))
         }
     }
+
+    @Test fun nearDuplicateFramesCannotSatisfySceneStability() {
+        val tracker = SceneModeTracker()
+        for (at in listOf(1_000L, 1_050L, 1_100L, 1_150L, 1_200L)) {
+            assertNull(tracker.automaticMode(SceneReading(face, at), at))
+        }
+        assertNull(tracker.automaticMode(SceneReading(face, 1_350L), 1_350L))
+        // Four genuinely spaced samples (1,000, 1,150, 1,350, 1,500) qualify.
+        assertEquals(ShootingMode.PORTRAIT,
+            tracker.automaticMode(SceneReading(face, 1_500L), 1_500L))
+        assertEquals(ShootingMode.PORTRAIT,
+            tracker.automaticMode(SceneReading(face, 1_700L), 1_700L))
+    }
+
+    @Test fun outOfOrderFramesAreDiscardedInsteadOfSeedingNewEvidence() {
+        val tracker = SceneModeTracker()
+        assertNull(tracker.update(SceneReading(face, 1_000), 1_000))
+        assertNull(tracker.update(SceneReading(face, 1_350), 1_350))
+        assertNull(tracker.update(SceneReading(face, 1_200), 1_400))
+        assertNull(tracker.update(SceneReading(face, 1_550), 1_550))
+        assertNull(tracker.update(SceneReading(face, 1_900), 1_900))
+        assertEquals(SceneModeSuggestion.PEOPLE,
+            tracker.update(SceneReading(face, 2_250), 2_250))
+    }
 }
