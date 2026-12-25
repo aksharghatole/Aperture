@@ -12,6 +12,7 @@ Aperture's optional subject detector uses MediaPipe EfficientDet-Lite0 INT8:
 - Weight license declared by the LiteRT Community model card: Apache-2.0
 - Model storage: Google MediaPipe model registry; the download task verifies the byte hash before packaging.
 - Runtime: MediaPipe Tasks Vision 0.10.35 (pre-LiteRT-v2), compatible with the repository's Kotlin 2.0 toolchain. The Tasks Android path supports API 24+; Aperture minSdk is 29.
+- The opt-in dependency graph overrides the older transitive Guava and protobuf-javalite versions with Android Guava 33.8.0 and protobuf-javalite 4.27.5 to address known advisories in the published 0.10.35 dependency tree.
 
 References:
 - [Model card and artifact metadata](https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0)
