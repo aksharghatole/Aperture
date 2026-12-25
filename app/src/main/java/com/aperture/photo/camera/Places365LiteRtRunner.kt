@@ -7,9 +7,8 @@ import java.nio.ByteOrder
 /**
  * CPU-only LiteRT runner for the pinned Places365 float32 artifact.
  *
- * The caller owns image conversion and must supply a direct, native-order FLOAT32 buffer
- * matching the model's input tensor. This keeps model-specific resize/normalization out of
- * camera analysis until the exact exported artifact's preprocessing contract is verified.
+ * The caller supplies a direct, native-order FLOAT32 tensor produced by
+ * Places365ImagePreprocessor. Model shape and output count are checked at initialization.
  *
  * Construct, invoke, and close this runner on a dedicated background executor, never the UI
  * thread. Calls are serialized because Interpreter instances are not thread-safe.
