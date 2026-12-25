@@ -2,7 +2,7 @@ package com.aperture.photo.camera
 
 import kotlin.math.sqrt
 
-internal enum class MotionChannel(val limit: Double) { ROTATION(.065), TRANSLATION(.30) }
+internal enum class MotionChannel(val limit: Float) { ROTATION(.065f), TRANSLATION(.30f) }
 internal enum class Steadiness(val label: String) {
     UNAVAILABLE("Motion sensors unavailable"), WAITING("Checking motion…"),
     MOVING("Hold the phone still"), STEADY("Phone appears steady")
@@ -58,7 +58,7 @@ internal class SteadinessTracker {
         }
         state.last = at
         val magnitude = sqrt(x.toDouble() * x + y.toDouble() * y + z.toDouble() * z)
-        if (magnitude > kind.limit) {
+        if (magnitude > kind.limit.toDouble()) {
             state.quietSince = null
             state.movedAt = at
         } else if (state.quietSince == null) state.quietSince = at
