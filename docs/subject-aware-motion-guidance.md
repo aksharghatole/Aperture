@@ -11,7 +11,7 @@ Aperture's optional subject detector uses MediaPipe EfficientDet-Lite0 INT8:
 - Labels: COCO object categories embedded in TFLite metadata
 - Weight license declared by the LiteRT Community model card: Apache-2.0
 - Model storage: Google MediaPipe model registry; the download task verifies the byte hash before packaging.
-- Runtime: MediaPipe Tasks Vision 1.5.0, Android minSdk 28 (Aperture minSdk 29).
+- Runtime: MediaPipe Tasks Vision 0.10.35 (pre-LiteRT-v2), compatible with the repository's Kotlin 2.0 toolchain. The Tasks Android path supports API 24+; Aperture minSdk is 29.
 
 References:
 - [Model card and artifact metadata](https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0)
