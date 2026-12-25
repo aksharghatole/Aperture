@@ -186,7 +186,8 @@ object Composition {
 
     /** Screen-relative roll using the display's clockwise quarter-turn index (Surface.ROTATION_*). */
     fun sensorRoll(x: Float, y: Float, z: Float, displayQuarterTurns: Int): Float? {
-        if (kotlin.math.hypot(x, y) < 4f || abs(z) > 8.7f) return null
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite() ||
+            kotlin.math.hypot(x, y) < 4f || abs(z) > 8.7f) return null
         val (screenX, screenY) = when (displayQuarterTurns) {
             0 -> x to y
             1 -> -y to x

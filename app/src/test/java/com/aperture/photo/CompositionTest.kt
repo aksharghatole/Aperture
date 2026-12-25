@@ -110,6 +110,9 @@ class CompositionTest {
         assertEquals(0f, Composition.sensorRoll(0f, -9.8f, 0f, 2)!!, .001f)
         assertNull(Composition.sensorRoll(.2f, .1f, 9.8f, 0))
         assertNull(Composition.sensorRoll(0f, 9.8f, 0f, 4))
+        assertNull(Composition.sensorRoll(Float.NaN, 9.8f, 0f, 0))
+        assertNull(Composition.sensorRoll(9.8f, Float.POSITIVE_INFINITY, 0f, 0))
+        assertNull(Composition.sensorRoll(9.8f, 0f, Float.NaN, 0))
         assertEquals("Rotate clockwise · 12°", Composition.guidance(null, 12f, Framing.HORIZON))
     }
 }
