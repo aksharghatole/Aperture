@@ -3,8 +3,8 @@ package com.aperture.photo.camera
 import com.aperture.photo.BuildConfig
 
 /**
- * Model rollout controls. Semantic inference stays opt-in until the pinned model asset,
- * image preprocessing contract, and representative Android-device benchmarks ship together.
+ * Model rollout controls. Semantic inference stays opt-in until representative Android-device
+ * latency, memory, and thermal behavior have been measured.
  */
 internal object SceneModelRollout {
     const val Places365AssetName = "places_fp16.tflite"
