@@ -20,6 +20,12 @@ class SceneReadingTest {
         assertNull(SceneReading.accept(reading, 5_000))
     }
 
+    @Test fun negativeMonotonicTimestampsAreRejected() {
+        assertNull(SceneReading.accept(SceneReading(scene, -1L), 0L))
+        assertNull(SceneReading.accept(SceneReading(scene, 0L), -1L))
+        assertEquals(0L, SceneReading(scene, -1L).remainingMillis(0L))
+    }
+
     @Test fun invalidOrStaleAnalysisLeavesManualGuidesAndFreshFramesRestoreCues() {
         fun hint(reading: SceneReading?, now: Long) = Composition.guidance(
             SceneReading.accept(reading, now)?.scene, 0f, ShootingMode.MACRO, analysisAvailable = false
