@@ -92,7 +92,8 @@ internal object LivePhotographyAdvisor {
             )
         }
 
-        val stableExposure = exposureSuggestion
+        // A stability result has no independent clock; it is valid only with its source reading.
+        val stableExposure = exposureSuggestion.takeIf { freshReading != null }
         if (stableExposure == ExposureSuggestion.DARK || stableExposure == ExposureSuggestion.BRIGHT) {
             val darkAndAtRisk = stableExposure == ExposureSuggestion.DARK &&
                 (repeatedPreviewMotion || phoneMoving || slowForMode)
