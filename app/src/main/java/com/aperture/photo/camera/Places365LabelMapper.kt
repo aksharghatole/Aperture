@@ -31,9 +31,7 @@ internal object Places365LabelMapper {
         "garage_indoor" to "street",
         "garage_outdoor" to "street",
         "lake_natural" to "landscape",
-        "library_indoor" to "street",
         "mountain_path" to "landscape",
-        "museum_outdoor" to "street",
         "parking_garage_indoor" to "street",
         "parking_garage_outdoor" to "street",
         "stadium_soccer" to "action",
@@ -119,7 +117,6 @@ internal object Places365LabelMapper {
         "waterfall" to "landscape",
         "wheat_field" to "landscape",
         "wind_farm" to "landscape",
-        "zoo" to "pets"
     )
 
     fun canonicalLabel(places365Label: String): String? =
