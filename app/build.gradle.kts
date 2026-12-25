@@ -1,8 +1,14 @@
+import java.net.URL as JvmURL
+import java.security.MessageDigest as JvmMessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val includePlaces365Model = providers.gradleProperty("includePlaces365Model")
+    .map(String::toBoolean).getOrElse(false)
 
 android {
     namespace = "com.aperture.photo"
@@ -15,6 +21,7 @@ android {
         targetSdk = 35
         versionCode = 33
         versionName = "0.3.30"
+        buildConfigField("boolean", "PLACES365_ENABLED", includePlaces365Model.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -42,7 +49,11 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    androidResources { noCompress += "tflite" }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -71,10 +82,40 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.3")
     implementation("androidx.camera:camera-view:1.5.3")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // Stable Java Interpreter API avoids raising the app Kotlin compiler requirement.
+    implementation("org.tensorflow:tensorflow-lite:2.17.0")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     testImplementation("junit:junit:4.13.2")
+}
+
+val downloadPlaces365Model by tasks.registering {
+    val modelFile = layout.projectDirectory.file("src/main/assets/places_fp16.tflite")
+    outputs.file(modelFile)
+    onlyIf { includePlaces365Model }
+    doLast {
+        val destination = modelFile.asFile
+        if (!destination.exists() || destination.length() != 22_775_088L) {
+            destination.parentFile.mkdirs()
+            val source = JvmURL(
+                "https://huggingface.co/litert-community/Places365-ResNet18-LiteRT/resolve/84c7567db15cf832bbeae925a0e53ddc3df9008a/places_fp16.tflite"
+            )
+            source.openStream().use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        val digest = JvmMessageDigest.getInstance("SHA-256")
+            .digest(destination.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(digest == "8eb6c7ee5ec21be435d6d11f24bd68e13199bb457ff4c01fb07bde213f289d39") {
+            "Places365 model checksum mismatch; refusing to package an unverified model."
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadPlaces365Model)
 }

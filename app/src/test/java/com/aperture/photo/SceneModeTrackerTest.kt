@@ -137,4 +137,22 @@ class SceneModeTrackerTest {
         assertEquals(SceneModeSuggestion.PEOPLE,
             tracker.update(SceneReading(face, 2_250), 2_250))
     }
+
+    @Test fun stableSemanticLabelsCanDriveSceneSpecificModes() {
+        assertEquals(SceneModeSuggestion.LANDSCAPE, SceneModePolicy.classify(normal, "landscape"))
+        assertEquals(SceneModeSuggestion.ARCHITECTURE, SceneModePolicy.classify(normal, "architecture"))
+        assertEquals(SceneModeSuggestion.FOOD, SceneModePolicy.classify(normal, "food"))
+        assertEquals(SceneModeSuggestion.STREET, SceneModePolicy.classify(normal, "street"))
+        assertNull(SceneModePolicy.classify(normal, "pets"))
+    }
+
+    @Test fun semanticModeRequiresTheSameFreshReadingConsensusAsHeuristicModes() {
+        val tracker = SceneModeTracker()
+        for (at in listOf(1_000L, 1_350L)) {
+            assertNull(tracker.update(SceneReading(normal, at, "landscape"), at))
+        }
+        assertEquals(SceneModeSuggestion.LANDSCAPE,
+            tracker.update(SceneReading(normal, 1_700L, "landscape"), 1_700L))
+        assertNull(tracker.update(SceneReading(normal, 2_400L, null), 2_400L))
+    }
 }

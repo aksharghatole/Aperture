@@ -11,6 +11,8 @@ internal class FrameAnalyzer(
     private val sceneAssist: () -> Boolean,
     private val portraitDetectionEnabled: () -> Boolean,
     private val referenceFrames: ReferenceFrameSampler,
+    private val semanticWorker: SceneModelWorker? = null,
+    private val semanticEnabled: () -> Boolean = { false },
     private val onScene: (ShootingMode, Boolean, Boolean, SceneReading?) -> Unit
 ) : ImageAnalysis.Analyzer {
     private var lastFrame = 0L
@@ -22,6 +24,11 @@ internal class FrameAnalyzer(
     private val faceTracker = PortraitTracker()
     private val lightTracker = SubjectLightTracker()
     private val motionTracker = PreviewMotionTracker()
+    private val semanticEvidence = SceneModelEvidenceTracker()
+    private val semanticLock = Any()
+    @Volatile private var semanticLabel: String? = null
+    @Volatile private var semanticGeneration = 0L
+    @Volatile private var latestReading: SceneReading? = null
     private val portraitDetector by lazy { PortraitDetector() }
 
     override fun analyze(image: ImageProxy) {
@@ -35,6 +42,12 @@ internal class FrameAnalyzer(
             val changed = mode != previousMode || assist != previousAssist ||
                 portraitDetection != previousPortraitDetection
             if (!changed && now - lastFrame < interval) return
+            if (changed) {
+                semanticGeneration++
+                semanticWorker?.reset()
+                synchronized(semanticLock) { semanticEvidence.clear() }
+                semanticLabel = null
+            }
             if (now - lastFrame >= SceneReading.MaxAgeMillis || changed) {
                 detailTracker.update(null)
                 faceTracker.update(null)
@@ -81,7 +94,22 @@ internal class FrameAnalyzer(
                     portrait?.group?.let { SubjectLight.measure(samples, Size, Size, it) }
                         ?: portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) }),
                 previewMotion = motionTracker.update(samples, now))
-            onScene(mode, assist, portraitDetection, SceneReading(tracked, now))
+            val reading = SceneReading(tracked, now, semanticLabel)
+            latestReading = reading
+            onScene(mode, assist, portraitDetection, reading)
+            val generation = semanticGeneration
+            semanticWorker?.offer(now, semanticEnabled(), {
+                Places365ImagePreprocessor.from(image, mirrored)
+            }) { prediction ->
+                if (generation != semanticGeneration) return@offer
+                val stableLabel = synchronized(semanticLock) {
+                    semanticEvidence.update(prediction, SystemClock.elapsedRealtime())
+                }
+                semanticLabel = stableLabel
+                latestReading?.let { current ->
+                    onScene(mode, assist, portraitDetection, current.copy(semanticLabel = stableLabel))
+                }
+            }
         } catch (_: RuntimeException) {
             invalidate(mode, assist, portraitDetection)
         } finally {
@@ -94,6 +122,11 @@ internal class FrameAnalyzer(
         faceTracker.update(null)
         lightTracker.update(null)
         motionTracker.clear()
+        semanticGeneration++
+        semanticWorker?.reset()
+        synchronized(semanticLock) { semanticEvidence.clear() }
+        semanticLabel = null
+        latestReading = null
         onScene(mode, assist, portraitDetection, null)
     }
 

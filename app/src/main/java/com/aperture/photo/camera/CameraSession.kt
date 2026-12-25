@@ -73,6 +73,9 @@ internal class CameraSession(
         }
     }
     private val analyzer = Executors.newSingleThreadExecutor()
+    private val semanticWorker = if (SceneModelRollout.Places365Enabled) {
+        SceneModelWorker(createRunner = { Places365ModelAssets.createRunner(view.context) })
+    } else null
     private val providerFuture = ProcessCameraProvider.getInstance(view.context)
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
@@ -151,7 +154,7 @@ internal class CameraSession(
                 hdrPreviewReady = streaming
                 if (streaming) mainHandler.removeCallbacks(hdrStartupTimeout)
             }
-            if (streaming) applyFilm()
+            if (streaming) applyFilm() else semanticWorker?.reset()
             onReady(streaming, canFlip, analysis != null)
         }
         providerFuture.addListener({
@@ -290,7 +293,8 @@ internal class CameraSession(
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             val referenceSampler = ReferenceFrameSampler()
             val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist },
-                { portraitDetectionEnabled }, referenceSampler) { mode, assist, portrait, scene ->
+                { portraitDetectionEnabled }, referenceSampler, semanticWorker,
+                { SceneModelRollout.Places365Enabled }) { mode, assist, portrait, scene ->
                 main.execute {
                     if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                         analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
@@ -384,6 +388,7 @@ internal class CameraSession(
     }
 
     private fun invalidateRequestsForPause() {
+        semanticWorker?.reset()
         if (proControls.state.hasOverrides) {
             rebindAfterProPause = true
             proControls.detach()
@@ -793,6 +798,7 @@ internal class CameraSession(
     }
 
     private fun unbind() {
+        semanticWorker?.reset()
         proControls.detach()
         proShot = null
         onProCapture(null)
@@ -831,6 +837,7 @@ internal class CameraSession(
 
     fun close() {
         closed = true
+        semanticWorker?.close()
         displays?.unregisterDisplayListener(displayListener)
         view.removeOnLayoutChangeListener(layoutListener)
         view.previewStreamState.removeObservers(owner)

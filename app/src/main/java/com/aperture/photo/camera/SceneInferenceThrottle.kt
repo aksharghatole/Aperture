@@ -4,11 +4,12 @@ package com.aperture.photo.camera
  * Admission policy for optional semantic scene inference.
  *
  * Keeps expensive model execution off the frame-by-frame path: at most one inference
- * may be active and a new one is admitted only after the configured interval.
+ * may be active and a new one is admitted every 500 ms at most. This leaves room for the
+ * three-sample evidence tracker to build consensus inside its 700 ms maximum sample gap.
  * Call reset when the camera surface is hidden or the model is closed.
  */
 internal class SceneInferenceThrottle(
-    private val minimumIntervalMillis: Long = 1_000L
+    private val minimumIntervalMillis: Long = 500L
 ) {
     init { require(minimumIntervalMillis > 0L) }
 
