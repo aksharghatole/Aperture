@@ -103,7 +103,7 @@ class LivePhotographyAdvisorTest {
     }
 
     @Test fun highIsoWarnsOutsideNightButNightKeepsItsIntentionalLook() {
-        val preview = PreviewSettings(8_000_000L, 3200, 1_000L)
+        val preview = PreviewSettings(2_000_000L, 3200, 1_000L)
         assertEquals("Watch high ISO noise",
             advise(preview = preview, mode = ShootingMode.STREET, exposure = null)?.title)
         assertNull(advise(preview = preview, mode = ShootingMode.NIGHT, exposure = null))
