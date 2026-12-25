@@ -282,7 +282,7 @@ internal fun CameraScreen(
     var steadyCountdown by remember(steadyShot) { mutableStateOf(false) }
     val latestRoll by rememberUpdatedState(roll)
     val motion = rememberMotionMonitor(granted && ready)
-    val subjectMotionTracker = remember(session, mode) { SubjectMotionTracker() }
+    val subjectMotionTracker = remember(session, mode, zoom.ratio) { SubjectMotionTracker() }
     var subjectMotion by remember(subjectMotionTracker) { mutableStateOf<SubjectMotionEvidence?>(null) }
     LaunchedEffect(subjectMotionTracker, reading, motion.status) {
         subjectMotion = subjectMotionTracker.update(reading, motion.status, SystemClock.elapsedRealtime())
