@@ -36,6 +36,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Observer
+import com.aperture.photo.BuildConfig
 import com.aperture.photo.imaging.Film
 import com.aperture.photo.imaging.PhotoRenderer
 import com.aperture.photo.imaging.Recipe
@@ -75,6 +76,9 @@ internal class CameraSession(
     private val analyzer = Executors.newSingleThreadExecutor()
     private val semanticWorker = if (SceneModelRollout.Places365Enabled) {
         SceneModelWorker(createRunner = { Places365ModelAssets.createRunner(view.context) })
+    } else null
+    private val subjectWorker = if (BuildConfig.SUBJECT_DETECTOR_ENABLED) {
+        SubjectObjectWorker(createRunner = { SubjectDetectionRuntime.createRunner(view.context) })
     } else null
     private val providerFuture = ProcessCameraProvider.getInstance(view.context)
     private var provider: ProcessCameraProvider? = null
@@ -294,7 +298,8 @@ internal class CameraSession(
             val referenceSampler = ReferenceFrameSampler()
             val sceneAnalyzer = FrameAnalyzer(front, { shootingMode }, { sceneAssist },
                 { portraitDetectionEnabled }, referenceSampler, semanticWorker,
-                { SceneModelRollout.Places365Enabled }) { mode, assist, portrait, scene ->
+                { SceneModelRollout.Places365Enabled }, subjectWorker,
+                { BuildConfig.SUBJECT_DETECTOR_ENABLED }) { mode, assist, portrait, scene ->
                 main.execute {
                     if (!closed && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                         analysis === analysisUseCase && mode == shootingMode && assist == sceneAssist &&
@@ -799,6 +804,7 @@ internal class CameraSession(
 
     private fun unbind() {
         semanticWorker?.reset()
+        subjectWorker?.reset()
         proControls.detach()
         proShot = null
         onProCapture(null)
@@ -838,6 +844,7 @@ internal class CameraSession(
     fun close() {
         closed = true
         semanticWorker?.close()
+        subjectWorker?.close()
         displays?.unregisterDisplayListener(displayListener)
         view.removeOnLayoutChangeListener(layoutListener)
         view.previewStreamState.removeObservers(owner)
