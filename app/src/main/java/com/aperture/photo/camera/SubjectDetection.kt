@@ -2,7 +2,7 @@ package com.aperture.photo.camera
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.camera.core.ImageFormat
+import android.graphics.ImageFormat
 import androidx.camera.core.ImageProxy
 import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
