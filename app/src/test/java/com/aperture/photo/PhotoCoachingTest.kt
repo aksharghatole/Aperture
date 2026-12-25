@@ -18,6 +18,15 @@ class PhotoCoachingTest {
         findings = emptyList()
     )
 
+    @Test fun withholdsAdviceWhenThePreviewHasTooFewOpaqueSamples() {
+        assertTrue(PhotoCoaching.suggestions(review(sampleCount = 1023, nearWhite = 40)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(sampleCount = 0, nearBlack = 40, nearWhite = 40)).isEmpty())
+    }
+
+    @Test fun acceptsAdviceAtTheMinimumSampleCount() {
+        assertEquals(1, PhotoCoaching.suggestions(review(sampleCount = 1024, nearWhite = 18)).size)
+    }
+
     @Test fun givesOptionalHighlightAdviceOnlyWhenThresholdIsMet() {
         assertTrue(PhotoCoaching.suggestions(review(nearWhite = 9)).isEmpty())
         val tip = PhotoCoaching.suggestions(review(nearWhite = 18)).single()
