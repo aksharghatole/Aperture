@@ -1,3 +1,6 @@
+import java.net.URL as JvmURL
+import java.security.MessageDigest as JvmMessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -97,14 +100,14 @@ val downloadPlaces365Model by tasks.registering {
         val destination = modelFile.asFile
         if (!destination.exists() || destination.length() != 22_775_088L) {
             destination.parentFile.mkdirs()
-            val source = java.net.URL(
+            val source = JvmURL(
                 "https://huggingface.co/litert-community/Places365-ResNet18-LiteRT/resolve/84c7567db15cf832bbeae925a0e53ddc3df9008a/places_fp16.tflite"
             )
             source.openStream().use { input ->
                 destination.outputStream().use { output -> input.copyTo(output) }
             }
         }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = JvmMessageDigest.getInstance("SHA-256")
             .digest(destination.readBytes())
             .joinToString("") { "%02x".format(it) }
         check(digest == "8eb6c7ee5ec21be435d6d11f24bd68e13199bb457ff4c01fb07bde213f289d39") {
