@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val includePlaces365Model = providers.gradleProperty("includePlaces365Model")
+    .map(String::toBoolean).getOrElse(false)
+
 android {
     namespace = "com.aperture.photo"
     compileSdk = 35
@@ -15,6 +18,7 @@ android {
         targetSdk = 35
         versionCode = 33
         versionName = "0.3.30"
+        buildConfigField("boolean", "PLACES365_ENABLED", includePlaces365Model.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -43,7 +47,10 @@ android {
     }
 
     androidResources { noCompress += "tflite" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -80,4 +87,32 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     testImplementation("junit:junit:4.13.2")
+}
+
+val downloadPlaces365Model by tasks.registering {
+    val modelFile = layout.projectDirectory.file("src/main/assets/places_fp16.tflite")
+    outputs.file(modelFile)
+    onlyIf { includePlaces365Model }
+    doLast {
+        val destination = modelFile.asFile
+        if (!destination.exists() || destination.length() != 22_775_088L) {
+            destination.parentFile.mkdirs()
+            val source = java.net.URL(
+                "https://huggingface.co/litert-community/Places365-ResNet18-LiteRT/resolve/84c7567db15cf832bbeae925a0e53ddc3df9008a/places_fp16.tflite"
+            )
+            source.openStream().use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(destination.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(digest == "8eb6c7ee5ec21be435d6d11f24bd68e13199bb457ff4c01fb07bde213f289d39") {
+            "Places365 model checksum mismatch; refusing to package an unverified model."
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadPlaces365Model)
 }
