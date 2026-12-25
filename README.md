@@ -1,53 +1,49 @@
 # Aperture
 
-Aperture is an offline photography app for Android. Choose Intelligent Auto, Guided, or Pro camera assistance, use film looks while shooting, then make reversible edits in the on-device darkroom. After a shot, open a suggested Auto Enhance preview directly from the camera and choose whether to apply it.
+Aperture is an Android camera app I'm building to help people take better photos.
 
-In **Intelligent Auto**, Aperture automatically checks the light for a supported exposure correction and checks again after each capture. Turn on **Auto edit** beneath **Camera mode** to save an undoable tonal adjustment with each eligible photo. Use **Review auto edit** to open it in Darkroom, then use **Before** to compare it with the capture look.
+The idea is simple: the camera should do more than capture a picture. It should help you notice the light, improve your framing, keep the shot steady, and learn a little about photography along the way.
 
-Choose **Auto scene** in the shooting-mode row to let Intelligent Auto select Portrait framing from stable face evidence or Night framing from sustained low light. Street supplies general framing while the app waits for evidence. Tap any named shooting mode to take over manually.
+## What it can do
 
-Select **Pro** to see the active lens’s reported controls. On supported lenses you can lock the preview’s ISO and shutter, try a faster handheld starting point, choose a white-balance preset, or set focus distance. The **Pro settings** panel checks preview confirmation and shows reported settings confirmation for the last capture. Manual exposure uses the reported sensor range up to one second to keep the viewfinder responsive.
+- **Intelligent Auto, Guided and Pro** camera modes.
+- Shooting modes for portraits, landscapes, street, architecture, food, macro and night photography.
+- Composition guides, level indicators, focus feedback and shooting tips.
+- Film looks while shooting.
+- A built-in Darkroom for editing photos with curves, HSL, masks, crop and other adjustments.
+- Reference-photo alignment to help recreate a composition.
+- Local photo library, virtual film rolls and backup tools.
+- Camera diagnostics to help test how the app works on different phones.
 
-While you frame a shot in **Pro**, the settings panel can flag repeated near-white highlights, a dark preview, or phone movement at a slow shutter speed. Tap a suggested exposure or shutter and ISO pair to apply it. The light check uses sampled preview brightness and the steadiness hint uses phone sensors.
+Aperture works offline for its camera analysis and editing features. Edits are reversible, and your original photos are kept.
 
-- Choose Natural, Cinematic, Action, Detail, Portrait, Night, or Analog creative intention. Portrait and Night suggestions wait for stable offline scene evidence; unsupported controls remain automatic.
-- Frame a shot with composition and level guides, guided exposure, optional scene-mode suggestions and a shooting coach for seven photography modes.
-- Browse your photos and adjust color, crop, curves, and more.
-- Keep the original and export an edited JPEG when you’re ready.
+## Still a work in progress
 
-Darkroom’s **Bloom** spreads a neutral glow around bright areas. **Halation** adds a tighter warm fringe. Adjust either effect in the edit tools, save it in an AnalogLab preset, or export it in the finished JPEG.
+I'm building this in the open, so not everything is finished. Automatic scene recognition is still limited, and camera features can behave differently from one phone to another. I want to test things properly rather than claim they work everywhere.
 
-Camera controls are gated by the active lens's reported capabilities. Physical lens behavior, preview-to-capture agreement, and manufacturer-specific differences still need verification on actual devices.
+The bigger goal is to make Aperture feel like a helpful photography companion: understand more scenes, make smarter capture suggestions, and give useful feedback without taking creative control away from you.
 
-Open **Reference → Choose from Aperture Library** to use a saved Aperture photo, including its saved Darkroom edits. **Choose from device** opens Android’s photo picker. The **Reference** panel shows the currently selected photo.
+## Build it
 
-To match a reference setup, choose **Reference → Align in viewfinder → Match overlay** while pointing at the same scene. Aperture compares local grayscale detail offline and can adjust the overlay’s position, scale, and rotation within 10° in either direction. Drag, pinch, and twist to align manually, or use the sliders in **Reference**. Captures contain the camera image only.
-
-A strong match can also correct small differences in perspective when details across the image support the correction. Use **Remove perspective correction** in **Reference** to keep the other alignment settings.
-
-After a strong match with the **Clean** look, Aperture can also tell you whether corresponding areas in the camera preview look brighter, darker, warmer, or cooler than the reference. These comparisons describe image appearance and leave camera settings to you.
-
-After successful tap focus, **Auto capture** can arm one shot on cameras with preview analysis and supported motion sensors. Keep the phone still and framing aligned through the one-second countdown. Tap the shutter or press Back to cancel. Camera steadiness comes from phone sensors. Subject motion remains unmeasured.
-
-The **HDR capture** switch appears when the active camera reports a CameraX HDR extension. It uses the device manufacturer's still-photo processing and saves a JPEG. Live scene analysis, automatic capture, and manual camera controls pause until standard capture resumes. Switching lenses returns to standard capture. HDR image quality and latency depend on the device and still need physical-device testing.
-
-
-### Advanced Darkroom and virtual film rolls
-
-Use **HSL** to adjust hue, saturation and lightness for eight color bands. **Masks** supports radial and linear local exposure, contrast and saturation, with geometry controls and optional touch positioning. **Light leak** adds adjustable edge warmth. Edits are reversible and included in JPEG exports.
-
-Open the camera film roll controls to start a 12, 24 or 36-frame roll with a fixed capture film. Browse rolls in Library, preview numbered contact sheets and export them as JPEGs. Export resolution adapts to estimated available memory. Library backups include roll metadata; restored rolls are archived and conflicting rolls are skipped. Physical camera and low-memory device validation remain open.
-
-### Check your phone's camera
-
-Open **More → Diagnostics → Start camera check** and aim at a well-lit subject with visible detail. Once the preview starts, try **Test center autofocus** if available and **Take test photo**. Aperture checks that the temporary JPEG decodes and discards it after the check. Use **Copy report** or **Share text report** to send results. To check the other camera, copy the current report first, then choose **Switch camera and start new checks**. The report contains your phone model, Android and app versions, and camera and sensor results.
-
-### Build it
-
-You’ll need JDK 17 or 21 and Android SDK Platform 35. Build and check the app with:
+You'll need JDK 17 or 21 and Android SDK Platform 35.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew assembleDebug
 ```
 
-GitHub Actions also builds a debug APK for testing. Versioned, signed APK releases can be published from GitHub Releases; see the [release setup](README-REFERENCE.md#installing-and-updating-release-apks). See [Actions](https://github.com/aksharghatole/Aperture/actions), the [roadmap](ROADMAP.md), or the [project reference](README-REFERENCE.md) for more detail.
+Run the tests with:
+
+```sh
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+```
+
+## Get involved
+
+Found a bug or have an idea? [Open an issue](https://github.com/aksharghatole/Aperture/issues).
+
+For more detail, see the [project roadmap](ROADMAP.md) and [development notes](README-REFERENCE.md).
+
+---
+
+Built with Kotlin, Jetpack Compose and CameraX.
