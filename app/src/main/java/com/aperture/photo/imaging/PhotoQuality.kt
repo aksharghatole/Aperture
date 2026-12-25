@@ -12,7 +12,8 @@ internal data class PhotoReview(
     /** Conservative green/magenta adjustment inferred from the same distributed samples. */
     val neutralTintCorrection: Float? = null,
     val colorHighlightPercent: Int = 0,
-    val recoverableShadowPercent: Int? = null
+    /** Share of sampled rendered pixels in a dark tonal band; does not measure recoverable detail. */
+    val darkTonePercent: Int? = null
 )
 
 /** Measurements of a bounded, evenly sampled rendered preview, not the original sensor data.
