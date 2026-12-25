@@ -93,8 +93,8 @@ dependencies {
     // Stable Java Interpreter API avoids raising the app Kotlin compiler requirement.
     implementation("org.tensorflow:tensorflow-lite:2.17.0")
     if (includeSubjectDetectorModel) {
-        // MediaPipe Tasks 1.5.0 supports Android API 28+ and the 16 KB page-size requirement.
-        implementation("com.google.mediapipe:tasks-vision:1.5.0")
+        // Pin the pre-LiteRT-v2 Tasks runtime to stay compatible with the repo's Kotlin 2.0 toolchain.
+        implementation("com.google.mediapipe:tasks-vision:0.10.35")
     }
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
