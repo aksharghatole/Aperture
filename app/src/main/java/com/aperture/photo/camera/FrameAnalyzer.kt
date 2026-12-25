@@ -27,6 +27,7 @@ internal class FrameAnalyzer(
     private val semanticEvidence = SceneModelEvidenceTracker()
     private val semanticLock = Any()
     @Volatile private var semanticLabel: String? = null
+    @Volatile private var semanticGeneration = 0L
     @Volatile private var latestReading: SceneReading? = null
     private val portraitDetector by lazy { PortraitDetector() }
 
@@ -42,6 +43,7 @@ internal class FrameAnalyzer(
                 portraitDetection != previousPortraitDetection
             if (!changed && now - lastFrame < interval) return
             if (changed) {
+                semanticGeneration++
                 semanticWorker?.reset()
                 synchronized(semanticLock) { semanticEvidence.clear() }
                 semanticLabel = null
@@ -95,9 +97,11 @@ internal class FrameAnalyzer(
             val reading = SceneReading(tracked, now, semanticLabel)
             latestReading = reading
             onScene(mode, assist, portraitDetection, reading)
+            val generation = semanticGeneration
             semanticWorker?.offer(now, semanticEnabled(), {
                 Places365ImagePreprocessor.from(image, mirrored)
             }) { prediction ->
+                if (generation != semanticGeneration) return@offer
                 val stableLabel = synchronized(semanticLock) {
                     semanticEvidence.update(prediction, SystemClock.elapsedRealtime())
                 }
@@ -118,6 +122,7 @@ internal class FrameAnalyzer(
         faceTracker.update(null)
         lightTracker.update(null)
         motionTracker.clear()
+        semanticGeneration++
         semanticWorker?.reset()
         synchronized(semanticLock) { semanticEvidence.clear() }
         semanticLabel = null
