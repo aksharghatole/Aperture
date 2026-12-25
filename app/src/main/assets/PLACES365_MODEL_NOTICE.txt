@@ -11,7 +11,7 @@ Task: Places365 365-category scene classification.
 The model card identifies MIT licensing for its converted artifact and CSAILVision/places365 as the upstream source. The original Places365 pretrained model weights are distributed under the upstream project's CC BY attribution terms. Keep the upstream attribution with redistributed builds and review the pinned model card and upstream terms before changing the artifact or conversion.
 
 Ordered labels are derived from:
-https://github.com/CSAILVision/places365/blob/master/categories_places365.txt
+https://github.com/CSAILVision/places365/blob/5260c7f668d6c4d5bb7a0588b90405aed3a8eec1/categories_places365.txt
 
 The original Places365 reference preprocessing resizes to 224x224, converts RGB values to [0,1], then applies ImageNet channel normalization:
 mean = [0.485, 0.456, 0.406]
