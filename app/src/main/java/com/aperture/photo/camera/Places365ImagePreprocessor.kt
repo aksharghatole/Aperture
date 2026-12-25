@@ -72,28 +72,31 @@ internal object Places365ImagePreprocessor {
         return output
     }
 
-    private fun sample(
-        buffer: ByteBuffer,
-        base: Int,
-        x: Float,
-        y: Float,
-        rowStride: Int,
-        pixelStride: Int,
-        maxX: Int,
-        maxY: Int
-    ): Float {
-        val safeX = x.coerceIn(0f, maxX.toFloat())
-        val safeY = y.coerceIn(0f, maxY.toFloat())
-        val x0 = floor(safeX).toInt()
-        val y0 = floor(safeY).toInt()
-        val x1 = (x0 + 1).coerceAtMost(maxX)
-        val y1 = (y0 + 1).coerceAtMost(maxY)
-        val fx = safeX - x0
-        val fy = safeY - y0
-        fun at(px: Int, py: Int): Float =
-            (buffer.get(base + py * rowStride + px * pixelStride).toInt() and 0xff).toFloat()
-        val top = at(x0, y0) * (1f - fx) + at(x1, y0) * fx
-        val bottom = at(x0, y1) * (1f - fx) + at(x1, y1) * fx
-        return top * (1f - fy) + bottom * fy
-    }
+}
+
+/** Bilinear plane sampling with edge clamping for the final row/column. */
+internal fun samplePlane(
+    buffer: ByteBuffer,
+    base: Int,
+    x: Float,
+    y: Float,
+    rowStride: Int,
+    pixelStride: Int,
+    width: Int,
+    height: Int
+): Float {
+    require(width > 0 && height > 0)
+    val boundedX = x.coerceIn(0f, (width - 1).toFloat())
+    val boundedY = y.coerceIn(0f, (height - 1).toFloat())
+    val x0 = floor(boundedX).toInt()
+    val y0 = floor(boundedY).toInt()
+    val x1 = (x0 + 1).coerceAtMost(width - 1)
+    val y1 = (y0 + 1).coerceAtMost(height - 1)
+    val fx = boundedX - x0
+    val fy = boundedY - y0
+    fun at(px: Int, py: Int): Float =
+        (buffer.get(base + py * rowStride + px * pixelStride).toInt() and 0xff).toFloat()
+    val top = at(x0, y0) * (1f - fx) + at(x1, y0) * fx
+    val bottom = at(x0, y1) * (1f - fx) + at(x1, y1) * fx
+    return top * (1f - fy) + bottom * fy
 }
