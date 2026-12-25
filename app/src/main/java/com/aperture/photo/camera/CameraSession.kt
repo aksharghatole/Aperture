@@ -619,9 +619,15 @@ internal class CameraSession(
     }
 
     fun focus(x: Float, y: Float) {
-        if (closed || proControls.state.updating || proControls.state.settings.focusDiopters != null) return
+        val cameraReady = !closed &&
+            owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            view.previewStreamState.value == PreviewView.StreamState.STREAMING &&
+            camera != null
+        val manualFocusActive = proControls.state.settings.focusDiopters != null
         val capabilities = activeCapabilities
-        if (capabilities == null || !CameraControlPolicy.allowsTapFocus(capabilities)) {
+        if (!CameraControlPolicy.allowsTapFocus(
+                capabilities, cameraReady, proControls.state.updating, manualFocusActive
+            )) {
             focusFeedback.clear()
             onFocus(null)
             return
