@@ -39,6 +39,16 @@ internal fun PhotoReviewDialog(image: Bitmap, label: String, dismiss: () -> Unit
                         data.detailPercent?.let { Text("Strong sampled transitions: $it%") }
                         Text("Observations", style = MaterialTheme.typography.titleSmall)
                         data.findings.forEach { Text(it) }
+                        val coaching = com.aperture.photo.imaging.PhotoCoaching.suggestions(data)
+                        if (coaching.isNotEmpty()) {
+                            Text("Optional next-shot ideas", style = MaterialTheme.typography.titleSmall)
+                            coaching.forEach { tip ->
+                                Text(tip.title, style = MaterialTheme.typography.titleSmall)
+                                Text(tip.evidence, style = MaterialTheme.typography.bodySmall)
+                                Text(tip.whyItMayMatter)
+                                Text("Try next: ${tip.nextShot}")
+                            }
+                        }
                         Text("${data.sampleCount} opaque sampled pixels. Preview estimates only; not a RAW clipping, noise or blur measurement. Intentional lighting and artistic choices may be appropriate.",
                             style = MaterialTheme.typography.bodySmall)
                     }

@@ -73,4 +73,14 @@ class SmartExposureTest {
         assertEquals(ExposureSuggestion.DARK,
             SmartExposure.classify(dark.copy(brightness = 8), ShootingMode.STREET))
     }
+
+    @Test fun nearDuplicateFramesCannotAccelerateExposureStability() {
+        val tracker = ExposureStability()
+        fun sample(at: Long) = tracker.update(SceneReading(dark, at), at, ShootingMode.STREET)
+        assertNull(sample(1_000L))
+        assertNull(sample(1_050L))
+        assertNull(sample(1_100L))
+        assertNull(sample(1_200L))
+        assertEquals(ExposureSuggestion.DARK, sample(1_400L))
+    }
 }
