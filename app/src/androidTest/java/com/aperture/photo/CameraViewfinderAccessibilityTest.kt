@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.aperture.photo.ui.cameraViewfinderAccessibility
+import com.aperture.photo.ui.cameraCenterFocusAvailable
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

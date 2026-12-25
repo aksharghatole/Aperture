@@ -903,8 +903,14 @@ internal fun CameraScreen(
                     }
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
                         Modifier.matchParentSize().then(viewfinderGestures).cameraViewfinderAccessibility(
-                            focusAvailable = ready && !aligningReference && !markingSubject &&
-                                proState.settings.focusDiopters == null,
+                            focusAvailable = cameraCenterFocusAvailable(
+                                ready = ready,
+                                aligningReference = aligningReference,
+                                markingSubject = markingSubject,
+                                manualFocusActive = proState.settings.focusDiopters != null,
+                                proUpdating = proState.updating,
+                                autofocusSupported = cameraCapabilities?.autofocusMetering == true
+                            ),
                             onFocus = { steadyShot = null; session?.focus(.5f, .5f) }
                         ))
                     if (showFocusReticle) focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
