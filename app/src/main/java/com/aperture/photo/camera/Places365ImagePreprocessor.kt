@@ -1,6 +1,5 @@
 package com.aperture.photo.camera
 
-import android.graphics.Rect
 import androidx.camera.core.ImageProxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
