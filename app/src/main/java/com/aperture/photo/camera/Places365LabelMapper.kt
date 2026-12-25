@@ -8,6 +8,41 @@ package com.aperture.photo.camera
  */
 internal object Places365LabelMapper {
     private val labels = mapOf(
+
+        "airfield" to "street",
+        "apartment_building_outdoor" to "architecture",
+        "aqueduct" to "architecture",
+        "arch" to "architecture",
+        "athletic_field_outdoor" to "action",
+        "atrium_public" to "architecture",
+        "bakery_shop" to "food",
+        "bazaar_indoor" to "food",
+        "bazaar_outdoor" to "food",
+        "beach_house" to "architecture",
+        "broadleaf_forest" to "landscape",
+        "basketball_court_indoor" to "action",
+        "desert_sand" to "landscape",
+        "desert_vegetation" to "landscape",
+        "desert_road" to "landscape",
+        "field_cultivated" to "landscape",
+        "field_wild" to "landscape",
+        "field_road" to "landscape",
+        "football_field" to "action",
+        "forest_broadleaf" to "landscape",
+        "garage_indoor" to "street",
+        "garage_outdoor" to "street",
+        "lake_natural" to "landscape",
+        "library_indoor" to "street",
+        "mountain_path" to "landscape",
+        "museum_outdoor" to "street",
+        "parking_garage_indoor" to "street",
+        "parking_garage_outdoor" to "street",
+        "stadium_soccer" to "action",
+        "temple_asia" to "architecture",
+        "subway_station_platform" to "street",
+        "train_interior" to "street",
+        "valley" to "landscape",
+        "vegetable_garden" to "landscape",
         "airport_terminal" to "street",
         "alley" to "street",
         "amusement_park" to "street",
@@ -99,5 +134,5 @@ internal object Places365LabelMapper {
     )
 
     fun canonicalLabel(places365Label: String): String? =
-        labels[places365Label.trim().lowercase().replace(' ', '_')]
+        labels[places365Label.trim().lowercase().replace(' ', '_').replace('/', '_')]
 }
