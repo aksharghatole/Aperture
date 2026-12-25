@@ -893,7 +893,12 @@ internal fun CameraScreen(
                                 if (zoomChange != 1f) { steadyShot = null; session?.zoomBy(zoomChange) }
                             }
                         }.pointerInput(session) {
-                            detectTapGestures { tap -> steadyShot = null; session?.focus(tap.x / size.width, tap.y / size.height) }
+                            detectTapGestures { tap ->
+                                if (proState.settings.focusDiopters == null) {
+                                    steadyShot = null
+                                    session?.focus(tap.x / size.width, tap.y / size.height)
+                                }
+                            }
                         }
                     }
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
