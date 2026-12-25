@@ -101,7 +101,8 @@ internal class FrameAnalyzer(
                     portrait?.group?.let { SubjectLight.measure(samples, Size, Size, it) }
                         ?: portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) }),
                 previewMotion = motionTracker.update(samples, now))
-            val reading = SceneReading(tracked, now, semanticLabel)
+            val subjectDetection = SubjectDetectionPolicy.accept(latestSubjectDetection, now)
+            val reading = SceneReading(tracked, now, semanticLabel, subjectDetection)
             latestReading = reading
             onScene(mode, assist, portraitDetection, reading)
             val generation = semanticGeneration
