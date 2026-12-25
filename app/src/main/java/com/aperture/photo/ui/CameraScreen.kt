@@ -897,7 +897,10 @@ internal fun CameraScreen(
                         }
                     }
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
-                        Modifier.matchParentSize().then(viewfinderGestures))
+                        Modifier.matchParentSize().then(viewfinderGestures).cameraViewfinderAccessibility(
+                            focusAvailable = ready && !aligningReference && !markingSubject,
+                            onFocus = { steadyShot = null; session?.focus(.5f, .5f) }
+                        ))
                     if (showFocusReticle) focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
                     if (hdrState.active) {
                         Text("HDR", color = Color.White, fontSize = 12.sp,
