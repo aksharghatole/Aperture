@@ -34,11 +34,11 @@ class AutoEnhanceTest {
             assertEquals(original, AutoEnhance.editCapturedPhoto(original, review(65, 185)))
         }
     }
-    @Test fun shadowLiftRequiresVisibleDarkTones() {
+    @Test fun shadowLiftUsesDarkToneEvidenceWithoutClaimingRecoverability() {
         val dark = checkNotNull(review(20, 150))
-        assertEquals(50, dark.recoverableShadowPercent)
+        assertEquals(50, dark.darkTonePercent)
         assertEquals(.22f, AutoEnhance.propose(dark).shadows, 0f)
-        assertEquals(.10f, AutoEnhance.propose(dark.copy(recoverableShadowPercent = 8)).shadows, 0f)
+        assertEquals(.10f, AutoEnhance.propose(dark.copy(darkTonePercent = 8)).shadows, 0f)
         assertEquals(0f, AutoEnhance.propose(review(0, 150)).shadows, 0f)
     }
 
