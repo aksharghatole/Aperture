@@ -22,13 +22,14 @@ internal class SceneModelWorker(
 
     @Synchronized
     fun offer(
-        input: ByteBuffer,
         sampledAtMillis: Long,
         enabled: Boolean,
+        prepareInput: () -> ByteBuffer?,
         onResult: (SceneModelPrediction?) -> Unit
     ): Boolean {
         if (closed || !enabled || inFlight ||
             !throttle.shouldStart(sampledAtMillis, enabled, inFlight)) return false
+        val input = prepareInput() ?: return false
         require(input.isDirect && input.remaining() == InputBytes)
         val snapshot = ByteBuffer.allocateDirect(InputBytes).order(ByteOrder.nativeOrder())
         snapshot.put(input.duplicate())
@@ -41,7 +42,7 @@ internal class SceneModelWorker(
                 val active = runner ?: createRunner().also { runner = it }
                 val result = runCatching { active.predict(snapshot, sampledAtMillis) }.getOrNull()
                 if (!closed && ticket == generation.get()) onResult(result)
-            } catch (_: RuntimeException) {
+            } catch (_: Exception) {
                 if (!closed && ticket == generation.get()) onResult(null)
             } finally {
                 inFlight = false
