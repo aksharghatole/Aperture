@@ -10,6 +10,9 @@ class Places365OutputDecoderTest {
         assertEquals("landscape", Places365LabelMapper.canonicalLabel("beach"))
         assertEquals("architecture", Places365LabelMapper.canonicalLabel("building_facade"))
         assertEquals("food", Places365LabelMapper.canonicalLabel("restaurant"))
+        assertEquals("architecture", Places365LabelMapper.canonicalLabel("church/indoor"))
+        assertEquals("landscape", Places365LabelMapper.canonicalLabel("lake/natural"))
+        assertEquals("action", Places365LabelMapper.canonicalLabel("basketball_court/indoor"))
         assertNull(Places365LabelMapper.canonicalLabel("unknown_scene"))
     }
 
