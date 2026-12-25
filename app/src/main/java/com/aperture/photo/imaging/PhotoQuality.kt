@@ -99,7 +99,7 @@ internal object PhotoQuality {
             if (mean <= 65 && black < 10) add("The preview is predominantly dark. Check whether the mood is intentional before changing exposure.")
             if (mean >= 195 && white < 10) add("The preview is predominantly bright. Check whether this suits the subject.")
             if (span <= 45) add("The tonal range is narrow. Consider a gentle contrast change if the image feels flat.")
-            if (detail != null && detail < 3) add("Few strong transitions are visible at this sample scale. Zoom in to inspect focus; smooth subjects and intentional softness can also produce this result.")
+            if (detail != null && detail < 3) add("Few strong local luminance transitions are visible at this sample scale. Smooth subjects and low-contrast scenes can look this way too; inspect at full resolution before drawing conclusions about focus.")
             if (neutralWarmth != null) add("Distributed low-chroma pixels show a possible mild color cast; intentional color can produce this pattern.")
             if (neutralTint != null) add("Distributed low-chroma pixels show a possible green/magenta cast; intentional color can produce this pattern.")
             if (isEmpty()) add("No strong tonal or low-detail warning from these samples. Inspect the photo at higher zoom before exporting.")
