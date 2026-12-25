@@ -12,17 +12,17 @@ internal enum class SceneModeSuggestion(val mode: ShootingMode, val reason: Stri
 /** Only frontal portrait evidence and measured dim light can produce a specialized mode. */
 internal object SceneModePolicy {
     fun classify(scene: Scene, semanticLabel: String? = null): SceneModeSuggestion? {
-        when (semanticLabel) {
-            "landscape" -> return SceneModeSuggestion.LANDSCAPE
-            "architecture" -> return SceneModeSuggestion.ARCHITECTURE
-            "food" -> return SceneModeSuggestion.FOOD
-            "street" -> return SceneModeSuggestion.STREET
-        }
         val portraitThreshold = if (scene.portraitGroup != null) PortraitFraming.MinGroupConfidence
             else PortraitFraming.MinSingleConfidence
         if ((scene.portraitEyes != null || scene.portraitGroup != null) &&
             scene.portraitConfidence?.let { it.isFinite() && it in portraitThreshold..1f } == true) {
             return SceneModeSuggestion.PEOPLE
+        }
+        when (semanticLabel) {
+            "landscape" -> return SceneModeSuggestion.LANDSCAPE
+            "architecture" -> return SceneModeSuggestion.ARCHITECTURE
+            "food" -> return SceneModeSuggestion.FOOD
+            "street" -> return SceneModeSuggestion.STREET
         }
         // Near-black frames may indicate an obstructed lens, not a night scene.
         if (scene.brightness in 8..55 && scene.shadowFraction in .65f..1f &&
