@@ -7,11 +7,12 @@ class DetailTracker {
     private var previous: FocusRegion? = null
 
     fun update(measured: FocusRegion?): FocusRegion? {
+        val valid = measured?.takeIf { it.x.isFinite() && it.y.isFinite() && it.x in 0f..1f && it.y in 0f..1f }
         val last = previous
-        previous = measured
-        if (last == null || measured == null || hypot(last.x - measured.x, last.y - measured.y) > .16f) {
+        previous = valid
+        if (last == null || valid == null || hypot(last.x - valid.x, last.y - valid.y) > .16f) {
             return null
         }
-        return FocusRegion((last.x + measured.x) / 2f, (last.y + measured.y) / 2f)
+        return FocusRegion((last.x + valid.x) / 2f, (last.y + valid.y) / 2f)
     }
 }
