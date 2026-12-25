@@ -13,7 +13,7 @@ The model card identifies MIT licensing for its converted artifact and CSAILVisi
 Ordered labels are derived from:
 https://github.com/CSAILVision/places365/blob/5260c7f668d6c4d5bb7a0588b90405aed3a8eec1/categories_places365.txt
 
-The original Places365 reference preprocessing resizes to 224x224, converts RGB values to [0,1], then applies ImageNet channel normalization:
+The pinned artifact expects a center-cropped square, resized to 224x224, converted to RGB [0,1], then ImageNet-normalized in NCHW (channel-first) order:
 mean = [0.485, 0.456, 0.406]
 std  = [0.229, 0.224, 0.225]
 
