@@ -24,6 +24,15 @@ class CameraControlPolicyTest {
         assertTrue(CameraControlPolicy.allowsFlash(CameraCapabilities(flash = true)))
     }
 
+    @Test fun tapFocusRequiresAReadyPreviewAndNoManualFocusTransition() {
+        val supported = CameraCapabilities(autofocusMetering = true)
+        assertTrue(CameraControlPolicy.allowsTapFocus(supported, true, false, false))
+        assertFalse(CameraControlPolicy.allowsTapFocus(null, true, false, false))
+        assertFalse(CameraControlPolicy.allowsTapFocus(supported, false, false, false))
+        assertFalse(CameraControlPolicy.allowsTapFocus(supported, true, true, false))
+        assertFalse(CameraControlPolicy.allowsTapFocus(supported, true, false, true))
+    }
+
     @Test fun automaticEvidenceIsBoundedToArmedIntelligentAuto() {
         assertTrue(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.AUTO_EVIDENCE, armed = true))
         assertFalse(allows(CameraOperatingMode.INTELLIGENT_AUTO, ExposureRequestSource.AUTO_EVIDENCE))
