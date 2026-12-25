@@ -14,6 +14,7 @@ internal class SteadinessTracker {
         var last: Long? = null
         var quietSince: Long? = null
         var movedAt: Long? = null
+        var reliable = true
     }
     private val channels = MotionChannel.entries.associateWith { Channel() }
     var available = false
@@ -25,11 +26,23 @@ internal class SteadinessTracker {
             it.last = null
             it.quietSince = null
             it.movedAt = null
+            it.reliable = true
         }
     }
+
+    /** Unreliable calibration invalidates the channel until accuracy recovers. */
+    fun setSensorReliable(kind: MotionChannel, reliable: Boolean) {
+        val state = channels.getValue(kind)
+        state.last = null
+        state.quietSince = null
+        state.movedAt = null
+        state.reliable = reliable
+    }
+
     fun sample(kind: MotionChannel, at: Long, x: Float, y: Float, z: Float) {
         if (!available) return
         val state = channels.getValue(kind)
+        if (!state.reliable) return
         val previous = state.last
         if (at < 0 || (previous != null && at < previous) ||
             !x.isFinite() || !y.isFinite() || !z.isFinite()) {
@@ -76,7 +89,7 @@ internal class SteadinessTracker {
         available && channels.values.all { channel -> channel.quietSince?.let { it <= since } == true }
 
     fun hasStaleSamples(now: Long): Boolean = channels.values.any { channel ->
-        channel.last?.let { now < it || now - it > MaxGapMillis } == true
+        !channel.reliable || channel.last?.let { now < it || now - it > MaxGapMillis } == true
     }
     companion object {
         const val HoldMillis = 900L
