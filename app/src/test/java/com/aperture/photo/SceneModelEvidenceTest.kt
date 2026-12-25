@@ -19,6 +19,14 @@ class SceneModelEvidenceTest {
         assertNull(SceneModelEvidencePolicy.accept(prediction(label = " ", at = 1000), 1000))
     }
 
+    @Test fun rejectsLabelsOutsideTheSupportedCameraTaxonomy() {
+        for (label in listOf("indoor", "outdoor", "unknown", "Landscape", "landscape ")) {
+            assertNull(SceneModelEvidencePolicy.accept(prediction(label = label, at = 1000), 1000))
+        }
+        assertNotNull(SceneModelEvidencePolicy.accept(prediction(label = "architecture", at = 1000), 1000))
+        assertNotNull(SceneModelEvidencePolicy.accept(prediction(label = "documents", at = 1000), 1000))
+    }
+
     @Test fun rejectsStaleAndFuturePredictions() {
         assertNull(SceneModelEvidencePolicy.accept(prediction(at = 1000), 1800))
         assertNull(SceneModelEvidencePolicy.accept(prediction(at = 1001), 1000))
@@ -28,7 +36,6 @@ class SceneModelEvidenceTest {
     @Test fun requiresThreeDistinctAgreeingFreshFrames() {
         val tracker = SceneModelEvidenceTracker()
         assertNull(tracker.update(prediction(at = 1000), 1000))
-        // A repeated frame is rejected and clears the sequence; it cannot count twice.
         assertNull(tracker.update(prediction(at = 1000), 1100))
         assertNull(tracker.update(prediction(at = 1300), 1300))
         assertNull(tracker.update(prediction(at = 1600), 1600))
