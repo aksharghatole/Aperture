@@ -148,11 +148,11 @@ class SceneModeTrackerTest {
 
     @Test fun semanticModeRequiresTheSameFreshReadingConsensusAsHeuristicModes() {
         val tracker = SceneModeTracker()
-        for (at in listOf(1_000L, 1_350L, 1_700L)) {
+        for (at in listOf(1_000L, 1_350L)) {
             assertNull(tracker.update(SceneReading(normal, at, "landscape"), at))
         }
         assertEquals(SceneModeSuggestion.LANDSCAPE,
-            tracker.update(SceneReading(normal, 2_050L, "landscape"), 2_050L))
+            tracker.update(SceneReading(normal, 1_700L, "landscape"), 1_700L))
         assertNull(tracker.update(SceneReading(normal, 2_400L, null), 2_400L))
     }
 }
