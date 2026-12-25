@@ -8,7 +8,6 @@ package com.aperture.photo.camera
  */
 internal object Places365LabelMapper {
     private val labels = mapOf(
-
         "airfield" to "street",
         "apartment_building_outdoor" to "architecture",
         "aqueduct" to "architecture",
@@ -63,6 +62,8 @@ internal object Places365LabelMapper {
         "campsite" to "landscape",
         "castle" to "architecture",
         "church" to "architecture",
+        "church_indoor" to "architecture",
+        "church_outdoor" to "architecture",
         "classroom" to "street",
         "cliff" to "landscape",
         "cockpit" to "street",
