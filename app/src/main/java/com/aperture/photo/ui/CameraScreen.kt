@@ -893,11 +893,20 @@ internal fun CameraScreen(
                                 if (zoomChange != 1f) { steadyShot = null; session?.zoomBy(zoomChange) }
                             }
                         }.pointerInput(session) {
-                            detectTapGestures { tap -> steadyShot = null; session?.focus(tap.x / size.width, tap.y / size.height) }
+                            detectTapGestures { tap ->
+                                if (proState.settings.focusDiopters == null) {
+                                    steadyShot = null
+                                    session?.focus(tap.x / size.width, tap.y / size.height)
+                                }
+                            }
                         }
                     }
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
-                        Modifier.matchParentSize().then(viewfinderGestures))
+                        Modifier.matchParentSize().then(viewfinderGestures).cameraViewfinderAccessibility(
+                            focusAvailable = ready && !aligningReference && !markingSubject &&
+                                proState.settings.focusDiopters == null,
+                            onFocus = { steadyShot = null; session?.focus(.5f, .5f) }
+                        ))
                     if (showFocusReticle) focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
                     if (hdrState.active) {
                         Text("HDR", color = Color.White, fontSize = 12.sp,
