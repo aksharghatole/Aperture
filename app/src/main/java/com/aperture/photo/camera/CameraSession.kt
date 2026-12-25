@@ -74,7 +74,7 @@ internal class CameraSession(
     }
     private val analyzer = Executors.newSingleThreadExecutor()
     private val semanticWorker = if (SceneModelRollout.Places365Enabled) {
-        SceneModelWorker { Places365ModelAssets.createRunner(view.context) }
+        SceneModelWorker(createRunner = { Places365ModelAssets.createRunner(view.context) })
     } else null
     private val providerFuture = ProcessCameraProvider.getInstance(view.context)
     private var provider: ProcessCameraProvider? = null
