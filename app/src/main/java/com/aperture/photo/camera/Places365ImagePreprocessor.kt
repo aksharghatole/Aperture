@@ -41,7 +41,7 @@ internal object Places365ImagePreprocessor {
             .order(ByteOrder.nativeOrder())
 
         for (outY in 0 until Size) {
-            var ry = ((outY + .5f) * rotatedHeight / Size - .5f).coerceIn(0f, (rotatedHeight - 1).toFloat())
+            val ry = ((outY + .5f) * rotatedHeight / Size - .5f).coerceIn(0f, (rotatedHeight - 1).toFloat())
             for (outX in 0 until Size) {
                 var rx = ((outX + .5f) * rotatedWidth / Size - .5f).coerceIn(0f, (rotatedWidth - 1).toFloat())
                 if (mirrored) rx = rotatedWidth - 1f - rx
@@ -51,13 +51,13 @@ internal object Places365ImagePreprocessor {
                     270 -> (crop.left + sourceWidth - 1f - ry) to (crop.top + rx)
                     else -> (crop.left + rx) to (crop.top + ry)
                 }
-                val yy = sample(yBuffer, yBase, sx, sy, y.rowStride, y.pixelStride,
+                val yy = samplePlane(yBuffer, yBase, sx, sy, y.rowStride, y.pixelStride,
                     image.width - 1, image.height - 1)
                 val chromaWidth = (image.width + 1) / 2
                 val chromaHeight = (image.height + 1) / 2
-                val uu = sample(uBuffer, uBase, sx / 2f, sy / 2f, u.rowStride, u.pixelStride,
+                val uu = samplePlane(uBuffer, uBase, sx / 2f, sy / 2f, u.rowStride, u.pixelStride,
                     chromaWidth - 1, chromaHeight - 1) - 128f
-                val vv = sample(vBuffer, vBase, sx / 2f, sy / 2f, v.rowStride, v.pixelStride,
+                val vv = samplePlane(vBuffer, vBase, sx / 2f, sy / 2f, v.rowStride, v.pixelStride,
                     chromaWidth - 1, chromaHeight - 1) - 128f
                 val luma = (yy - 16f).coerceAtLeast(0f)
                 val red = ((298f * luma + 409f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
