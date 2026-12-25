@@ -2,8 +2,6 @@ package com.aperture.photo.camera
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.RectF
-import android.os.SystemClock
 import androidx.camera.core.ImageFormat
 import androidx.camera.core.ImageProxy
 import java.nio.ByteBuffer
