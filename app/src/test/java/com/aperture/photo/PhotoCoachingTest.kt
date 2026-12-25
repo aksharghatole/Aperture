@@ -7,15 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoCoachingTest {
-    private fun review(sampleCount: Int = 4096, nearBlack: Int = 0, nearWhite: Int = 0) = PhotoReview(
-        sampleCount = sampleCount,
-        meanLuma = 128,
-        nearBlackPercent = nearBlack,
-        nearWhitePercent = nearWhite,
-        channelClippingPercent = 0,
-        tonalSpan = 180,
-        detailPercent = 20,
-        findings = emptyList()
+    private fun review(sampleCount: Int = 4096, nearBlack: Int = 0, nearWhite: Int = 0, tonalSpan: Int = 180) = PhotoReview(
+        sampleCount = sampleCount, meanLuma = 128, nearBlackPercent = nearBlack,
+        nearWhitePercent = nearWhite, channelClippingPercent = 0, tonalSpan = tonalSpan,
+        detailPercent = 20, findings = emptyList()
     )
 
     @Test fun withholdsAdviceWhenThePreviewHasTooFewOpaqueSamples() {
@@ -48,6 +43,23 @@ class PhotoCoachingTest {
         assertTrue(tips.none { it.nextShot.contains("1/3 EV") })
     }
 
+    @Test fun offersCautiousTonalContrastAdviceAtTheNarrowSpanThreshold() {
+        assertTrue(PhotoCoaching.suggestions(review(tonalSpan = 46)).isEmpty())
+        val tip = PhotoCoaching.suggestions(review(tonalSpan = 45)).single()
+        assertTrue(tip.evidence.contains("45 / 255"))
+        assertTrue(tip.nextShot.contains("direction of light"))
+        assertTrue(tip.whyItMayMatter.contains("intentional mist"))
+    }
+
+    @Test fun prioritizesExposureAdviceAndCapsSuggestionsAtTwo() {
+        val conflicting = PhotoCoaching.suggestions(review(nearWhite = 20, nearBlack = 20, tonalSpan = 20))
+        assertEquals(1, conflicting.size)
+        assertTrue(conflicting.single().title.contains("Compare the lighting"))
+        val two = PhotoCoaching.suggestions(review(nearWhite = 20, tonalSpan = 20))
+        assertEquals(2, two.size)
+        assertTrue(two.first().title.contains("highlights"))
+    }
+
     @Test fun doesNotInventAProblemForBalancedOrUnconventionalPhotos() {
         assertTrue(PhotoCoaching.suggestions(review()).isEmpty())
         assertTrue(PhotoCoaching.suggestions(review(nearBlack = 9, nearWhite = 9)).isEmpty())
@@ -57,5 +69,7 @@ class PhotoCoachingTest {
         assertTrue(PhotoCoaching.suggestions(review(sampleCount = 63, nearWhite = 90)).isEmpty())
         assertTrue(PhotoCoaching.suggestions(review(nearWhite = -1)).isEmpty())
         assertTrue(PhotoCoaching.suggestions(review(nearBlack = 101)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(tonalSpan = -1)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(tonalSpan = 256)).isEmpty())
     }
 }
