@@ -26,4 +26,27 @@ class SustainedMotionTest {
         assertFalse(advice(scene.copy(previewMotion = PreviewMotion(30f, .5f, 1))).contains("Preview changing in low light"))
         assertFalse(Composition.guidance(scene, null, ShootingMode.STREET, manualSubject = true).contains("Preview changing in low light"))
     }
+
+    @Test fun uniformExposureShiftDoesNotCountAsSpatialMotion() {
+        val tracker = PreviewMotionTracker()
+        val before = IntArray(100) { if (it < 50) 40 else 180 }
+        val brighter = IntArray(100) { if (it < 50) 55 else 195 }
+        tracker.update(before, 1_000L)
+
+        val motion = tracker.update(brighter, 1_200L)!!
+
+        assertFalse(motion.substantialChange)
+        assertEquals(0, motion.consecutiveChanges)
+        assertEquals(0f, motion.meanResidual, .001f)
+    }
+
+    @Test fun tooSoonSamplesDoNotAdvanceTheMotionStreak() {
+        val tracker = PreviewMotionTracker()
+        val before = IntArray(100) { if (it < 50) 40 else 180 }
+        val moved = IntArray(100) { if (it < 50) 180 else 40 }
+        tracker.update(before, 1_000L)
+
+        assertNull(tracker.update(moved, 1_050L))
+        assertEquals(1, tracker.update(moved, 1_200L)!!.consecutiveChanges)
+    }
 }
