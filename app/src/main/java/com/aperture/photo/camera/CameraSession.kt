@@ -619,9 +619,15 @@ internal class CameraSession(
     }
 
     fun focus(x: Float, y: Float) {
-        if (closed || proControls.state.updating || proControls.state.settings.focusDiopters != null) return
+        val cameraReady = !closed &&
+            owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            view.previewStreamState.value == PreviewView.StreamState.STREAMING &&
+            camera != null
+        val manualFocusActive = proControls.state.settings.focusDiopters != null
         val capabilities = activeCapabilities
-        if (capabilities == null || !CameraControlPolicy.allowsTapFocus(capabilities)) {
+        if (!CameraControlPolicy.allowsTapFocus(
+                capabilities, cameraReady, proControls.state.updating, manualFocusActive
+            )) {
             focusFeedback.clear()
             onFocus(null)
             return
@@ -639,10 +645,10 @@ internal class CameraSession(
             .setAutoCancelDuration(FocusFeedback.CameraLockMillis, TimeUnit.MILLISECONDS)
             .build()
         val aeAction = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).build()
-        val autofocusSupported = capabilities.autofocusMetering && runCatching {
+        val autofocusSupported = capabilities?.autofocusMetering == true && runCatching {
             current.cameraInfo.isFocusMeteringSupported(afAction)
         }.getOrDefault(false)
-        val exposureMeteringSupported = proControls.state.settings.exposure == null && capabilities.autoExposureMetering && runCatching {
+        val exposureMeteringSupported = proControls.state.settings.exposure == null && capabilities?.autoExposureMetering == true && runCatching {
             current.cameraInfo.isFocusMeteringSupported(aeAction)
         }.getOrDefault(false)
         val requested = focusFeedback.request(targetX, targetY, autofocusSupported, exposureMeteringSupported,
