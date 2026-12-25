@@ -3,15 +3,14 @@ package com.aperture.photo.camera
 import androidx.camera.core.ImageProxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.roundToInt
+import kotlin.math.floor
 
 /**
- * Converts a YUV_420_888 preview frame to the Places365 reference preprocessing contract:
- * direct 224x224 RGB float tensor, ImageNet mean/std normalization, NHWC channel order.
+ * Converts YUV_420_888 preview frames to the Places365 reference contract:
+ * 224x224 RGB, [0,1] conversion, then ImageNet mean/std normalization, NHWC.
  *
- * The upstream Places365 reference pipeline resizes to 224x224, converts RGB to [0,1],
- * then applies ImageNet normalization. This runs synchronously only long enough to copy
- * one throttled frame; the model itself runs on SceneModelWorker's private executor.
+ * Bilinear sampling matches the upstream image-resize intent while keeping preprocessing
+ * allocation-bounded. Only one admitted frame per second is converted.
  */
 internal object Places365ImagePreprocessor {
     private const val Size = 224
@@ -42,23 +41,23 @@ internal object Places365ImagePreprocessor {
             .order(ByteOrder.nativeOrder())
 
         for (outY in 0 until Size) {
+            var ry = ((outY + .5f) * rotatedHeight / Size - .5f).coerceIn(0f, (rotatedHeight - 1).toFloat())
             for (outX in 0 until Size) {
-                var rx = ((outX + .5f) * rotatedWidth / Size).toInt().coerceIn(0, rotatedWidth - 1)
-                val ry = ((outY + .5f) * rotatedHeight / Size).toInt().coerceIn(0, rotatedHeight - 1)
-                if (mirrored) rx = rotatedWidth - 1 - rx
+                var rx = ((outX + .5f) * rotatedWidth / Size - .5f).coerceIn(0f, (rotatedWidth - 1).toFloat())
+                if (mirrored) rx = rotatedWidth - 1f - rx
                 val (sx, sy) = when (rotation) {
-                    90 -> crop.left + ry to crop.top + sourceHeight - 1 - rx
-                    180 -> crop.left + sourceWidth - 1 - rx to crop.top + sourceHeight - 1 - ry
-                    270 -> crop.left + sourceWidth - 1 - ry to crop.top + rx
-                    else -> crop.left + rx to crop.top + ry
+                    90 -> (crop.left + ry) to (crop.top + sourceHeight - 1f - rx)
+                    180 -> (crop.left + sourceWidth - 1f - rx) to (crop.top + sourceHeight - 1f - ry)
+                    270 -> (crop.left + sourceWidth - 1f - ry) to (crop.top + rx)
+                    else -> (crop.left + rx) to (crop.top + ry)
                 }
-                val yy = yBuffer.get(yBase + sy * y.rowStride + sx * y.pixelStride).toInt() and 0xff
-                val uu = (uBuffer.get(uBase + (sy / 2) * u.rowStride + (sx / 2) * u.pixelStride).toInt() and 0xff) - 128
-                val vv = (vBuffer.get(vBase + (sy / 2) * v.rowStride + (sx / 2) * v.pixelStride).toInt() and 0xff) - 128
-                val c = (yy - 16).coerceAtLeast(0)
-                val red = ((298 * c + 409 * vv + 128) shr 8).coerceIn(0, 255)
-                val green = ((298 * c - 100 * uu - 208 * vv + 128) shr 8).coerceIn(0, 255)
-                val blue = ((298 * c + 516 * uu + 128) shr 8).coerceIn(0, 255)
+                val yy = sample(yBuffer, yBase, sx, sy, y.rowStride, y.pixelStride)
+                val uu = sample(uBuffer, uBase, sx / 2f, sy / 2f, u.rowStride, u.pixelStride) - 128f
+                val vv = sample(vBuffer, vBase, sx / 2f, sy / 2f, v.rowStride, v.pixelStride) - 128f
+                val luma = (yy - 16f).coerceAtLeast(0f)
+                val red = ((298f * luma + 409f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
+                val green = ((298f * luma - 100f * uu - 208f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
+                val blue = ((298f * luma + 516f * uu + 128f) / 256f).toInt().coerceIn(0, 255)
                 output.putFloat((red / 255f - Mean[0]) / Std[0])
                 output.putFloat((green / 255f - Mean[1]) / Std[1])
                 output.putFloat((blue / 255f - Mean[2]) / Std[2])
@@ -66,5 +65,26 @@ internal object Places365ImagePreprocessor {
         }
         output.flip()
         return output
+    }
+
+    private fun sample(
+        buffer: ByteBuffer,
+        base: Int,
+        x: Float,
+        y: Float,
+        rowStride: Int,
+        pixelStride: Int
+    ): Float {
+        val x0 = floor(x).toInt()
+        val y0 = floor(y).toInt()
+        val x1 = x0 + 1
+        val y1 = y0 + 1
+        val fx = x - x0
+        val fy = y - y0
+        fun at(px: Int, py: Int): Float =
+            (buffer.get(base + py * rowStride + px * pixelStride).toInt() and 0xff).toFloat()
+        val top = at(x0, y0) * (1f - fx) + at(x1, y0) * fx
+        val bottom = at(x0, y1) * (1f - fx) + at(x1, y1) * fx
+        return top * (1f - fy) + bottom * fy
     }
 }
