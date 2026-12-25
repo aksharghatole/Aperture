@@ -13,6 +13,13 @@ class Places365OutputDecoderTest {
         assertNull(Places365LabelMapper.canonicalLabel("unknown_scene"))
     }
 
+    @Test fun mapsExactSlashDelimitedPlaces365Labels() {
+        assertEquals("landscape", Places365LabelMapper.canonicalLabel("forest/broadleaf"))
+        assertEquals("architecture", Places365LabelMapper.canonicalLabel("church/indoor"))
+        assertEquals("architecture", Places365LabelMapper.canonicalLabel("church/outdoor"))
+        assertEquals("architecture", Places365LabelMapper.canonicalLabel("  CHURCH/INDOOR  "))
+    }
+
     @Test fun convertsLogitsToCanonicalPrediction() {
         val labels = listOf("beach", "mountain", "restaurant")
         val result = Places365OutputDecoder.decode(labels, floatArrayOf(4f, 1f, 0f), 500L)
