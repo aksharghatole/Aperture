@@ -77,6 +77,7 @@ import com.aperture.photo.camera.PreviewSettings
 import com.aperture.photo.camera.ProControlState
 import com.aperture.photo.camera.ProShotAdjustment
 import com.aperture.photo.camera.ProShotAdvice
+import com.aperture.photo.camera.LivePhotographyAdvisor
 import com.aperture.photo.camera.ProShotCoach
 import com.aperture.photo.camera.ProVerification
 import com.aperture.photo.camera.SettingsCoach
@@ -331,6 +332,20 @@ internal fun CameraScreen(
             phoneSteady = motion.tracker.status(now) == Steadiness.STEADY)
     }
 
+    val livePhotographyAdvice = LivePhotographyAdvisor.advise(
+        mode = mode,
+        operatingMode = cameraOperatingMode,
+        reading = reading,
+        preview = previewSettings,
+        exposureSuggestion = if (cameraOperatingMode == CameraOperatingMode.PRO) proLight else suggestion,
+        compensation = exposure,
+        capabilities = cameraCapabilities,
+        proSettings = proState.settings,
+        phoneSteadiness = motion.tracker.status(SystemClock.elapsedRealtime()),
+        nowMillis = SystemClock.elapsedRealtime(),
+        manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF }
+    )
+
     fun changeProCompensation(target: Int, lockShutter: Boolean = false, updateSlider: Boolean = false) {
         val active = session ?: return
         val current = exposure ?: return
@@ -454,6 +469,30 @@ internal fun CameraScreen(
                     else "Could not apply exposure. Use manual controls."
             }
         }
+    }
+
+    fun applyLiveManualExposure(target: com.aperture.photo.camera.ManualExposure) {
+        val now = SystemClock.elapsedRealtime()
+        if (!proGuideReady() || cameraOperatingMode != CameraOperatingMode.PRO ||
+            proState.settings.exposure != null ||
+            flashState?.mode.let { it != null && it != CameraFlashMode.OFF }) return
+        val latestTarget = LivePhotographyAdvisor.advise(
+            mode = mode,
+            operatingMode = cameraOperatingMode,
+            reading = reading,
+            preview = previewSettings,
+            exposureSuggestion = proLight,
+            compensation = exposure,
+            capabilities = cameraCapabilities,
+            proSettings = proState.settings,
+            phoneSteadiness = motion.tracker.status(now),
+            nowMillis = now,
+            manualExposureAllowed = true
+        )?.manualExposureTarget
+        if (latestTarget != target) return
+        val next = proState.settings.copy(exposure = target)
+        if (cameraCapabilities?.pro?.supports(next) != true) return
+        session?.setProSettings(next)
     }
 
     LaunchedEffect(stability, reading, assistAllowed, assistMode) {
@@ -1008,6 +1047,43 @@ internal fun CameraScreen(
                 enabled = ready && !hdrState.active && !busy && pendingShutter == null && !assistUpdating && !proUpdating,
                 onSelect = ::selectCameraOperatingMode)
             if (!hdrState.active) Text(cameraOperatingMode.description, style = MaterialTheme.typography.bodySmall)
+            livePhotographyAdvice?.let { advice ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Live setting match", style = MaterialTheme.typography.titleSmall)
+                    Text(advice.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    advice.observedSettings?.let { Text("Observed · $it", style = MaterialTheme.typography.bodySmall) }
+                    Text(advice.explanation, style = MaterialTheme.typography.bodySmall)
+                    advice.recommendedSettings?.let { Text("Try · $it", style = MaterialTheme.typography.bodySmall) }
+                    advice.exposureCompensationTarget?.let { target ->
+                        when (cameraOperatingMode) {
+                            CameraOperatingMode.GUIDED -> TextButton(
+                                enabled = assistAllowed && !busy && !assistUpdating,
+                                onClick = { applyExposureAdvice(target) }
+                            ) { Text("Apply exposure suggestion") }
+                            CameraOperatingMode.PRO -> TextButton(
+                                enabled = proGuideReady() && !proState.updating,
+                                onClick = { changeProCompensation(target, lockShutter = true) }
+                            ) { Text("Apply exposure suggestion") }
+                            CameraOperatingMode.INTELLIGENT_AUTO -> Text(
+                                "Intelligent Auto uses a bounded correction only while the preview evidence remains stable.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    advice.manualExposureTarget?.let { target ->
+                        TextButton(
+                            enabled = proGuideReady() && !proState.updating &&
+                                cameraCapabilities?.pro?.supports(proState.settings.copy(exposure = target)) == true,
+                            onClick = { applyLiveManualExposure(target) }
+                        ) { Text("Apply ${com.aperture.photo.camera.shutterLabel(target.shutterNanos)} · ISO ${target.iso}") }
+                    }
+                }
+            }
             if (cameraOperatingMode == CameraOperatingMode.PRO && !hdrState.active) {
                 ProSettingsPanel(cameraCapabilities, proState, previewSettings, mode,
                     enabled = ready && !busy && pendingShutter == null && steadyShot == null &&
