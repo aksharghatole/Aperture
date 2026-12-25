@@ -95,7 +95,8 @@ class LivePhotographyAdvisorTest {
         val preview = PreviewSettings(8_000_000L, 3200, 1_000L)
         assertEquals("Watch high ISO noise",
             advise(preview = preview, mode = ShootingMode.STREET, exposure = null)?.title)
-        assertNull(advise(preview = preview, mode = ShootingMode.NIGHT, exposure = null))
+        assertEquals("Scene match · Night",
+            advise(preview = preview, mode = ShootingMode.NIGHT, exposure = null)?.title)
     }
 
     @Test fun stableSemanticSceneLabelProvidesContextualModeMatch() {
@@ -120,6 +121,6 @@ class LivePhotographyAdvisorTest {
             preview = PreviewSettings(250_000_000L, 800, 1_000L),
             exposure = ExposureSuggestion.NIGHT
         )
-        assertNull(advice)
+        assertEquals("Scene match · Night", advice?.title)
     }
 }
