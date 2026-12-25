@@ -77,8 +77,10 @@ internal class FrameAnalyzer(
             } else null
             val tracked = scene.copy(focus = detailTracker.update(scene.focus), portraitEyes = portrait?.eyes,
                 portraitGroup = portrait?.group, portraitConfidence = portrait?.confidence,
-                subjectLight = lightTracker.update(portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) }),
-                previewMotion = motionTracker.update(samples))
+                subjectLight = lightTracker.update(
+                    portrait?.group?.let { SubjectLight.measure(samples, Size, Size, it) }
+                        ?: portrait?.eyes?.let { SubjectLight.measure(samples, Size, Size, it) }),
+                previewMotion = motionTracker.update(samples, now))
             onScene(mode, assist, portraitDetection, SceneReading(tracked, now))
         } catch (_: RuntimeException) {
             invalidate(mode, assist, portraitDetection)

@@ -14,22 +14,55 @@ data class PreviewMotion(val meanResidual: Float, val changedFraction: Float, va
             changedFraction >= 0f && changedFraction < .20f && consecutiveChanges == 0
 }
 
-internal class PreviewMotionTracker {
-    private var previous: IntArray? = null
-    private var streak = 0
-    fun clear() { previous = null; streak = 0 }
+internal class PreviewMotionTracker(
+    private val minSampleIntervalMillis: Long = 120L,
+    private val maxSampleGapMillis: Long = 1_000L
+) {
+    init {
+        require(minSampleIntervalMillis > 0L)
+        require(maxSampleGapMillis >= minSampleIntervalMillis)
+    }
 
-    fun update(samples: IntArray): PreviewMotion? {
-        if (samples.isEmpty() || samples.any { it !in 0..255 }) {
+    private var previous: IntArray? = null
+    private var previousAtMillis: Long? = null
+    private var streak = 0
+
+    fun clear() {
+        previous = null
+        previousAtMillis = null
+        streak = 0
+    }
+
+    /**
+     * Only temporally distinct preview frames may advance the motion streak.
+     * Too-fast frames are ignored; clock regressions and long gaps discard history.
+     */
+    fun update(samples: IntArray, sampledAtMillis: Long): PreviewMotion? {
+        if (sampledAtMillis < 0L || samples.isEmpty() || samples.any { it !in 0..255 }) {
             clear()
             return null
         }
         val old = previous
-        if (old == null || old.size != samples.size) {
+        val previousAt = previousAtMillis
+        if (old == null || previousAt == null || old.size != samples.size) {
             streak = 0
             previous = samples.copyOf()
+            previousAtMillis = sampledAtMillis
             return null
         }
+        val elapsed = sampledAtMillis - previousAt
+        if (elapsed <= 0L) {
+            clear()
+            return null
+        }
+        if (elapsed < minSampleIntervalMillis) return null
+        if (elapsed > maxSampleGapMillis) {
+            clear()
+            previous = samples.copyOf()
+            previousAtMillis = sampledAtMillis
+            return null
+        }
+
         var sum = 0L
         for (i in samples.indices) sum += samples[i] - old[i]
         val offset = sum.toFloat() / samples.size
@@ -41,6 +74,7 @@ internal class PreviewMotionTracker {
             if (delta >= 20f) changed++
         }
         samples.copyInto(old)
+        previousAtMillis = sampledAtMillis
         val motion = PreviewMotion(residual / samples.size, changed.toFloat() / samples.size)
         streak = if (motion.substantialChange) (streak + 1).coerceAtMost(3) else 0
         return motion.copy(consecutiveChanges = streak)

@@ -40,7 +40,18 @@ internal fun rememberMotionMonitor(enabled: Boolean): MotionMonitor {
         val gyro = manager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         val linear = manager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         val listener = object : SensorEventListener {
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                val kind = when (sensor?.type) {
+                    Sensor.TYPE_GYROSCOPE -> MotionChannel.ROTATION
+                    Sensor.TYPE_LINEAR_ACCELERATION -> MotionChannel.TRANSLATION
+                    else -> return
+                }
+                monitor.tracker.setSensorReliable(
+                    kind,
+                    accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE
+                )
+                monitor.refresh()
+            }
             override fun onSensorChanged(event: SensorEvent) {
                 val kind = when (event.sensor.type) {
                     Sensor.TYPE_GYROSCOPE -> MotionChannel.ROTATION
