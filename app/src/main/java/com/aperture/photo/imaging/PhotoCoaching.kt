@@ -51,6 +51,6 @@ internal object PhotoCoaching {
         return tips.take(2)
     }
 
-    private const val MinimumSamples = 64
+    private const val MinimumSamples = 1_024
     private const val ThresholdPercent = 10
 }
