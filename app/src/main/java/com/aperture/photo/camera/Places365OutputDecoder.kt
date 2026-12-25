@@ -1,47 +1,38 @@
 package com.aperture.photo.camera
 
 /**
- * Decodes a Places365 score vector into conservative scene evidence.
+ * Decodes a Places365 logit vector into Aperture's smaller coaching taxonomy.
  *
- * Scores may be logits or probabilities; softmax normalizes either representation. The
- * caller supplies the exact ordered label file that belongs to the pinned model revision.
+ * Probabilities are summed by canonical category before ranking. This avoids treating two
+ * Places365 labels that describe the same broad scene as competing evidence.
  */
 internal object Places365OutputDecoder {
     fun decode(
         labels: List<String>,
-        scores: FloatArray,
+        logits: FloatArray,
         sampledAtMillis: Long
     ): SceneModelPrediction? {
-        if (labels.isEmpty() || labels.size != scores.size || sampledAtMillis < 0L) return null
-        if (scores.any { !it.isFinite() }) return null
+        if (labels.isEmpty() || labels.size != logits.size || sampledAtMillis < 0L) return null
+        if (logits.any { !it.isFinite() }) return null
 
-        val max = scores.maxOrNull() ?: return null
-        val exponentials = FloatArray(scores.size) { index ->
-            kotlin.math.exp((scores[index] - max).toDouble()).toFloat()
+        val max = logits.maxOrNull() ?: return null
+        val exponentials = DoubleArray(logits.size) { index ->
+            kotlin.math.exp((logits[index] - max).toDouble())
         }
         val total = exponentials.sum()
-        if (!total.isFinite() || total <= 0f) return null
+        if (!total.isFinite() || total <= 0.0) return null
 
-        var best = -1
-        var second = -1
-        for (index in exponentials.indices) {
-            if (best < 0 || exponentials[index] > exponentials[best]) {
-                second = best
-                best = index
-            } else if (second < 0 || exponentials[index] > exponentials[second]) {
-                second = index
-            }
+        val categoryScores = mutableMapOf<String, Double>()
+        for (index in labels.indices) {
+            val category = Places365LabelMapper.canonicalLabel(labels[index]) ?: continue
+            categoryScores[category] = (categoryScores[category] ?: 0.0) + exponentials[index] / total
         }
-        if (best < 0 || second < 0) return null
-        val canonical = Places365LabelMapper.canonicalLabel(labels[best]) ?: return null
-        val runnerUpCanonical = Places365LabelMapper.canonicalLabel(labels[second])
-        // If two distinct Places365 classes collapse into the same coaching category, the
-        // aggregate evidence is not calibrated. Refuse it rather than reporting a false margin.
-        if (runnerUpCanonical == canonical) return null
+        val ranked = categoryScores.entries.sortedByDescending { it.value }
+        if (ranked.size < 2) return null
         return SceneModelPrediction(
-            label = canonical,
-            confidence = exponentials[best] / total,
-            runnerUpConfidence = exponentials[second] / total,
+            label = ranked[0].key,
+            confidence = ranked[0].value.toFloat(),
+            runnerUpConfidence = ranked[1].value.toFloat(),
             sampledAtMillis = sampledAtMillis
         )
     }
