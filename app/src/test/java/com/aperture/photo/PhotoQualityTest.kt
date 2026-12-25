@@ -6,14 +6,17 @@ import org.junit.Test
 
 class PhotoQualityTest {
     private fun gray(v: Int) = 0xff000000.toInt() or (v * 0x010101)
-    @Test fun opaqueFlatDarkPhotoProducesTonalAndDetailAdvice() {
+    @Test fun opaqueFlatDarkPhotoReportsLowLocalContrastWithoutCallingItFocusFailure() {
         val review = PhotoQuality.review(IntArray(64 * 64) { gray(0) }, 64, 64)!!
         assertEquals(100, review.nearBlackPercent)
         assertEquals(0, review.nearWhitePercent)
         assertEquals(0, review.tonalSpan)
         assertEquals(0, review.detailPercent)
         assertTrue(review.findings.any { it.contains("shadows") })
-        assertTrue(review.findings.any { it.contains("Zoom in") })
+        val localContrastFinding = review.findings.single { it.contains("local luminance transitions") }
+        assertTrue(localContrastFinding.contains("Smooth subjects"))
+        assertTrue(localContrastFinding.contains("full resolution"))
+        assertFalse(localContrastFinding.contains("focus failure"))
     }
     @Test fun distinctTonesAndTransitionsAreMeasured() {
         val review = PhotoQuality.review(IntArray(64 * 64) { if (it % 2 == 0) gray(0) else gray(255) }, 64, 64)!!
