@@ -146,6 +146,7 @@ class SteadinessTrackerTest {
         tracker.quiet(900)
         assertEquals(Steadiness.WAITING, tracker.status(1_000))
         for (time in 1_100L..2_000L step 100) tracker.quiet(time)
-        assertFalse(tracker.canCapture(1_100, 2_001, framingStable = true, focusReady = true))
+        assertEquals(Steadiness.WAITING, tracker.status(1_999))
+        assertFalse(tracker.canCapture(1_100, 1_999, framingStable = true, focusReady = true))
     }
 }
