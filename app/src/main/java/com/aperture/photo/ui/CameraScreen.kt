@@ -471,6 +471,27 @@ internal fun CameraScreen(
         }
     }
 
+    fun applyLiveProCompensation(target: Int) {
+        val now = SystemClock.elapsedRealtime()
+        if (!proGuideReady() || cameraOperatingMode != CameraOperatingMode.PRO ||
+            proState.settings.exposure != null) return
+        val latestTarget = LivePhotographyAdvisor.advise(
+            mode = mode,
+            operatingMode = cameraOperatingMode,
+            reading = reading,
+            preview = previewSettings,
+            exposureSuggestion = proLight,
+            compensation = exposure,
+            capabilities = cameraCapabilities,
+            proSettings = proState.settings,
+            phoneSteadiness = motion.tracker.status(now),
+            nowMillis = now,
+            manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF }
+        )?.exposureCompensationTarget
+        if (latestTarget != target) return
+        changeProCompensation(target, lockShutter = true)
+    }
+
     fun applyLiveManualExposure(target: com.aperture.photo.camera.ManualExposure) {
         val now = SystemClock.elapsedRealtime()
         if (!proGuideReady() || cameraOperatingMode != CameraOperatingMode.PRO ||
@@ -1067,7 +1088,7 @@ internal fun CameraScreen(
                             ) { Text("Apply exposure suggestion") }
                             CameraOperatingMode.PRO -> TextButton(
                                 enabled = proGuideReady() && !proState.updating,
-                                onClick = { changeProCompensation(target, lockShutter = true) }
+                                onClick = { applyLiveProCompensation(target) }
                             ) { Text("Apply exposure suggestion") }
                             CameraOperatingMode.INTELLIGENT_AUTO -> Text(
                                 "Intelligent Auto uses a bounded correction only while the preview evidence remains stable.",
