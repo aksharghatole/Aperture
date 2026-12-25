@@ -10,14 +10,17 @@ internal data class PhotoCoachingTip(
 
 internal object PhotoCoaching {
     fun suggestions(review: PhotoReview): List<PhotoCoachingTip> {
-        // Tiny/partially transparent previews are too noisy for percentage-based advice.
-        if (review.sampleCount < MinimumSamples) return emptyList()
+        // Keep this boundary defensive: reviews may be restored, constructed by tests,
+        // or supplied by a future analysis path. Never turn malformed evidence into advice.
+        if (review.sampleCount < MinimumSamples ||
+            review.nearWhitePercent !in 0..100 ||
+            review.nearBlackPercent !in 0..100) return emptyList()
 
         val highlights = review.nearWhitePercent
         val shadows = review.nearBlackPercent
 
         // Opposing exposure advice is unsafe when both ends of the preview are populated.
-        if (highlights >= 10 && shadows >= 10) {
+        if (highlights >= ThresholdPercent && shadows >= ThresholdPercent) {
             return listOf(
                 PhotoCoachingTip(
                     title = "Compare the lighting before changing exposure",
@@ -29,7 +32,7 @@ internal object PhotoCoaching {
         }
 
         val tips = mutableListOf<PhotoCoachingTip>()
-        if (highlights >= 10) {
+        if (highlights >= ThresholdPercent) {
             tips += PhotoCoachingTip(
                 title = "Check important highlights",
                 evidence = "$highlights% of sampled pixels are near white.",
@@ -37,7 +40,7 @@ internal object PhotoCoaching {
                 nextShot = "If highlight texture matters, try a slightly lower exposure (about 1/3 EV) for the next frame and compare. Keep the brighter version if it better fits your intent."
             )
         }
-        if (shadows >= 10 && tips.size < 2) {
+        if (shadows >= ThresholdPercent && tips.size < 2) {
             tips += PhotoCoachingTip(
                 title = "Check important shadows",
                 evidence = "$shadows% of sampled pixels are near black.",
@@ -47,5 +50,7 @@ internal object PhotoCoaching {
         }
         return tips.take(2)
     }
+
     private const val MinimumSamples = 1_024
+    private const val ThresholdPercent = 10
 }
