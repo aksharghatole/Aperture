@@ -19,9 +19,15 @@ internal object SceneModelEvidencePolicy {
     const val MinMargin = .15f
     const val MaxAgeMillis = 800L
 
+    // Keep model classes explicit: unknown labels must never silently become camera modes.
+    private val SupportedLabels = setOf(
+        "portrait", "group", "landscape", "architecture", "food", "macro",
+        "street", "action", "night", "pets", "backlit", "documents"
+    )
+
     fun accept(prediction: SceneModelPrediction?, nowMillis: Long): SceneModelPrediction? {
         prediction ?: return null
-        if (prediction.label.isBlank() || prediction.sampledAtMillis < 0L) return null
+        if (prediction.label !in SupportedLabels || prediction.sampledAtMillis < 0L) return null
         if (nowMillis < prediction.sampledAtMillis ||
             nowMillis - prediction.sampledAtMillis >= MaxAgeMillis) return null
         if (!prediction.confidence.isFinite() ||
