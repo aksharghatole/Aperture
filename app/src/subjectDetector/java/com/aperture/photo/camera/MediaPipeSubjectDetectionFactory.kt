@@ -1,0 +1,67 @@
+package com.aperture.photo.camera
+
+import android.content.Context
+import android.graphics.Bitmap
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
+
+/** Reflection-loaded only in builds created with -PincludeSubjectDetectorModel=true. */
+internal object MediaPipeSubjectDetectionFactory {
+    @JvmStatic
+    fun create(context: Context): SubjectObjectDetector =
+        MediaPipeSubjectObjectDetector(context.applicationContext)
+}
+
+private class MediaPipeSubjectObjectDetector(context: Context) : SubjectObjectDetector {
+    private val detector: ObjectDetector = ObjectDetector.createFromOptions(
+        context,
+        ObjectDetector.ObjectDetectorOptions.builder()
+            .setBaseOptions(
+                BaseOptions.builder()
+                    .setModelAssetPath(SubjectDetectorModel.AssetName)
+                    .build()
+            )
+            .setRunningMode(RunningMode.VIDEO)
+            .setScoreThreshold(SubjectDetectorModel.MinimumScore)
+            .setMaxResults(SubjectDetectorModel.MaximumResults)
+            .build()
+    )
+
+    override fun detect(bitmap: Bitmap, timestampMillis: Long): List<ModelSubjectDetection> {
+        require(timestampMillis >= 0L)
+        val image = BitmapImageBuilder(bitmap).build()
+        return try {
+            detector.detectForVideo(image, timestampMillis).detections().mapNotNull { detection ->
+                val category = detection.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
+                val bounds = detection.boundingBox()
+                val left = bounds.left / bitmap.width.toFloat()
+                val top = bounds.top / bitmap.height.toFloat()
+                val right = bounds.right / bitmap.width.toFloat()
+                val bottom = bounds.bottom / bitmap.height.toFloat()
+                if (right <= left || bottom <= top) null
+                else ModelSubjectDetection(
+                    category = category.categoryName(),
+                    confidence = category.score(),
+                    left = left,
+                    top = top,
+                    right = right,
+                    bottom = bottom
+                )
+            }
+        } finally {
+            image.close()
+        }
+    }
+
+    override fun close() {
+        detector.close()
+    }
+}
+
+internal object SubjectDetectorModel {
+    const val AssetName = "efficientdet_lite0_int8.tflite"
+    const val MinimumScore = .62f
+    const val MaximumResults = 8
+}
