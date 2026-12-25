@@ -34,6 +34,17 @@ class LivePhotographyAdvisorTest {
         assertNull(advise(preview = null, sampledAt = 100L, now = 1_000L))
     }
 
+    @Test fun expiredSceneCannotReuseAStoredExposureSuggestion() {
+        val advice = advise(
+            scene = dark,
+            sampledAt = 100L,
+            preview = PreviewSettings(4_000_000L, 200, 1_000L),
+            exposure = ExposureSuggestion.DARK,
+            now = 1_100L
+        )
+        assertNull(advice)
+    }
+
     @Test fun stableDarkPreviewProducesOneSmallGuidedExposureStep() {
         val advice = advise(scene = dark, exposure = ExposureSuggestion.DARK)
         assertEquals("Lift the preview carefully", advice?.title)
