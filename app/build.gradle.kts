@@ -95,6 +95,9 @@ dependencies {
     if (includeSubjectDetectorModel) {
         // Pin the pre-LiteRT-v2 Tasks runtime to stay compatible with the repo's Kotlin 2.0 toolchain.
         implementation("com.google.mediapipe:tasks-vision:0.10.35")
+        // Override vulnerable transitive versions from the pinned Tasks 0.10.35 POM.
+        implementation("com.google.guava:guava:33.8.0-android")
+        implementation("com.google.protobuf:protobuf-javalite:4.27.5")
     }
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
