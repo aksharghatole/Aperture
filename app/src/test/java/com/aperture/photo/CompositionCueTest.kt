@@ -62,4 +62,15 @@ class CompositionCueTest {
         assertNull(advice(scene, marked = true).cue)
         assertNull(advice(scene.copy(focus = FocusRegion(.5f, .5f))).cue)
     }
+
+    @Test fun outOfOrderFrameBreaksTheCueEvidenceSequence() {
+        val gate = CompositionCueGate()
+        assertNull(gate.observe(left, 100L, 100L))
+        assertNull(gate.observe(left, 200L, 200L))
+        assertNull(gate.observe(left, 150L, 250L))
+        // Evidence after the regression must build a fresh stability window.
+        assertNull(gate.observe(left, 300L, 300L))
+        assertNull(gate.observe(left, 400L, 400L))
+        assertEquals(left, gate.observe(left, 500L, 500L))
+    }
 }

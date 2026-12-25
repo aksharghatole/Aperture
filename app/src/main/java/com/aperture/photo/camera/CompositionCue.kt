@@ -34,7 +34,11 @@ internal class CompositionCueGate {
             return null
         }
         val previous = latestSample
-        if (previous != null && sampledAt < previous) return null
+        if (previous != null && sampledAt < previous) {
+            // A regressing frame timestamp breaks the evidence sequence; don't bridge it.
+            clearEvidence()
+            return null
+        }
         if (previous == null || candidate != cue || sampledAt - previous >= SceneReading.MaxAgeMillis) {
             candidate = cue
             firstSample = sampledAt
