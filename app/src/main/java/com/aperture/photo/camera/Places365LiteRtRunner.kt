@@ -7,7 +7,7 @@ import java.nio.ByteOrder
 /**
  * CPU-only LiteRT runner for the pinned Places365 float32 artifact.
  *
- * The caller supplies a direct, native-order FLOAT32 tensor produced by
+ * The caller supplies a direct, native-order FLOAT32 NCHW tensor produced by
  * Places365ImagePreprocessor. Model shape and output count are checked at initialization.
  *
  * Construct, invoke, and close this runner on a dedicated background executor, never the UI
@@ -32,7 +32,7 @@ internal class Places365LiteRtRunner(
         require(input.dataType() == org.tensorflow.lite.DataType.FLOAT32) {
             "Places365 input must be FLOAT32."
         }
-        require(input.shape().contentEquals(intArrayOf(1, 224, 224, 3))) {
+        require(input.shape().contentEquals(intArrayOf(1, 3, 224, 224))) {
             "Unexpected Places365 input shape: ${input.shape().contentToString()}"
         }
         require(output.dataType() == org.tensorflow.lite.DataType.FLOAT32) {
@@ -48,7 +48,7 @@ internal class Places365LiteRtRunner(
         require(sampledAtMillis >= 0L)
         val expectedBytes = 1 * 224 * 224 * 3 * Float.SIZE_BYTES
         require(input.isDirect && input.remaining() == expectedBytes) {
-            "Input must be a direct FLOAT32 NHWC 224x224 RGB tensor."
+            "Input must be a direct FLOAT32 NCHW 224x224 RGB tensor."
         }
         val nativeInput = input.duplicate().order(ByteOrder.nativeOrder())
         val output = ByteBuffer.allocateDirect(labels.size * Float.SIZE_BYTES)
