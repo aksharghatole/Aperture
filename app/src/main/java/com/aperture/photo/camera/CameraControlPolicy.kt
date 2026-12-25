@@ -14,6 +14,14 @@ internal object CameraControlPolicy {
     fun allowsTapFocus(capabilities: CameraCapabilities?): Boolean =
         capabilities?.autofocusMetering == true
 
+    fun allowsTapFocus(
+        capabilities: CameraCapabilities?,
+        cameraReady: Boolean,
+        proRequestPending: Boolean,
+        manualFocusActive: Boolean
+    ): Boolean = allowsTapFocus(capabilities) && cameraReady &&
+        !proRequestPending && !manualFocusActive
+
     fun allowsZoom(capabilities: CameraCapabilities?): Boolean = capabilities?.zoom == true
 
     /** CameraX exposes one flash-unit capability; the request future still handles device-specific failures. */
