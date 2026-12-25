@@ -10,7 +10,7 @@ import kotlin.math.floor
  * YUV_420_888 -> RGB [0,1], ImageNet normalization, then NCHW planar tensor.
  *
  * The model itself runs on SceneModelWorker's background executor. Conversion happens only
- * after the one-second inference throttle admits a frame.
+ * after the 500 ms inference throttle admits a frame.
  */
 internal object Places365ImagePreprocessor {
     private const val Size = 224
