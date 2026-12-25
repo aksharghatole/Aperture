@@ -109,4 +109,43 @@ class SteadinessTrackerTest {
         assertEquals(Steadiness.STEADY, tracker.status(2_000))
         assertFalse(tracker.stayedQuietSince(1_000))
     }
+
+    @Test fun sensorMagnitudeIsInvariantUnderAxisRotation() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        // Equal vector magnitudes in different device coordinate orientations
+        // must produce the same steadiness decision.
+        for (time in 0L..1_000L step 100) {
+            tracker.sample(MotionChannel.ROTATION, time, .04f, 0f, 0f)
+            tracker.sample(MotionChannel.TRANSLATION, time, 0f, .2f, 0f)
+        }
+        assertEquals(Steadiness.STEADY, tracker.status(1_000))
+        tracker.sample(MotionChannel.ROTATION, 1_100, 0f, .04f, 0f)
+        tracker.sample(MotionChannel.TRANSLATION, 1_100, 0f, 0f, .2f)
+        assertEquals(Steadiness.STEADY, tracker.status(1_100))
+    }
+
+    @Test fun exactMotionThresholdsRemainQuietButValuesAboveThemResetHold() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        for (time in 0L..1_000L step 100) {
+            tracker.sample(MotionChannel.ROTATION, time, .065f, 0f, 0f)
+            tracker.sample(MotionChannel.TRANSLATION, time, .30f, 0f, 0f)
+        }
+        assertEquals(Steadiness.STEADY, tracker.status(1_000))
+        tracker.sample(MotionChannel.ROTATION, 1_100, .0651f, 0f, 0f)
+        tracker.sample(MotionChannel.TRANSLATION, 1_100, .30f, 0f, 0f)
+        assertEquals(Steadiness.MOVING, tracker.status(1_100))
+    }
+
+    @Test fun timestampRegressionAndFutureQueriesCannotAuthorizeCapture() {
+        val tracker = SteadinessTracker()
+        tracker.start(true)
+        for (time in 0L..1_000L step 100) tracker.quiet(time)
+        assertEquals(Steadiness.STEADY, tracker.status(1_000))
+        tracker.quiet(900)
+        assertEquals(Steadiness.WAITING, tracker.status(1_000))
+        for (time in 1_100L..2_000L step 100) tracker.quiet(time)
+        assertFalse(tracker.canCapture(1_100, 2_001, framingStable = true, focusReady = true))
+    }
 }
