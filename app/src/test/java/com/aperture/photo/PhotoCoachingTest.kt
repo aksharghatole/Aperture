@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoCoachingTest {
-    private fun review(nearBlack: Int = 0, nearWhite: Int = 0, sampleCount: Int = 4096) = PhotoReview(
+    private fun review(sampleCount: Int = 4096, nearBlack: Int = 0, nearWhite: Int = 0) = PhotoReview(
         sampleCount = sampleCount,
         meanLuma = 128,
         nearBlackPercent = nearBlack,
@@ -19,12 +19,12 @@ class PhotoCoachingTest {
     )
 
     @Test fun withholdsAdviceWhenThePreviewHasTooFewOpaqueSamples() {
-        assertTrue(PhotoCoaching.suggestions(review(nearWhite = 40, sampleCount = 1023)).isEmpty())
-        assertTrue(PhotoCoaching.suggestions(review(nearBlack = 40, nearWhite = 40, sampleCount = 0)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(sampleCount = 1023, nearWhite = 40)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(sampleCount = 0, nearBlack = 40, nearWhite = 40)).isEmpty())
     }
 
     @Test fun acceptsAdviceAtTheMinimumSampleCount() {
-        assertEquals(1, PhotoCoaching.suggestions(review(nearWhite = 18, sampleCount = 1024)).size)
+        assertEquals(1, PhotoCoaching.suggestions(review(sampleCount = 1024, nearWhite = 18)).size)
     }
 
     @Test fun givesOptionalHighlightAdviceOnlyWhenThresholdIsMet() {
@@ -51,5 +51,11 @@ class PhotoCoachingTest {
     @Test fun doesNotInventAProblemForBalancedOrUnconventionalPhotos() {
         assertTrue(PhotoCoaching.suggestions(review()).isEmpty())
         assertTrue(PhotoCoaching.suggestions(review(nearBlack = 9, nearWhite = 9)).isEmpty())
+    }
+
+    @Test fun malformedOrInsufficientMeasurementsNeverProduceAdvice() {
+        assertTrue(PhotoCoaching.suggestions(review(sampleCount = 63, nearWhite = 90)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(nearWhite = -1)).isEmpty())
+        assertTrue(PhotoCoaching.suggestions(review(nearBlack = 101)).isEmpty())
     }
 }
