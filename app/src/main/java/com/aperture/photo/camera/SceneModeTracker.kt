@@ -2,12 +2,22 @@ package com.aperture.photo.camera
 
 internal enum class SceneModeSuggestion(val mode: ShootingMode, val reason: String) {
     PEOPLE(ShootingMode.PORTRAIT, "Stable frontal eye or group evidence. Try portrait framing."),
-    DIM(ShootingMode.NIGHT, "The preview is consistently dark. Try Night if the subject is still.")
+    DIM(ShootingMode.NIGHT, "The preview is consistently dark. Try Night if the subject is still."),
+    LANDSCAPE(ShootingMode.LANDSCAPE, "Landscape scene detected. Check the horizon and keep the camera level."),
+    ARCHITECTURE(ShootingMode.ARCHITECTURE, "Architecture detected. Keep vertical lines straight and watch the edges."),
+    FOOD(ShootingMode.FOOD, "Food scene detected. Try softer side light and keep the main dish clear."),
+    STREET(ShootingMode.STREET, "Street scene detected. Watch the background and wait for a clean moment.")
 }
 
 /** Only frontal portrait evidence and measured dim light can produce a specialized mode. */
 internal object SceneModePolicy {
-    fun classify(scene: Scene): SceneModeSuggestion? {
+    fun classify(scene: Scene, semanticLabel: String? = null): SceneModeSuggestion? {
+        when (semanticLabel) {
+            "landscape" -> return SceneModeSuggestion.LANDSCAPE
+            "architecture" -> return SceneModeSuggestion.ARCHITECTURE
+            "food" -> return SceneModeSuggestion.FOOD
+            "street" -> return SceneModeSuggestion.STREET
+        }
         val portraitThreshold = if (scene.portraitGroup != null) PortraitFraming.MinGroupConfidence
             else PortraitFraming.MinSingleConfidence
         if ((scene.portraitEyes != null || scene.portraitGroup != null) &&
@@ -63,7 +73,7 @@ internal class SceneModeTracker {
             if (elapsed == 0L || elapsed < MinimumSampleIntervalMillis) return
             if (elapsed >= SceneReading.MaxAgeMillis) clear()
         }
-        val next = SceneModePolicy.classify(fresh.scene)
+        val next = SceneModePolicy.classify(fresh.scene, reading?.semanticLabel)
         count = if (next == previous) (count + 1).coerceAtMost(5) else 1
         previous = next
         lastAt = fresh.sampledAtMillis
