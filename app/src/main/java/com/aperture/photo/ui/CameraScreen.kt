@@ -78,6 +78,8 @@ import com.aperture.photo.camera.ProControlState
 import com.aperture.photo.camera.ProShotAdjustment
 import com.aperture.photo.camera.ProShotAdvice
 import com.aperture.photo.camera.LivePhotographyAdvisor
+import com.aperture.photo.camera.SubjectMotionTracker
+import com.aperture.photo.camera.SubjectMotionEvidence
 import com.aperture.photo.camera.ProShotCoach
 import com.aperture.photo.camera.ProVerification
 import com.aperture.photo.camera.SettingsCoach
