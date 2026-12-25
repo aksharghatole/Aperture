@@ -47,3 +47,28 @@ References:
 2. Search for a genuinely smaller scene-trained model or reproducibly quantize the pinned Places365 source; verify top-k agreement and class-level accuracy on a held-out scene fixture set before comparing size.
 3. Prototype the same model with standalone LiteRT CPU first. Add GPU as an optional acceleration path only after testing device compatibility and fallback behavior.
 4. Treat Play-services LiteRT as an optional runtime distribution strategy, not a prerequisite for offline inference or the only supported runtime.
+
+## Smaller-model survey (2026-12-25)
+
+No ready-to-ship smaller scene classifier passed the current provenance and task-fit gates in this survey.
+
+| Candidate | Evidence | Decision |
+|---|---|---|
+| Arm MobileNetV3-Small INT8 LiteRT | About 2.8 MB; BSD-3-Clause source checkpoint; mobile CPU target and published Android-device measurements. It is an ImageNet-1K object classifier, not Places scene recognition. | Useful backbone/size reference only. Do not map its object labels to scene modes. Fine-tuning would require a separately reviewed training pipeline and evaluation. |
+| LiteRT Community MobileNetV3-Small | FP32 and weight-only INT8 LiteRT artifacts; static INT8 is explicitly unavailable because naive activation quantization caused severe accuracy loss. The model card says the original license information was missing. | Reject as a bundled candidate until license provenance is resolved; also ImageNet object classification, not scene classification. |
+| IBM MAX Scene Classifier | Places365 ResNet18 scene classifier; model weights are identified as CC BY via upstream Places365, while the serving repository is Apache-2.0. The repository was archived in 2026 and its deployment guidance recommends 2 GB RAM / 2 CPUs. | Semantically correct task, but not a mobile-ready LiteRT artifact and unsuitable as-is for Aperture's low-end Android target. |
+| Existing Places365 ResNet18 LiteRT FP16 | 22.8 MB; genuine 365-class scene classifier; Pixel 8a GPU verification only. | Keep as accuracy/semantic baseline, not default deployment. |
+
+### Licensing and training-data caution
+
+The official CSAILVision Places365 repository says its pretrained Places-CNN models are available under CC BY attribution, while the copyright of dataset images remains with their respective image owners. Do not assume that the code repository's MIT license grants unrestricted redistribution rights for training images or every converted artifact. Record model-weight provenance and required attribution separately from code and dataset permissions.
+
+### Most credible next experiment
+
+Fine-tune a compact, permissively licensed mobile backbone (MobileNetV3-Small is a candidate) on a legally usable, scene-labelled dataset, then export and validate a LiteRT CPU model. This is a research experiment, not an adopted model. Before training, verify the exact dataset image-use terms and whether redistribution of derived weights is permitted. Compare:
+- model file size and cold-start / sustained CPU latency / peak memory on API 29 hardware;
+- top-1 and top-5 scene accuracy on a held-out set, including Aperture's target classes and ambiguous frames;
+- quantized-vs-float top-k agreement and per-class regressions;
+- false scene suggestions under mixed indoor/outdoor, close-up food/object, portrait, document, and low-light conditions.
+
+Do not infer scene labels from ImageNet object classes or accept a small file size as evidence of task suitability.
