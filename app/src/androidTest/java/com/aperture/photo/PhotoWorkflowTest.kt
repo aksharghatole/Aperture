@@ -175,10 +175,10 @@ class PhotoWorkflowTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val library = PhotoLibrary(context)
         val pending = library.beginCapture()
-        val fixture = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+        val fixture = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
         val photo = try {
             fixture.eraseColor(Color.rgb(48, 48, 48))
-            Canvas(fixture).drawRect(290f, 210f, 350f, 270f, Paint().apply { color = Color.WHITE })
+            Canvas(fixture).drawRect(145f, 105f, 175f, 135f, Paint().apply { color = Color.WHITE })
             pending.outputStream().use { assertTrue(fixture.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
             library.commitCapture(pending, Film.CLEAN)
         } finally {
@@ -190,9 +190,9 @@ class PhotoWorkflowTest {
             val original = photo.file.readBytes()
             val recipe = Recipe(bloom = .85f, halation = 1f)
             library.saveEdits(photo, EditHistory(Recipe()).commit(recipe))
-            val preview = library.renderSavedPreview(photo, maxEdge = 320)
+            val preview = library.renderSavedPreview(photo, maxEdge = 160)
             val previewPixel = try {
-                preview.getPixel(177, 120)
+                preview.getPixel(88, 60)
             } finally {
                 preview.recycle()
             }
@@ -204,9 +204,9 @@ class PhotoWorkflowTest {
                     checkNotNull(BitmapFactory.decodeStream(it))
                 }
                 try {
-                    assertEquals(640, exported.width)
-                    assertEquals(480, exported.height)
-                    val pixel = exported.getPixel(354, 240)
+                    assertEquals(320, exported.width)
+                    assertEquals(240, exported.height)
+                    val pixel = exported.getPixel(177, 120)
                     assertTrue(Color.red(pixel) - Color.blue(pixel) > 8)
                     assertEquals(Color.red(previewPixel).toFloat(), Color.red(pixel).toFloat(), 14f)
                 } finally {
