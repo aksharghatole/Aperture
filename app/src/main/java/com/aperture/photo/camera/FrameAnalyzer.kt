@@ -13,6 +13,8 @@ internal class FrameAnalyzer(
     private val referenceFrames: ReferenceFrameSampler,
     private val semanticWorker: SceneModelWorker? = null,
     private val semanticEnabled: () -> Boolean = { false },
+    private val subjectWorker: SubjectObjectWorker? = null,
+    private val subjectEnabled: () -> Boolean = { false },
     private val onScene: (ShootingMode, Boolean, Boolean, SceneReading?) -> Unit
 ) : ImageAnalysis.Analyzer {
     private var lastFrame = 0L
@@ -28,6 +30,8 @@ internal class FrameAnalyzer(
     private val semanticLock = Any()
     @Volatile private var semanticLabel: String? = null
     @Volatile private var semanticGeneration = 0L
+    @Volatile private var subjectGeneration = 0L
+    @Volatile private var latestSubjectDetection: SubjectDetectionReading? = null
     @Volatile private var latestReading: SceneReading? = null
     private val portraitDetector by lazy { PortraitDetector() }
 
@@ -45,6 +49,9 @@ internal class FrameAnalyzer(
             if (changed) {
                 semanticGeneration++
                 semanticWorker?.reset()
+                subjectGeneration++
+                subjectWorker?.reset()
+                latestSubjectDetection = null
                 synchronized(semanticLock) { semanticEvidence.clear() }
                 semanticLabel = null
             }
@@ -110,6 +117,21 @@ internal class FrameAnalyzer(
                     onScene(mode, assist, portraitDetection, current.copy(semanticLabel = stableLabel))
                 }
             }
+
+            val detectionGeneration = subjectGeneration
+            subjectWorker?.offer(now, subjectEnabled(), {
+                runCatching { SubjectDetectionImagePreprocessor.from(image, mirrored) }.getOrNull()
+            }) { detections, sampledAt ->
+                if (detectionGeneration != subjectGeneration) return@offer
+                val accepted = detections?.takeIf { it.isNotEmpty() }
+                    ?.let { SubjectDetectionReading(it, sampledAt) }
+                latestSubjectDetection = accepted
+                latestReading?.let { current ->
+                    val updated = current.copy(subjectDetection = accepted)
+                    latestReading = updated
+                    onScene(mode, assist, portraitDetection, updated)
+                }
+            }
         } catch (_: RuntimeException) {
             invalidate(mode, assist, portraitDetection)
         } finally {
@@ -124,6 +146,9 @@ internal class FrameAnalyzer(
         motionTracker.clear()
         semanticGeneration++
         semanticWorker?.reset()
+        subjectGeneration++
+        subjectWorker?.reset()
+        latestSubjectDetection = null
         synchronized(semanticLock) { semanticEvidence.clear() }
         semanticLabel = null
         latestReading = null
