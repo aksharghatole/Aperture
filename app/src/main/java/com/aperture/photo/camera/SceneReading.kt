@@ -1,6 +1,11 @@
 package com.aperture.photo.camera
 
-internal data class SceneReading(val scene: Scene, val sampledAtMillis: Long) {
+internal data class SceneReading(
+    val scene: Scene,
+    val sampledAtMillis: Long,
+    /** Stable semantic label accepted from repeated fresh model predictions, if available. */
+    val semanticLabel: String? = null
+) {
     fun remainingMillis(nowMillis: Long): Long =
         if (sampledAtMillis < 0L || nowMillis < sampledAtMillis) 0L
         else (MaxAgeMillis - (nowMillis - sampledAtMillis)).coerceAtLeast(0L)
