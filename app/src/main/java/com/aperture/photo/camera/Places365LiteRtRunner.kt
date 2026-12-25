@@ -38,8 +38,8 @@ internal class Places365LiteRtRunner(
         require(output.dataType() == org.tensorflow.lite.DataType.FLOAT32) {
             "Places365 output must be FLOAT32."
         }
-        require(output.numElements() == labels.size) {
-            "Places365 output count does not match the pinned label list."
+        require(output.shape().contentEquals(intArrayOf(1, labels.size))) {
+            "Unexpected Places365 output shape: ${output.shape().contentToString()}"
         }
     }
 
