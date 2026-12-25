@@ -104,15 +104,19 @@ internal class SubjectMotionTracker(
     }
 
     private var previous: SubjectDetection? = null
+    private var origin: SubjectDetection? = null
     private var previousAtMillis: Long? = null
     private var movingIntervals = 0
+    private var nearOriginSamples = 0
     private var maximumDisplacement = 0f
     private var lastEvidence: SubjectMotionEvidence? = null
 
     fun clear() {
         previous = null
+        origin = null
         previousAtMillis = null
         movingIntervals = 0
+        nearOriginSamples = 0
         maximumDisplacement = 0f
         lastEvidence = null
     }
@@ -125,7 +129,12 @@ internal class SubjectMotionTracker(
         val freshScene = SceneReading.accept(reading, nowMillis) ?: run { clear(); return null }
         val detectionReading = SubjectDetectionPolicy.accept(freshScene.subjectDetection, nowMillis)
             ?: run { clear(); return null }
-        if (phoneSteadiness != Steadiness.STEADY) {
+        if (phoneSteadiness != Steadiness.STEADY || freshScene.scene.previewMotion?.let {
+                // A large portion of the frame changing at once is ambiguous (slow pan, shake,
+                // exposure flicker or several moving objects). Do not attribute it to one subject.
+                it.substantialChange && it.meanResidual >= MinimumBroadFrameResidual &&
+                    it.changedFraction >= MinimumBroadFrameChangeFraction
+            } == true) {
             clear()
             return null
         }
@@ -167,14 +176,32 @@ internal class SubjectMotionTracker(
             return null
         }
 
-        val displacement = hypot(
-            (match.bounds.centerX - prior.bounds.centerX).toDouble(),
-            (match.bounds.centerY - prior.bounds.centerY).toDouble()
+        val anchor = origin ?: prior.also { origin = it }
+        // Measure cumulative displacement from a stable anchor, not only frame-to-frame jitter.
+        // An object that oscillates around the same position must not satisfy two "moving" intervals.
+        val displacementFromAnchor = hypot(
+            (match.bounds.centerX - anchor.bounds.centerX).toDouble(),
+            (match.bounds.centerY - anchor.bounds.centerY).toDouble()
         ).toFloat()
-        val scaleChange = abs(ln((match.bounds.area / prior.bounds.area).coerceAtLeast(.0001f)))
-        val moved = displacement >= minimumCenterDisplacement || scaleChange >= minimumScaleChange
-        movingIntervals = if (moved) (movingIntervals + 1).coerceAtMost(requiredMovingIntervals) else 0
-        maximumDisplacement = if (moved) max(maximumDisplacement, displacement) else 0f
+        val scaleChangeFromAnchor = abs(ln((match.bounds.area / anchor.bounds.area).coerceAtLeast(.0001f)))
+        val moved = displacementFromAnchor >= minimumCenterDisplacement ||
+            scaleChangeFromAnchor >= minimumScaleChange
+        if (moved) {
+            movingIntervals = (movingIntervals + 1).coerceAtMost(requiredMovingIntervals)
+            maximumDisplacement = max(maximumDisplacement, displacementFromAnchor)
+            nearOriginSamples = 0
+        } else {
+            movingIntervals = 0
+            maximumDisplacement = 0f
+            if (displacementFromAnchor < minimumCenterDisplacement * .5f &&
+                scaleChangeFromAnchor < minimumScaleChange * .5f) {
+                nearOriginSamples++
+                if (nearOriginSamples >= 2) {
+                    origin = match
+                    nearOriginSamples = 0
+                }
+            } else nearOriginSamples = 0
+        }
         previous = match
         previousAtMillis = sampleAt
         lastEvidence = if (movingIntervals >= requiredMovingIntervals) {
@@ -196,6 +223,8 @@ internal class SubjectMotionTracker(
 
     private companion object {
         const val MinimumAssociationIoU = .12f
+        const val MinimumBroadFrameResidual = 16f
+        const val MinimumBroadFrameChangeFraction = .50f
     }
 }
 
