@@ -26,3 +26,24 @@ The shipped analyzer remains deliberately narrow: frontal-face evidence comes fr
 3. Benchmark cold start, steady-state latency, and peak memory on Android 10 CPU, plus GPU where available. Keep inference off the UI thread and stop it when the camera screen is not visible.
 4. Emit a scene label only when model confidence and the margin over competing labels pass thresholds on repeated fresh frames. Otherwise return no scene suggestion. Keep brightness and other sensor heuristics in separate evidence paths.
 5. Add positive, negative, and ambiguous image fixtures and lifecycle cancellation instrumentation before exposing new scene modes.
+
+## Runtime compatibility update (2026-12-25)
+
+The runtime itself is no longer an Android-version blocker:
+
+- Current LiteRT 2.x documentation lists Android API 24+ as the minimum, so the project's minSdk 29 is within the supported range.
+- The recommended modern interface is the `CompiledModel` API. LiteRT 2.x supports CPU execution in the core package; GPU acceleration is an optional package/runtime capability and must be tested with CPU fallback.
+- Two deployment choices exist: bundle the standalone LiteRT runtime, or use LiteRT from Google Play services. The latter can reduce APK size and receives runtime updates through Play services, but it introduces a Google Play services availability dependency. It should not be the only execution path if Aperture intends to support devices without GMS.
+- These compatibility facts do not establish model performance on Android 10 hardware. The candidate still needs cold-start, sustained CPU latency, peak-memory, thermal, and GPU-fallback measurements on representative API 29 devices.
+
+References:
+- [LiteRT Android overview and minimum SDK](https://developers.google.com/edge/litert/overview)
+- [LiteRT migration guide and CompiledModel CPU/GPU behavior](https://developers.google.com/edge/litert/migration)
+- [LiteRT in Google Play services](https://developers.google.com/edge/litert/android/compiled_model_java)
+
+### Revised evaluation order
+
+1. Keep the current Places365 FP16 model unbundled until a representative low-end/API 29 benchmark exists.
+2. Search for a genuinely smaller scene-trained model or reproducibly quantize the pinned Places365 source; verify top-k agreement and class-level accuracy on a held-out scene fixture set before comparing size.
+3. Prototype the same model with standalone LiteRT CPU first. Add GPU as an optional acceleration path only after testing device compatibility and fallback behavior.
+4. Treat Play-services LiteRT as an optional runtime distribution strategy, not a prerequisite for offline inference or the only supported runtime.
