@@ -14,6 +14,23 @@ class PortraitAutoExposureTest {
         assertEquals(ExposureSuggestion.BRIGHT, SmartExposure.classify(backlit, ShootingMode.PORTRAIT))
     }
 
+    @Test fun confidentBacklitGroupAvoidsAutomaticDarkening() {
+        val group = PortraitGroup(.2f, .2f, .8f, .8f, FocusRegion(.5f, .45f))
+        val scene = backlit.copy(portraitEyes = null, portraitGroup = group,
+            portraitConfidence = PortraitFraming.MinGroupConfidence)
+        assertEquals(ExposureSuggestion.MIXED, SmartExposure.classifyAutomatic(scene, ShootingMode.PORTRAIT))
+        assertEquals(ExposureSuggestion.BRIGHT, SmartExposure.classify(scene, ShootingMode.PORTRAIT))
+    }
+
+    @Test fun weakOrMissingGroupEvidenceDoesNotSuppressHighlightProtection() {
+        val group = PortraitGroup(.2f, .2f, .8f, .8f, FocusRegion(.5f, .45f))
+        for (confidence in listOf(null, PortraitFraming.MinGroupConfidence - .01f, Float.NaN)) {
+            val scene = backlit.copy(portraitEyes = null, portraitGroup = group,
+                portraitConfidence = confidence)
+            assertEquals(ExposureSuggestion.BRIGHT, SmartExposure.classifyAutomatic(scene, ShootingMode.PORTRAIT))
+        }
+    }
+
     @Test fun missingOrUncertainSubjectEvidencePreservesHighlightProtection() {
         for (scene in listOf(backlit.copy(portraitConfidence = null),
             backlit.copy(portraitConfidence = Float.NaN), backlit.copy(portraitEyes = null),
