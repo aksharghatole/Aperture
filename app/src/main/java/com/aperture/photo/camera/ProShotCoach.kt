@@ -46,8 +46,8 @@ internal object ProShotCoach {
         val motionHint = if (recentMovement && SettingsCoach.isSlowForHandheld(mode, fresh?.exposureNanos)) {
             "Recent phone movement at this shutter speed. Brace the phone or try a faster shutter."
         } else if (sustainedPreviewMotion && SettingsCoach.isSlowForHandheld(mode, fresh?.exposureNanos)) {
-            if (phoneSteady) "Phone appears steady, but the scene is changing. Try a faster shutter or wait for a still moment."
-            else "Movement in the preview at this shutter speed. Try a faster shutter or wait for a still moment."
+            if (phoneSteady) "The preview is changing while the phone appears steady. If your subject is moving, try a faster shutter or wait for a still moment."
+            else "The preview is changing at this shutter speed. Brace the phone; if your subject is moving too, try a faster shutter."
         } else null
         val metered = range?.let { SettingsCoach.previewExposure(fresh, it, now) }
         val faster = if (range != null && metered != null) {

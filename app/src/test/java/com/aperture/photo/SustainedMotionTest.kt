@@ -21,10 +21,10 @@ class SustainedMotionTest {
     @Test fun onlySustainedDimMotionTriggersAdvice() {
         val scene = Scene(40, .6f, 0f, null, previewMotion = PreviewMotion(30f, .5f, 3))
         fun advice(s: Scene) = Composition.guidance(s, null, ShootingMode.STREET)
-        assertTrue(advice(scene).contains("Movement in low light"))
-        assertFalse(advice(scene.copy(brightness = 120)).contains("Movement in low light"))
-        assertFalse(advice(scene.copy(previewMotion = PreviewMotion(30f, .5f, 1))).contains("Movement in low light"))
-        assertFalse(Composition.guidance(scene, null, ShootingMode.STREET, manualSubject = true).contains("Movement in low light"))
+        assertTrue(advice(scene).contains("Preview changing in low light"))
+        assertFalse(advice(scene.copy(brightness = 120)).contains("Preview changing in low light"))
+        assertFalse(advice(scene.copy(previewMotion = PreviewMotion(30f, .5f, 1))).contains("Preview changing in low light"))
+        assertFalse(Composition.guidance(scene, null, ShootingMode.STREET, manualSubject = true).contains("Preview changing in low light"))
     }
 
     @Test fun uniformExposureShiftDoesNotCountAsSpatialMotion() {
