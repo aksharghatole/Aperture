@@ -22,11 +22,13 @@ class Places365OutputDecoderTest {
         assertEquals(500L, result.sampledAtMillis)
     }
 
-    @Test fun refusesSameCanonicalCategoryAsRunnerUp() {
+    @Test fun aggregatesPlacesClassesThatShareACoachingCategory() {
         val result = Places365OutputDecoder.decode(
             listOf("beach", "mountain", "restaurant"), floatArrayOf(4f, 3f, 0f), 500L
         )
-        assertNull(result)
+        assertNotNull(result)
+        assertEquals("landscape", result?.label)
+        assertTrue(result!!.confidence > result.runnerUpConfidence)
     }
 
     @Test fun rejectsMalformedScoresAndTimestamps() {
