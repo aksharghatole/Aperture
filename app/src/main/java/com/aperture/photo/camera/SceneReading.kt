@@ -4,7 +4,9 @@ internal data class SceneReading(
     val scene: Scene,
     val sampledAtMillis: Long,
     /** Stable semantic label accepted from repeated fresh model predictions, if available. */
-    val semanticLabel: String? = null
+    val semanticLabel: String? = null,
+    /** Latest asynchronous object detections, timestamped independently from the luma sample. */
+    val subjectDetection: SubjectDetectionReading? = null
 ) {
     fun remainingMillis(nowMillis: Long): Long =
         if (sampledAtMillis < 0L || nowMillis < sampledAtMillis) 0L
