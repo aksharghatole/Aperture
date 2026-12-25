@@ -898,7 +898,8 @@ internal fun CameraScreen(
                     }
                     GuideOverlay(scene, roll, mode, guide, anchor, manualSubject, markingSubject,
                         Modifier.matchParentSize().then(viewfinderGestures).cameraViewfinderAccessibility(
-                            focusAvailable = ready && !aligningReference && !markingSubject,
+                            focusAvailable = ready && !aligningReference && !markingSubject &&
+                                proState.settings.focusDiopters == null,
                             onFocus = { steadyShot = null; session?.focus(.5f, .5f) }
                         ))
                     if (showFocusReticle) focusFeedback?.let { TapFocusOverlay(it, Modifier.matchParentSize()) }
