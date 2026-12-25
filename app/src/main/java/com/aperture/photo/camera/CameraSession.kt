@@ -154,7 +154,7 @@ internal class CameraSession(
                 hdrPreviewReady = streaming
                 if (streaming) mainHandler.removeCallbacks(hdrStartupTimeout)
             }
-            if (streaming) applyFilm()
+            if (streaming) applyFilm() else semanticWorker?.reset()
             onReady(streaming, canFlip, analysis != null)
         }
         providerFuture.addListener({
@@ -388,6 +388,7 @@ internal class CameraSession(
     }
 
     private fun invalidateRequestsForPause() {
+        semanticWorker?.reset()
         if (proControls.state.hasOverrides) {
             rebindAfterProPause = true
             proControls.detach()
