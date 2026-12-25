@@ -6,14 +6,15 @@ import java.nio.ByteOrder
 import kotlin.math.floor
 
 /**
- * Converts YUV_420_888 preview frames to the Places365 reference contract:
- * 224x224 RGB, [0,1] conversion, then ImageNet mean/std normalization, NHWC.
+ * Places365 reference preprocessing: center-crop to square, resize to 224x224,
+ * YUV_420_888 -> RGB [0,1], ImageNet normalization, then NCHW planar tensor.
  *
- * Bilinear sampling matches the upstream image-resize intent while keeping preprocessing
- * allocation-bounded. Only one admitted frame per second is converted.
+ * The model itself runs on SceneModelWorker's background executor. Conversion happens only
+ * after the one-second inference throttle admits a frame.
  */
 internal object Places365ImagePreprocessor {
     private const val Size = 224
+    private const val Pixels = Size * Size
     private val Mean = floatArrayOf(.485f, .456f, .406f)
     private val Std = floatArrayOf(.229f, .224f, .225f)
 
@@ -37,14 +38,22 @@ internal object Places365ImagePreprocessor {
         val sourceHeight = crop.height()
         val rotatedWidth = if (rotation == 90 || rotation == 270) sourceHeight else sourceWidth
         val rotatedHeight = if (rotation == 90 || rotation == 270) sourceWidth else sourceHeight
-        val output = ByteBuffer.allocateDirect(Size * Size * 3 * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
+        val squareSize = minOf(rotatedWidth, rotatedHeight)
+        val squareLeft = (rotatedWidth - squareSize) / 2f
+        val squareTop = (rotatedHeight - squareSize) / 2f
+        val redValues = FloatArray(Pixels)
+        val greenValues = FloatArray(Pixels)
+        val blueValues = FloatArray(Pixels)
+        val chromaWidth = (image.width + 1) / 2
+        val chromaHeight = (image.height + 1) / 2
 
         for (outY in 0 until Size) {
-            val ry = ((outY + .5f) * rotatedHeight / Size - .5f).coerceIn(0f, (rotatedHeight - 1).toFloat())
+            val localY = ((outY + .5f) * squareSize / Size - .5f).coerceIn(0f, (squareSize - 1).toFloat())
             for (outX in 0 until Size) {
-                var rx = ((outX + .5f) * rotatedWidth / Size - .5f).coerceIn(0f, (rotatedWidth - 1).toFloat())
-                if (mirrored) rx = rotatedWidth - 1f - rx
+                var localX = ((outX + .5f) * squareSize / Size - .5f).coerceIn(0f, (squareSize - 1).toFloat())
+                if (mirrored) localX = squareSize - 1f - localX
+                val rx = squareLeft + localX
+                val ry = squareTop + localY
                 val (sx, sy) = when (rotation) {
                     90 -> (crop.left + ry) to (crop.top + sourceHeight - 1f - rx)
                     180 -> (crop.left + sourceWidth - 1f - rx) to (crop.top + sourceHeight - 1f - ry)
@@ -52,29 +61,33 @@ internal object Places365ImagePreprocessor {
                     else -> (crop.left + rx) to (crop.top + ry)
                 }
                 val yy = samplePlane(yBuffer, yBase, sx, sy, y.rowStride, y.pixelStride,
-                    image.width - 1, image.height - 1)
-                val chromaWidth = (image.width + 1) / 2
-                val chromaHeight = (image.height + 1) / 2
+                    image.width, image.height)
                 val uu = samplePlane(uBuffer, uBase, sx / 2f, sy / 2f, u.rowStride, u.pixelStride,
-                    chromaWidth - 1, chromaHeight - 1) - 128f
+                    chromaWidth, chromaHeight) - 128f
                 val vv = samplePlane(vBuffer, vBase, sx / 2f, sy / 2f, v.rowStride, v.pixelStride,
-                    chromaWidth - 1, chromaHeight - 1) - 128f
+                    chromaWidth, chromaHeight) - 128f
                 val luma = (yy - 16f).coerceAtLeast(0f)
-                val red = ((298f * luma + 409f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
-                val green = ((298f * luma - 100f * uu - 208f * vv + 128f) / 256f).toInt().coerceIn(0, 255)
-                val blue = ((298f * luma + 516f * uu + 128f) / 256f).toInt().coerceIn(0, 255)
-                output.putFloat((red / 255f - Mean[0]) / Std[0])
-                output.putFloat((green / 255f - Mean[1]) / Std[1])
-                output.putFloat((blue / 255f - Mean[2]) / Std[2])
+                val red = ((298f * luma + 409f * vv + 128f) / 256f).coerceIn(0f, 255f)
+                val green = ((298f * luma - 100f * uu - 208f * vv + 128f) / 256f).coerceIn(0f, 255f)
+                val blue = ((298f * luma + 516f * uu + 128f) / 256f).coerceIn(0f, 255f)
+                val index = outY * Size + outX
+                redValues[index] = red / 255f
+                greenValues[index] = green / 255f
+                blueValues[index] = blue / 255f
             }
         }
+
+        val output = ByteBuffer.allocateDirect(Pixels * 3 * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+        for (value in redValues) output.putFloat((value - Mean[0]) / Std[0])
+        for (value in greenValues) output.putFloat((value - Mean[1]) / Std[1])
+        for (value in blueValues) output.putFloat((value - Mean[2]) / Std[2])
         output.flip()
         return output
     }
-
 }
 
-/** Bilinear plane sampling with edge clamping for the final row/column. */
+/** Bilinear plane sampling with edge clamping and explicit row/pixel strides. */
 internal fun samplePlane(
     buffer: ByteBuffer,
     base: Int,
