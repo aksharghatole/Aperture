@@ -12,6 +12,7 @@ Aperture's optional subject detector uses MediaPipe EfficientDet-Lite0 INT8:
 - Weight license declared by the LiteRT Community model card: Apache-2.0
 - Model storage: Google MediaPipe model registry; the download task verifies the byte hash before packaging.
 - Runtime: MediaPipe Tasks Vision 0.10.35 (pre-LiteRT-v2), compatible with the repository's Kotlin 2.0 toolchain. The Tasks Android path supports API 24+; Aperture minSdk is 29.
+- Acceleration: prefer MediaPipe's Android GPU delegate, then fall back to CPU if GPU initialization or inference fails. The backend is exposed in device diagnostics. The opt-in instrumentation test measures GPU and CPU separately; CI emulators are not treated as representative GPU benchmarks.
 - The opt-in dependency graph overrides the older transitive Guava and protobuf-javalite versions with Android Guava 33.8.0 and protobuf-javalite 4.27.5 to address known advisories in the published 0.10.35 dependency tree.
 
 References:
@@ -20,7 +21,17 @@ References:
 - [MediaPipe Android setup and minimum SDK](https://developers.google.com/edge/mediapipe/solutions/setup_android)
 - [EfficientDet-Lite model comparison](https://developers.google.com/edge/litert/libraries/modify/object_detection)
 
-The model card identifies 80 COCO classes (90 label slots) and the 320 × 320 input. Google Model Maker's published comparison reports 37 ms for Lite0 on a Pixel 4 CPU using four threads. This is a reference result, not an Aperture measurement or a low-end Android 10 guarantee. The dataset imagery is not packaged with Aperture; model-weight licensing and dataset image rights are separate questions.
+The model card identifies 80 COCO classes (90 label slots) and the 320 × 320 input. Google Model Maker's published comparison reports 37 ms for Lite0 on a Pixel 4 CPU using four threads. This is a reference result, not an Aperture measurement.
+
+## Primary physical-device target
+
+The first performance target is the user's realme GT NEO 3 (India): MediaTek Dimensity 8100 (4 × Cortex-A78 up to 2.85 GHz), Mali-G610 MC6 GPU, LPDDR5 memory, UFS 3.1 storage and a 120 Hz display. The official rear-camera specification lists a Sony IMX766 OIS main sensor. RAM varies by storage/charging SKU (8 GB or 12 GB), so the benchmark records the actual device instead of assuming a memory configuration. See [realme India specifications](https://www.realme.com/in/realme-gt-neo-3/specs).
+
+The Dimensity 8100's APU is not assumed to be usable by this generic COCO model. The first accelerated path to validate is MediaPipe's standard Android GPU delegate on Mali; keep CPU fallback available and compare both on the actual phone. Google's [Android setup guide](https://developers.google.com/edge/mediapipe/solutions/setup_android) documents GPU delegation and warns by design that hardware acceleration is an explicit delegate choice. Do not choose the fastest backend based on emulator timings alone.
+
+The opt-in instrumentation test writes `subject-detector-benchmark.txt` into the app's internal files and logs device identity, Android API, ABI, processor count, total RAM, app memory class, thermal status, delegate initialization time, warm p50/p95 inference, process CPU time and PSS delta. Inputs are deterministic synthetic frames, so these numbers isolate model execution; the physical-device release gate still measures real camera sessions and thermal/battery behavior.
+
+The dataset imagery is not packaged with Aperture; model-weight licensing and dataset image rights are separate questions.
 
 ## Build and rollout
 
@@ -49,5 +60,5 @@ The 1/500 s and 1/1000 s values are conservative coaching starting points, not a
 - Unit tests cover steady-phone gating, repeated movement, stale readings, low-confidence detections, lost associations, duplicate timestamps and static categories.
 - The regular Android workflow tests the default build without the detector dependency.
 - The opt-in Android build verifies the model checksum and compiles the MediaPipe adapter.
-- A separate API 29 emulator instrumentation test loads the actual INT8 model and runs one offline inference.
-- Physical-device benchmarking and representative photo-sequence validation are still required before default enablement.
+- A separate API 35 emulator instrumentation test loads the actual INT8 model, runs offline inference, and records CPU/GPU benchmark diagnostics.
+- The realme GT NEO 3 is the primary physical-device benchmark target. Real camera-session performance, representative photo-sequence accuracy, thermal behavior and battery impact are still required before default enablement.
