@@ -156,6 +156,35 @@ val downloadSubjectDetectorModel by tasks.registering {
     }
 }
 
+
+val downloadSubjectDetectorFloat16Model by tasks.registering {
+    val modelFile = layout.projectDirectory.file("src/main/assets/efficientdet_lite0_float16.tflite")
+    outputs.file(modelFile)
+    onlyIf { includeSubjectDetectorModel }
+    doLast {
+        val destination = modelFile.asFile
+        if (!destination.exists() || destination.length() != 7_254_339L) {
+            destination.parentFile.mkdirs()
+            val source = JvmURL(
+                "https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0/resolve/main/efficientdet_lite0_float16.tflite"
+            )
+            source.openStream().use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        val digest = JvmMessageDigest.getInstance("SHA-256")
+            .digest(destination.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(digest == "4b59100025bea1235a84c1038879a6cccc9f6c49f5e41144e91e74d99e780993") {
+            "EfficientDet-Lite0 float16 model checksum mismatch; refusing to package an unverified model."
+        }
+    }
+}
+
 tasks.named("preBuild").configure {
-    dependsOn(downloadPlaces365Model, downloadSubjectDetectorModel)
+    dependsOn(
+        downloadPlaces365Model,
+        downloadSubjectDetectorModel,
+        downloadSubjectDetectorFloat16Model
+    )
 }
