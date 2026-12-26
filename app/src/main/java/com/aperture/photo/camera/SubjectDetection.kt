@@ -344,6 +344,9 @@ internal object SubjectDetectionImagePreprocessor {
 }
 
 internal interface SubjectObjectDetector : AutoCloseable {
+    /** Execution backend selected by the runtime; exposed for on-device diagnostics. */
+    val backendName: String get() = "CPU"
+
     fun detect(bitmap: Bitmap, timestampMillis: Long): List<ModelSubjectDetection>
 }
 
