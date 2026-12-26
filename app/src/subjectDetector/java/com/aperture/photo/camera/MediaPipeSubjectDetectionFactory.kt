@@ -32,8 +32,12 @@ internal object MediaPipeSubjectDetectionFactory {
             Build.HARDWARE.contains("goldfish", ignoreCase = true)
 
     /** Creates a fixed delegate for the opt-in on-device CPU/GPU comparison test. */
-    internal fun createForBenchmark(context: Context, delegate: Delegate): SubjectObjectDetector =
-        MediaPipeSubjectObjectDetector(context.applicationContext, delegate)
+    internal fun createForBenchmark(
+        context: Context,
+        delegate: Delegate,
+        modelAssetName: String = SubjectDetectorModel.AssetName
+    ): SubjectObjectDetector =
+        MediaPipeSubjectObjectDetector(context.applicationContext, delegate, modelAssetName)
 }
 
 private class AdaptiveMediaPipeSubjectObjectDetector(context: Context) : SubjectObjectDetector {
@@ -85,7 +89,8 @@ private class AdaptiveMediaPipeSubjectObjectDetector(context: Context) : Subject
 
 private class MediaPipeSubjectObjectDetector(
     context: Context,
-    delegate: Delegate
+    delegate: Delegate,
+    modelAssetName: String = SubjectDetectorModel.AssetName
 ) : SubjectObjectDetector {
     override val backendName: String = delegate.name
 
@@ -94,7 +99,7 @@ private class MediaPipeSubjectObjectDetector(
         ObjectDetector.ObjectDetectorOptions.builder()
             .setBaseOptions(
                 BaseOptions.builder()
-                    .setModelAssetPath(SubjectDetectorModel.AssetName)
+                    .setModelAssetPath(modelAssetName)
                     .setDelegate(delegate)
                     .build()
             )
@@ -143,6 +148,7 @@ private class MediaPipeSubjectObjectDetector(
 
 internal object SubjectDetectorModel {
     const val AssetName = "efficientdet_lite0_int8.tflite"
+    const val Float16AssetName = "efficientdet_lite0_float16.tflite"
     const val MinimumScore = .62f
     const val MaximumResults = 8
 }
