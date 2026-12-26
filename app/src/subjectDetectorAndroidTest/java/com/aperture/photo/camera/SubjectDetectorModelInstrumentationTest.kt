@@ -92,14 +92,16 @@ class SubjectDetectorModelInstrumentationTest {
         var bitmap: Bitmap? = null
         return try {
             val initStarted = SystemClock.elapsedRealtimeNanos()
-            detector = MediaPipeSubjectDetectionFactory.createForBenchmark(context, delegate)
+            val activeDetector = MediaPipeSubjectDetectionFactory.createForBenchmark(context, delegate)
+            detector = activeDetector
             val initializationMillis = nanosToMillis(SystemClock.elapsedRealtimeNanos() - initStarted)
 
-            bitmap = createBenchmarkBitmap()
+            val activeBitmap = createBenchmarkBitmap()
+            bitmap = activeBitmap
             var timestamp = SystemClock.elapsedRealtime()
             repeat(WARMUP_RUNS) {
                 timestamp = maxOf(timestamp + 1L, SystemClock.elapsedRealtime())
-                detector.detect(bitmap, timestamp)
+                activeDetector.detect(activeBitmap, timestamp)
             }
 
             val pssBeforeKb = Debug.getPss()
@@ -107,13 +109,13 @@ class SubjectDetectorModelInstrumentationTest {
             val latencies = LongArray(MEASURED_RUNS) {
                 timestamp = maxOf(timestamp + 1L, SystemClock.elapsedRealtime())
                 val started = SystemClock.elapsedRealtimeNanos()
-                detector.detect(bitmap, timestamp)
+                activeDetector.detect(activeBitmap, timestamp)
                 SystemClock.elapsedRealtimeNanos() - started
             }.sorted()
             val processCpuMillis = Process.getElapsedCpuTime() - processCpuBeforeMs
             val pssDeltaKb = Debug.getPss() - pssBeforeKb
             BackendBenchmark(
-                backend = detector.backendName,
+                backend = activeDetector.backendName,
                 initializationMillis = initializationMillis,
                 p50Millis = nanosToMillis(latencies[latencies.size / 2]),
                 p95Millis = nanosToMillis(latencies[ceil(latencies.size * .95).toInt() - 1]),
