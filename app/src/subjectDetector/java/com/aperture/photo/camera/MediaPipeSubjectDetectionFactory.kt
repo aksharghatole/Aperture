@@ -106,15 +106,21 @@ private class MediaPipeSubjectObjectDetector(
 
     override fun detect(bitmap: Bitmap, timestampMillis: Long): List<ModelSubjectDetection> {
         require(timestampMillis >= 0L)
-        val image = BitmapImageBuilder(bitmap).build()
+        check(!bitmap.isRecycled) { "Cannot detect a recycled input bitmap" }
+        // MPImage owns the Bitmap backing its container and may release it when closed. Never
+        // transfer a camera/analyzer-owned bitmap into that container; use a private frame copy.
+        val ownedBitmap = requireNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false)) {
+            "Unable to copy the subject-detector input bitmap"
+        }
+        val image = BitmapImageBuilder(ownedBitmap).build()
         return try {
             detector.detectForVideo(image, timestampMillis).detections().mapNotNull { detection ->
                 val category = detection.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
                 val bounds = detection.boundingBox()
-                val left = bounds.left / bitmap.width.toFloat()
-                val top = bounds.top / bitmap.height.toFloat()
-                val right = bounds.right / bitmap.width.toFloat()
-                val bottom = bounds.bottom / bitmap.height.toFloat()
+                val left = bounds.left / ownedBitmap.width.toFloat()
+                val top = bounds.top / ownedBitmap.height.toFloat()
+                val right = bounds.right / ownedBitmap.width.toFloat()
+                val bottom = bounds.bottom / ownedBitmap.height.toFloat()
                 if (right <= left || bottom <= top) null
                 else ModelSubjectDetection(
                     category = category.categoryName(),
