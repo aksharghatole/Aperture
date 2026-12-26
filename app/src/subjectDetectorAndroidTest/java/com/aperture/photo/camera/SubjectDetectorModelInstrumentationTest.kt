@@ -154,7 +154,7 @@ class SubjectDetectorModelInstrumentationTest {
         val p50Millis: Double,
         val p95Millis: Double,
         val processCpuMillis: Long,
-        val pssDeltaKb: Int,
+        val pssDeltaKb: Long,
         val samples: Int
     ) {
         fun asReportLine(): String =
