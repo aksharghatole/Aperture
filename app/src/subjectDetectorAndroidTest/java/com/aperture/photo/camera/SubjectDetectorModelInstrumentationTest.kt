@@ -21,7 +21,7 @@ import kotlin.math.ceil
 
 @RunWith(AndroidJUnit4::class)
 class SubjectDetectorModelInstrumentationTest {
-    @Test fun int8DetectorLoadsAndRunsOfflineOnTheDeviceRuntime() {
+    @Test fun selectedDetectorLoadsAndRunsOfflineOnTheDeviceRuntime() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val detector = MediaPipeSubjectDetectionFactory.create(context)
         val bitmap = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888)
@@ -42,7 +42,7 @@ class SubjectDetectorModelInstrumentationTest {
                     it.left.isFinite() && it.top.isFinite() &&
                     it.right.isFinite() && it.bottom.isFinite()
             })
-            Log.i(TAG, "Preferred execution backend: ${detector.backendName}")
+            Log.i(TAG, "Selected model: ${SubjectDetectorModel.AssetName}; preferred execution backend: ${detector.backendName}")
         } finally {
             detector.close()
             bitmap.recycle()
@@ -75,7 +75,7 @@ class SubjectDetectorModelInstrumentationTest {
 
         val reports = mutableListOf(deviceHeader)
         val modelAssetNames = listOf(
-            SubjectDetectorModel.AssetName,
+            SubjectDetectorModel.Int8AssetName,
             SubjectDetectorModel.Float16AssetName
         )
         val emulator = MediaPipeSubjectDetectionFactory.isEmulator()
