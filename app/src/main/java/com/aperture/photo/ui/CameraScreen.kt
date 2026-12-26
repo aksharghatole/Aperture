@@ -78,6 +78,8 @@ import com.aperture.photo.camera.ProControlState
 import com.aperture.photo.camera.ProShotAdjustment
 import com.aperture.photo.camera.ProShotAdvice
 import com.aperture.photo.camera.LivePhotographyAdvisor
+import com.aperture.photo.camera.SubjectMotionTracker
+import com.aperture.photo.camera.SubjectMotionEvidence
 import com.aperture.photo.camera.ProShotCoach
 import com.aperture.photo.camera.ProVerification
 import com.aperture.photo.camera.SettingsCoach
@@ -280,6 +282,11 @@ internal fun CameraScreen(
     var steadyCountdown by remember(steadyShot) { mutableStateOf(false) }
     val latestRoll by rememberUpdatedState(roll)
     val motion = rememberMotionMonitor(granted && ready)
+    val subjectMotionTracker = remember(session, mode, zoom.ratio) { SubjectMotionTracker() }
+    var subjectMotion by remember(subjectMotionTracker) { mutableStateOf<SubjectMotionEvidence?>(null) }
+    LaunchedEffect(subjectMotionTracker, reading, motion.status) {
+        subjectMotion = subjectMotionTracker.update(reading, motion.status, SystemClock.elapsedRealtime())
+    }
     val proLightTracker = remember(session, mode, zoom.ratio, exposure?.index, proState.settings, flashState?.mode, latestCapture) {
         ExposureStability(ProShotCoach::classify)
     }
@@ -343,7 +350,8 @@ internal fun CameraScreen(
         proSettings = proState.settings,
         phoneSteadiness = motion.tracker.status(SystemClock.elapsedRealtime()),
         nowMillis = SystemClock.elapsedRealtime(),
-        manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF }
+        manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF },
+        subjectMotion = subjectMotion
     )
 
     fun changeProCompensation(target: Int, lockShutter: Boolean = false, updateSlider: Boolean = false) {
@@ -486,7 +494,8 @@ internal fun CameraScreen(
             proSettings = proState.settings,
             phoneSteadiness = motion.tracker.status(now),
             nowMillis = now,
-            manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF }
+            manualExposureAllowed = flashState?.mode.let { it == null || it == CameraFlashMode.OFF },
+            subjectMotion = subjectMotion
         )?.exposureCompensationTarget
         if (latestTarget != target) return
         changeProCompensation(target, lockShutter = true)
@@ -508,7 +517,8 @@ internal fun CameraScreen(
             proSettings = proState.settings,
             phoneSteadiness = motion.tracker.status(now),
             nowMillis = now,
-            manualExposureAllowed = true
+            manualExposureAllowed = true,
+            subjectMotion = subjectMotion
         )?.manualExposureTarget
         if (latestTarget != target) return
         val next = proState.settings.copy(exposure = target)

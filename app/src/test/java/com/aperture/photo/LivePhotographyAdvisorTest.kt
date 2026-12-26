@@ -23,10 +23,11 @@ class LivePhotographyAdvisorTest {
         proSettings: ProSettings = ProSettings(),
         steadiness: Steadiness = Steadiness.STEADY,
         now: Long = 1_100L,
-        manualAllowed: Boolean = true
+        manualAllowed: Boolean = true,
+        subjectMotion: SubjectMotionEvidence? = null
     ) = LivePhotographyAdvisor.advise(
         mode, operatingMode, SceneReading(scene, sampledAt, semanticLabel), preview,
-        exposure, ev, capabilities, proSettings, steadiness, now, manualAllowed
+        exposure, ev, capabilities, proSettings, steadiness, now, manualAllowed, subjectMotion
     )
 
     @Test fun staleSceneAndPreviewCannotProduceAdvice() {
@@ -113,6 +114,60 @@ class LivePhotographyAdvisorTest {
         val advice = advise(scene = balanced, semanticLabel = "food", preview = null, exposure = null)
         assertEquals("Scene match · Food", advice?.title)
         assertTrue(advice?.explanation?.contains("Food scene detected") == true)
+    }
+
+    @Test fun confirmedSubjectMovementOverridesDarkPreviewBrightnessGuidance() {
+        val movement = SubjectMotionEvidence(
+            category = "person",
+            confidence = .88f,
+            displacement = .09f,
+            sampledAtMillis = 1_000L,
+            agreeingIntervals = 2
+        )
+        val advice = advise(
+            scene = dark,
+            preview = PreviewSettings(20_000_000L, 200, 1_000L),
+            exposure = ExposureSuggestion.DARK,
+            subjectMotion = movement
+        )
+        assertEquals("Moving person detected", advice?.title)
+        assertEquals("Start around 1/500 s", advice?.recommendedSettings)
+        assertNull(advice?.exposureCompensationTarget)
+    }
+
+    @Test fun proModeSuggestsOnlyACompensatedPairSupportedByTheActiveLens() {
+        val movement = SubjectMotionEvidence("person", .90f, .08f, 1_000L, 2)
+        val capabilities = CameraCapabilities(
+            pro = ProCapabilities(exposure = ManualExposureRange(100..6400, 125_000L..1_000_000_000L))
+        )
+        val advice = advise(
+            operatingMode = CameraOperatingMode.PRO,
+            preview = PreviewSettings(20_000_000L, 200, 1_000L),
+            capabilities = capabilities,
+            subjectMotion = movement
+        )
+        assertEquals("Moving person detected", advice?.title)
+        assertEquals(ManualExposure(2000, 2_000_000L), advice?.manualExposureTarget)
+        assertEquals("1/500 s · ISO 2000", advice?.recommendedSettings)
+    }
+
+    @Test fun staleOrUnsteadySubjectEvidenceCannotClaimTheSubjectIsMoving() {
+        val movement = SubjectMotionEvidence("person", .90f, .08f, 100L, 2)
+        assertNull(advise(
+            preview = null,
+            exposure = null,
+            sampledAt = 1_000L,
+            now = 2_000L,
+            subjectMotion = movement
+        ))
+        assertNull(advise(
+            preview = null,
+            exposure = null,
+            sampledAt = 1_000L,
+            now = 1_100L,
+            steadiness = Steadiness.MOVING,
+            subjectMotion = movement
+        ))
     }
 
     @Test fun unsupportedExposureCompensationNeverProducesAnEvTarget() {

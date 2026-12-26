@@ -1,0 +1,148 @@
+package com.aperture.photo.camera
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Build
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
+
+/** Reflection-loaded only in builds created with -PincludeSubjectDetectorModel=true. */
+internal object MediaPipeSubjectDetectionFactory {
+    /**
+     * Prefer the Android GPU delegate on capable phones. Some drivers or model/operator
+     * combinations reject GPU execution, so initialization and first-inference failures
+     * both fall back to the CPU implementation.
+     */
+    @JvmStatic
+    fun create(context: Context): SubjectObjectDetector =
+        if (isEmulator()) {
+            // CI/desktop emulators do not provide a representative mobile GPU driver.
+            MediaPipeSubjectObjectDetector(context.applicationContext, Delegate.CPU)
+        } else {
+            AdaptiveMediaPipeSubjectObjectDetector(context.applicationContext)
+        }
+
+    internal fun isEmulator(): Boolean =
+        Build.FINGERPRINT.startsWith("generic") ||
+            Build.MODEL.contains("sdk_gphone", ignoreCase = true) ||
+            Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+            Build.HARDWARE.contains("goldfish", ignoreCase = true)
+
+    /** Creates a fixed delegate for the opt-in on-device CPU/GPU comparison test. */
+    internal fun createForBenchmark(context: Context, delegate: Delegate): SubjectObjectDetector =
+        MediaPipeSubjectObjectDetector(context.applicationContext, delegate)
+}
+
+private class AdaptiveMediaPipeSubjectObjectDetector(context: Context) : SubjectObjectDetector {
+    private val appContext = context.applicationContext
+    @Volatile private var active: SubjectObjectDetector = createGpuOrCpu()
+
+    override val backendName: String
+        get() = active.backendName
+
+    override fun detect(bitmap: Bitmap, timestampMillis: Long): List<ModelSubjectDetection> {
+        return try {
+            active.detect(bitmap, timestampMillis)
+        } catch (failure: RuntimeException) {
+            retryOnCpu(bitmap, timestampMillis, failure)
+        } catch (failure: LinkageError) {
+            retryOnCpu(bitmap, timestampMillis, failure)
+        }
+    }
+
+    @Synchronized
+    private fun retryOnCpu(
+        bitmap: Bitmap,
+        timestampMillis: Long,
+        gpuFailure: Throwable
+    ): List<ModelSubjectDetection> {
+        if (active.backendName != Delegate.GPU.name) throw gpuFailure
+        val previous = active
+        // Replace only after CPU construction succeeds, so a failed fallback remains visible.
+        val cpu = MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        active = cpu
+        runCatching { previous.close() }
+        return cpu.detect(bitmap, timestampMillis)
+    }
+
+    private fun createGpuOrCpu(): SubjectObjectDetector {
+        return try {
+            MediaPipeSubjectObjectDetector(appContext, Delegate.GPU)
+        } catch (_: RuntimeException) {
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        } catch (_: LinkageError) {
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        }
+    }
+
+    override fun close() {
+        active.close()
+    }
+}
+
+private class MediaPipeSubjectObjectDetector(
+    context: Context,
+    delegate: Delegate
+) : SubjectObjectDetector {
+    override val backendName: String = delegate.name
+
+    private val detector: ObjectDetector = ObjectDetector.createFromOptions(
+        context,
+        ObjectDetector.ObjectDetectorOptions.builder()
+            .setBaseOptions(
+                BaseOptions.builder()
+                    .setModelAssetPath(SubjectDetectorModel.AssetName)
+                    .setDelegate(delegate)
+                    .build()
+            )
+            .setRunningMode(RunningMode.VIDEO)
+            .setScoreThreshold(SubjectDetectorModel.MinimumScore)
+            .setMaxResults(SubjectDetectorModel.MaximumResults)
+            .build()
+    )
+
+    override fun detect(bitmap: Bitmap, timestampMillis: Long): List<ModelSubjectDetection> {
+        require(timestampMillis >= 0L)
+        check(!bitmap.isRecycled) { "Cannot detect a recycled input bitmap" }
+        // MPImage owns the Bitmap backing its container and may release it when closed. Never
+        // transfer a camera/analyzer-owned bitmap into that container; use a private frame copy.
+        val ownedBitmap = requireNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false)) {
+            "Unable to copy the subject-detector input bitmap"
+        }
+        val image = BitmapImageBuilder(ownedBitmap).build()
+        return try {
+            detector.detectForVideo(image, timestampMillis).detections().mapNotNull { detection ->
+                val category = detection.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
+                val bounds = detection.boundingBox()
+                val left = bounds.left / ownedBitmap.width.toFloat()
+                val top = bounds.top / ownedBitmap.height.toFloat()
+                val right = bounds.right / ownedBitmap.width.toFloat()
+                val bottom = bounds.bottom / ownedBitmap.height.toFloat()
+                if (right <= left || bottom <= top) null
+                else ModelSubjectDetection(
+                    category = category.categoryName(),
+                    confidence = category.score(),
+                    left = left,
+                    top = top,
+                    right = right,
+                    bottom = bottom
+                )
+            }
+        } finally {
+            image.close()
+        }
+    }
+
+    override fun close() {
+        detector.close()
+    }
+}
+
+internal object SubjectDetectorModel {
+    const val AssetName = "efficientdet_lite0_int8.tflite"
+    const val MinimumScore = .62f
+    const val MaximumResults = 8
+}

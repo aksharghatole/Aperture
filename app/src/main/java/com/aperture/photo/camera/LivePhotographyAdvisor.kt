@@ -28,7 +28,8 @@ internal object LivePhotographyAdvisor {
         proSettings: ProSettings,
         phoneSteadiness: Steadiness,
         nowMillis: Long,
-        manualExposureAllowed: Boolean = true
+        manualExposureAllowed: Boolean = true,
+        subjectMotion: SubjectMotionEvidence? = null
     ): LivePhotographyAdvice? {
         val freshReading = SceneReading.accept(reading, nowMillis)
         val freshPreview = preview?.takeIf {
@@ -59,6 +60,35 @@ internal object LivePhotographyAdvisor {
         val shutterNanos = freshPreview?.exposureNanos
         val slowForMode = SettingsCoach.isSlowForHandheld(mode, shutterNanos)
         val phoneMoving = phoneSteadiness == Steadiness.MOVING
+
+        val freshSubjectMotion = subjectMotion?.takeIf {
+            phoneSteadiness == Steadiness.STEADY &&
+                it.sampledAtMillis >= 0L && nowMillis >= it.sampledAtMillis &&
+                nowMillis - it.sampledAtMillis < SubjectDetectionPolicy.MaxAgeMillis &&
+                it.category.lowercase() in SubjectDetectionPolicy.MotionRelevantCategories &&
+                it.confidence.isFinite() && it.confidence >= SubjectDetectionPolicy.MinimumConfidence &&
+                it.agreeingIntervals >= 2 && it.displacement.isFinite() && it.displacement > 0f
+        }
+        if (freshSubjectMotion != null) {
+            val category = freshSubjectMotion.category
+            val targetShutter = SettingsCoach.subjectMotionShutterNanos(category)
+            val range = capabilities?.pro?.exposure
+            val metered = if (manualExposureAllowed) range?.let {
+                SettingsCoach.previewExposure(freshPreview, it, nowMillis)
+            } else null
+            val faster = if (operatingMode == CameraOperatingMode.PRO && metered != null && range != null) {
+                SettingsCoach.subjectMotionExposure(category, metered, range)
+            } else null
+            val targetLabel = faster?.let { "${shutterLabel(it.shutterNanos)} · ISO ${it.iso}" }
+                ?: "Start around ${shutterLabel(targetShutter)}"
+            return LivePhotographyAdvice(
+                title = "Moving $category detected",
+                explanation = "The same $category track moved across multiple fresh frames while the phone sensors reported steady. A faster shutter is a useful starting point to freeze motion; add light if the lens cannot maintain exposure.",
+                observedSettings = observed,
+                recommendedSettings = targetLabel,
+                manualExposureTarget = faster
+            )
+        }
 
         // Shutter risk comes before brightness. Lifting a dark preview with a long exposure can
         // make motion blur worse, so recommend a motion-safe starting point first.

@@ -2,6 +2,9 @@ name: Android
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -45,5 +48,31 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: aperture-debug-places365
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  subject-detector-opt-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Build with the opt-in EfficientDet-Lite0 detector
+        run: ./gradlew assembleDebug -PincludeSubjectDetectorModel=true
+      - name: Verify the pinned subject model is packaged
+        run: |
+          test "$(stat -c%s app/src/main/assets/efficientdet_lite0_int8.tflite)" = "4602795"
+          sha256sum --check <(echo "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb  app/src/main/assets/efficientdet_lite0_int8.tflite")
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'assets/efficientdet_lite0_int8\.tflite'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aperture-debug-subject-detector
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
