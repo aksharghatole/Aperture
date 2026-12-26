@@ -11,9 +11,10 @@ import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 
+private const val SUBJECT_DETECTOR_LOG_TAG = "ApertureSubjectDetector"
+
 /** Reflection-loaded only in builds created with -PincludeSubjectDetectorModel=true. */
 internal object MediaPipeSubjectDetectionFactory {
-    private const val TAG = "ApertureSubjectDetector"
     /**
      * Prefer the Android GPU delegate on capable phones. Some drivers or model/operator
      * combinations reject GPU execution, so initialization and first-inference failures
@@ -29,7 +30,7 @@ internal object MediaPipeSubjectDetectionFactory {
         } else {
             AdaptiveMediaPipeSubjectObjectDetector(appContext, modelAssetName)
         }
-        Log.i(TAG, "model=$modelAssetName backend=${detector.backendName}")
+        Log.i(SUBJECT_DETECTOR_LOG_TAG, "model=$modelAssetName backend=${detector.backendName}")
         return detector
     }
 
@@ -79,7 +80,7 @@ private class AdaptiveMediaPipeSubjectObjectDetector(
         // Replace only after CPU construction succeeds, so a failed fallback remains visible.
         val cpu = MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
         active = cpu
-        Log.w(TAG, "GPU inference failed for $modelAssetName; switched to CPU", gpuFailure)
+        Log.w(SUBJECT_DETECTOR_LOG_TAG, "GPU inference failed for $modelAssetName; switched to CPU", gpuFailure)
         runCatching { previous.close() }
         return cpu.detect(bitmap, timestampMillis)
     }
@@ -88,10 +89,10 @@ private class AdaptiveMediaPipeSubjectObjectDetector(
         return try {
             MediaPipeSubjectObjectDetector(appContext, Delegate.GPU, modelAssetName)
         } catch (failure: RuntimeException) {
-            Log.w(TAG, "GPU initialization failed for $modelAssetName; using CPU", failure)
+            Log.w(SUBJECT_DETECTOR_LOG_TAG, "GPU initialization failed for $modelAssetName; using CPU", failure)
             MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
         } catch (failure: LinkageError) {
-            Log.w(TAG, "GPU initialization failed for $modelAssetName; using CPU", failure)
+            Log.w(SUBJECT_DETECTOR_LOG_TAG, "GPU initialization failed for $modelAssetName; using CPU", failure)
             MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
         }
     }
