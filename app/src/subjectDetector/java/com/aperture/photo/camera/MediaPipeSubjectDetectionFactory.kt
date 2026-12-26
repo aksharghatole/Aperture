@@ -4,23 +4,86 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 
 /** Reflection-loaded only in builds created with -PincludeSubjectDetectorModel=true. */
 internal object MediaPipeSubjectDetectionFactory {
+    /**
+     * Prefer the Android GPU delegate on capable phones. Some drivers or model/operator
+     * combinations reject GPU execution, so initialization and first-inference failures
+     * both fall back to the CPU implementation.
+     */
     @JvmStatic
     fun create(context: Context): SubjectObjectDetector =
-        MediaPipeSubjectObjectDetector(context.applicationContext)
+        AdaptiveMediaPipeSubjectObjectDetector(context.applicationContext)
+
+    /** Creates a fixed delegate for the opt-in on-device CPU/GPU comparison test. */
+    internal fun createForBenchmark(context: Context, delegate: Delegate): SubjectObjectDetector =
+        MediaPipeSubjectObjectDetector(context.applicationContext, delegate)
 }
 
-private class MediaPipeSubjectObjectDetector(context: Context) : SubjectObjectDetector {
+private class AdaptiveMediaPipeSubjectObjectDetector(context: Context) : SubjectObjectDetector {
+    private val appContext = context.applicationContext
+    @Volatile private var active: SubjectObjectDetector = createGpuOrCpu()
+
+    override val backendName: String
+        get() = active.backendName
+
+    override fun detect(bitmap: Bitmap, timestampMillis: Long): List<ModelSubjectDetection> {
+        return try {
+            active.detect(bitmap, timestampMillis)
+        } catch (failure: RuntimeException) {
+            retryOnCpu(bitmap, timestampMillis, failure)
+        } catch (failure: LinkageError) {
+            retryOnCpu(bitmap, timestampMillis, failure)
+        }
+    }
+
+    @Synchronized
+    private fun retryOnCpu(
+        bitmap: Bitmap,
+        timestampMillis: Long,
+        gpuFailure: Throwable
+    ): List<ModelSubjectDetection> {
+        if (active.backendName != Delegate.GPU.name) throw gpuFailure
+        val previous = active
+        // Replace only after CPU construction succeeds, so a failed fallback remains visible.
+        val cpu = MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        active = cpu
+        runCatching { previous.close() }
+        return cpu.detect(bitmap, timestampMillis)
+    }
+
+    private fun createGpuOrCpu(): SubjectObjectDetector {
+        return try {
+            MediaPipeSubjectObjectDetector(appContext, Delegate.GPU)
+        } catch (_: RuntimeException) {
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        } catch (_: LinkageError) {
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        }
+    }
+
+    override fun close() {
+        active.close()
+    }
+}
+
+private class MediaPipeSubjectObjectDetector(
+    context: Context,
+    delegate: Delegate
+) : SubjectObjectDetector {
+    override val backendName: String = delegate.name
+
     private val detector: ObjectDetector = ObjectDetector.createFromOptions(
         context,
         ObjectDetector.ObjectDetectorOptions.builder()
             .setBaseOptions(
                 BaseOptions.builder()
                     .setModelAssetPath(SubjectDetectorModel.AssetName)
+                    .setDelegate(delegate)
                     .build()
             )
             .setRunningMode(RunningMode.VIDEO)
