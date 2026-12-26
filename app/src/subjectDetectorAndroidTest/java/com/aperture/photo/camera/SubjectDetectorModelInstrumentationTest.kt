@@ -94,7 +94,7 @@ class SubjectDetectorModelInstrumentationTest {
             }
         }
 
-        val output = reports.joinToString(separator = "\\n")
+        val output = reports.joinToString(separator = "\n")
         context.openFileOutput(REPORT_FILE, Context.MODE_PRIVATE)
             .bufferedWriter().use { it.write(output) }
         Log.i(TAG, output)
