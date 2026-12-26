@@ -11,6 +11,16 @@ val includePlaces365Model = providers.gradleProperty("includePlaces365Model")
     .map(String::toBoolean).getOrElse(false)
 val includeSubjectDetectorModel = providers.gradleProperty("includeSubjectDetectorModel")
     .map(String::toBoolean).getOrElse(false)
+val subjectDetectorModel = providers.gradleProperty("subjectDetectorModel")
+    .orElse("int8")
+    .get()
+    .lowercase()
+require(subjectDetectorModel in setOf("int8", "float16")) {
+    "subjectDetectorModel must be either 'int8' or 'float16'."
+}
+require(includeSubjectDetectorModel || subjectDetectorModel == "int8") {
+    "Selecting the float16 subject detector requires -PincludeSubjectDetectorModel=true."
+}
 
 android {
     namespace = "com.aperture.photo"
@@ -25,6 +35,7 @@ android {
         versionName = "0.3.30"
         buildConfigField("boolean", "PLACES365_ENABLED", includePlaces365Model.toString())
         buildConfigField("boolean", "SUBJECT_DETECTOR_ENABLED", includeSubjectDetectorModel.toString())
+        buildConfigField("String", "SUBJECT_DETECTOR_MODEL", "\"$subjectDetectorModel\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
