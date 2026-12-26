@@ -71,8 +71,16 @@ class SubjectDetectorModelInstrumentationTest {
         val cpu = benchmark(context, Delegate.CPU)
         assertNotNull("CPU delegate must remain a working fallback", cpu)
         reports += cpu!!.asReportLine()
-        val gpu = benchmark(context, Delegate.GPU)
-        reports += gpu?.asReportLine() ?: "GPU: unavailable (CPU remains the fallback)"
+        val gpu = if (MediaPipeSubjectDetectionFactory.isEmulator()) {
+            null
+        } else {
+            benchmark(context, Delegate.GPU)
+        }
+        reports += gpu?.asReportLine() ?: if (MediaPipeSubjectDetectionFactory.isEmulator()) {
+            "GPU: skipped on emulator; run on the physical GT Neo 3"
+        } else {
+            "GPU: unavailable (CPU remains the fallback)"
+        }
 
         val output = reports.joinToString(separator = "\n")
         context.openFileOutput(REPORT_FILE, Context.MODE_PRIVATE).bufferedWriter().use { it.write(output) }
