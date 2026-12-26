@@ -2,6 +2,7 @@ package com.aperture.photo.camera
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
@@ -17,7 +18,18 @@ internal object MediaPipeSubjectDetectionFactory {
      */
     @JvmStatic
     fun create(context: Context): SubjectObjectDetector =
-        AdaptiveMediaPipeSubjectObjectDetector(context.applicationContext)
+        if (isEmulator()) {
+            // CI/desktop emulators do not provide a representative mobile GPU driver.
+            MediaPipeSubjectObjectDetector(context.applicationContext, Delegate.CPU)
+        } else {
+            AdaptiveMediaPipeSubjectObjectDetector(context.applicationContext)
+        }
+
+    internal fun isEmulator(): Boolean =
+        Build.FINGERPRINT.startsWith("generic") ||
+            Build.MODEL.contains("sdk_gphone", ignoreCase = true) ||
+            Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+            Build.HARDWARE.contains("goldfish", ignoreCase = true)
 
     /** Creates a fixed delegate for the opt-in on-device CPU/GPU comparison test. */
     internal fun createForBenchmark(context: Context, delegate: Delegate): SubjectObjectDetector =
