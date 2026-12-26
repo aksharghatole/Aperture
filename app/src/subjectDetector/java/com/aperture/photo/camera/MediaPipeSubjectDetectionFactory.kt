@@ -3,6 +3,7 @@ package com.aperture.photo.camera
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import com.aperture.photo.BuildConfig
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
@@ -147,8 +148,16 @@ private class MediaPipeSubjectObjectDetector(
 }
 
 internal object SubjectDetectorModel {
-    const val AssetName = "efficientdet_lite0_int8.tflite"
+    const val Int8AssetName = "efficientdet_lite0_int8.tflite"
     const val Float16AssetName = "efficientdet_lite0_float16.tflite"
+
+    /** Select float16 only for explicit opt-in builds; ordinary builds remain on INT8. */
+    val AssetName: String
+        get() = when (BuildConfig.SUBJECT_DETECTOR_MODEL) {
+            "float16" -> Float16AssetName
+            else -> Int8AssetName
+        }
+
     const val MinimumScore = .62f
     const val MaximumResults = 8
 }
