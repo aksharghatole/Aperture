@@ -3,6 +3,7 @@ package com.aperture.photo.camera
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.util.Log
 import com.aperture.photo.BuildConfig
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -12,19 +13,25 @@ import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 
 /** Reflection-loaded only in builds created with -PincludeSubjectDetectorModel=true. */
 internal object MediaPipeSubjectDetectionFactory {
+    private const val TAG = "ApertureSubjectDetector"
     /**
      * Prefer the Android GPU delegate on capable phones. Some drivers or model/operator
      * combinations reject GPU execution, so initialization and first-inference failures
      * both fall back to the CPU implementation.
      */
     @JvmStatic
-    fun create(context: Context): SubjectObjectDetector =
-        if (isEmulator()) {
+    fun create(context: Context): SubjectObjectDetector {
+        val appContext = context.applicationContext
+        val modelAssetName = SubjectDetectorModel.AssetName
+        val detector = if (isEmulator()) {
             // CI/desktop emulators do not provide a representative mobile GPU driver.
-            MediaPipeSubjectObjectDetector(context.applicationContext, Delegate.CPU)
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
         } else {
-            AdaptiveMediaPipeSubjectObjectDetector(context.applicationContext)
+            AdaptiveMediaPipeSubjectObjectDetector(appContext, modelAssetName)
         }
+        Log.i(TAG, "model=$modelAssetName backend=${detector.backendName}")
+        return detector
+    }
 
     internal fun isEmulator(): Boolean =
         Build.FINGERPRINT.startsWith("generic") ||
@@ -41,7 +48,10 @@ internal object MediaPipeSubjectDetectionFactory {
         MediaPipeSubjectObjectDetector(context.applicationContext, delegate, modelAssetName)
 }
 
-private class AdaptiveMediaPipeSubjectObjectDetector(context: Context) : SubjectObjectDetector {
+private class AdaptiveMediaPipeSubjectObjectDetector(
+    context: Context,
+    private val modelAssetName: String
+) : SubjectObjectDetector {
     private val appContext = context.applicationContext
     @Volatile private var active: SubjectObjectDetector = createGpuOrCpu()
 
@@ -67,19 +77,22 @@ private class AdaptiveMediaPipeSubjectObjectDetector(context: Context) : Subject
         if (active.backendName != Delegate.GPU.name) throw gpuFailure
         val previous = active
         // Replace only after CPU construction succeeds, so a failed fallback remains visible.
-        val cpu = MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+        val cpu = MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
         active = cpu
+        Log.w(TAG, "GPU inference failed for $modelAssetName; switched to CPU", gpuFailure)
         runCatching { previous.close() }
         return cpu.detect(bitmap, timestampMillis)
     }
 
     private fun createGpuOrCpu(): SubjectObjectDetector {
         return try {
-            MediaPipeSubjectObjectDetector(appContext, Delegate.GPU)
-        } catch (_: RuntimeException) {
-            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
-        } catch (_: LinkageError) {
-            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU)
+            MediaPipeSubjectObjectDetector(appContext, Delegate.GPU, modelAssetName)
+        } catch (failure: RuntimeException) {
+            Log.w(TAG, "GPU initialization failed for $modelAssetName; using CPU", failure)
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
+        } catch (failure: LinkageError) {
+            Log.w(TAG, "GPU initialization failed for $modelAssetName; using CPU", failure)
+            MediaPipeSubjectObjectDetector(appContext, Delegate.CPU, modelAssetName)
         }
     }
 
