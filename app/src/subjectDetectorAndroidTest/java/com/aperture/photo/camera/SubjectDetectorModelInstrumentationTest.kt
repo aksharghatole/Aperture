@@ -74,31 +74,51 @@ class SubjectDetectorModelInstrumentationTest {
         }
 
         val reports = mutableListOf(deviceHeader)
-        val cpu = benchmark(context, Delegate.CPU)
-        assertNotNull("CPU delegate must remain a working fallback", cpu)
-        reports += cpu!!.asReportLine()
-        val gpu = if (MediaPipeSubjectDetectionFactory.isEmulator()) {
-            null
-        } else {
-            benchmark(context, Delegate.GPU)
-        }
-        reports += gpu?.asReportLine() ?: if (MediaPipeSubjectDetectionFactory.isEmulator()) {
-            "GPU: skipped on emulator; run on the physical GT Neo 3"
-        } else {
-            "GPU: unavailable (CPU remains the fallback)"
+        val modelAssetNames = listOf(
+            SubjectDetectorModel.AssetName,
+            SubjectDetectorModel.Float16AssetName
+        )
+        val emulator = MediaPipeSubjectDetectionFactory.isEmulator()
+        val cpuFailures = mutableListOf<String>()
+
+        modelAssetNames.forEach { modelAssetName ->
+            val cpu = benchmark(context, modelAssetName, Delegate.CPU)
+            if (cpu == null) cpuFailures += modelAssetName
+            reports += cpu?.asReportLine() ?: "$modelAssetName CPU: unavailable"
+
+            if (emulator) {
+                reports += "$modelAssetName GPU: skipped on emulator"
+            } else {
+                val gpu = benchmark(context, modelAssetName, Delegate.GPU)
+                reports += gpu?.asReportLine() ?: "$modelAssetName GPU: unavailable"
+            }
         }
 
-        val output = reports.joinToString(separator = "\n")
-        context.openFileOutput(REPORT_FILE, Context.MODE_PRIVATE).bufferedWriter().use { it.write(output) }
+        val output = reports.joinToString(separator = "\\n")
+        context.openFileOutput(REPORT_FILE, Context.MODE_PRIVATE)
+            .bufferedWriter().use { it.write(output) }
         Log.i(TAG, output)
+
+        assertTrue(
+            "CPU benchmarks must succeed for both model assets: ${cpuFailures.joinToString()}",
+            cpuFailures.isEmpty()
+        )
     }
 
-    private fun benchmark(context: Context, delegate: Delegate): BackendBenchmark? {
+    private fun benchmark(
+        context: Context,
+        modelAssetName: String,
+        delegate: Delegate
+    ): BackendBenchmark? {
         var detector: SubjectObjectDetector? = null
         var bitmap: Bitmap? = null
         return try {
             val initStarted = SystemClock.elapsedRealtimeNanos()
-            val activeDetector = MediaPipeSubjectDetectionFactory.createForBenchmark(context, delegate)
+            val activeDetector = MediaPipeSubjectDetectionFactory.createForBenchmark(
+                context,
+                delegate,
+                modelAssetName
+            )
             detector = activeDetector
             val initializationMillis = nanosToMillis(SystemClock.elapsedRealtimeNanos() - initStarted)
 
@@ -121,6 +141,7 @@ class SubjectDetectorModelInstrumentationTest {
             val processCpuMillis = Process.getElapsedCpuTime() - processCpuBeforeMs
             val pssDeltaKb = Debug.getPss() - pssBeforeKb
             BackendBenchmark(
+                model = modelAssetName,
                 backend = activeDetector.backendName,
                 initializationMillis = initializationMillis,
                 p50Millis = nanosToMillis(latencies[latencies.size / 2]),
@@ -130,10 +151,18 @@ class SubjectDetectorModelInstrumentationTest {
                 samples = latencies.size
             )
         } catch (failure: Exception) {
-            Log.w(TAG, "${delegate.name} benchmark unavailable: ${failure.javaClass.simpleName}: ${failure.message}")
+            Log.w(
+                TAG,
+                "$modelAssetName ${delegate.name} benchmark unavailable: " +
+                    "${failure.javaClass.simpleName}: ${failure.message}"
+            )
             null
         } catch (failure: LinkageError) {
-            Log.w(TAG, "${delegate.name} benchmark unavailable: ${failure.javaClass.simpleName}: ${failure.message}")
+            Log.w(
+                TAG,
+                "$modelAssetName ${delegate.name} benchmark unavailable: " +
+                    "${failure.javaClass.simpleName}: ${failure.message}"
+            )
             null
         } finally {
             runCatching { detector?.close() }
@@ -155,6 +184,7 @@ class SubjectDetectorModelInstrumentationTest {
     }
 
     private data class BackendBenchmark(
+        val model: String,
         val backend: String,
         val initializationMillis: Double,
         val p50Millis: Double,
@@ -164,7 +194,7 @@ class SubjectDetectorModelInstrumentationTest {
         val samples: Int
     ) {
         fun asReportLine(): String =
-            "$backend: init_ms=$initializationMillis p50_ms=$p50Millis p95_ms=$p95Millis " +
+            "$model ($backend): init_ms=$initializationMillis p50_ms=$p50Millis p95_ms=$p95Millis " +
                 "process_cpu_ms=$processCpuMillis pss_delta_kb=$pssDeltaKb samples=$samples"
     }
 
