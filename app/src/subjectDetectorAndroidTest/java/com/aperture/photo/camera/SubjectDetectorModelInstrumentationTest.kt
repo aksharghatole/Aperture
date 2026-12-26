@@ -27,8 +27,14 @@ class SubjectDetectorModelInstrumentationTest {
         val bitmap = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888)
         try {
             bitmap.eraseColor(Color.GRAY)
-            val detections = detector.detect(bitmap, SystemClock.elapsedRealtime())
+            var timestamp = SystemClock.elapsedRealtime()
+            val detections = detector.detect(bitmap, timestamp)
             assertNotNull(detections)
+            assertTrue("Detector must not recycle a caller-owned bitmap", !bitmap.isRecycled)
+            timestamp = maxOf(timestamp + 1L, SystemClock.elapsedRealtime())
+            val secondFrameDetections = detector.detect(bitmap, timestamp)
+            assertNotNull(secondFrameDetections)
+            assertTrue("Caller-owned bitmap must survive repeated video frames", !bitmap.isRecycled)
             assertTrue(detections.size <= SubjectDetectorModel.MaximumResults)
             assertTrue(detector.backendName == Delegate.GPU.name || detector.backendName == Delegate.CPU.name)
             assertTrue(detections.all {
