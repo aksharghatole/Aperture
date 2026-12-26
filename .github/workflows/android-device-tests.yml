@@ -1,6 +1,15 @@
 name: Android device tests
 
 on:
+  push:
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/android-device-tests.yml'
+      - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'app/**'
@@ -9,6 +18,7 @@ on:
       - 'gradle.properties'
       - 'gradlew'
       - '.github/workflows/android-device-tests.yml'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
