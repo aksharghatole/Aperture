@@ -12,7 +12,7 @@ Aperture's optional subject detector uses MediaPipe EfficientDet-Lite0 INT8:
 - Weight license declared by the LiteRT Community model card: Apache-2.0
 - Model storage: Google MediaPipe model registry; the download task verifies the byte hash before packaging.
 - Runtime: MediaPipe Tasks Vision 0.10.35 (pre-LiteRT-v2), compatible with the repository's Kotlin 2.0 toolchain. The Tasks Android path supports API 24+; Aperture minSdk is 29.
-- Acceleration: prefer MediaPipe's Android GPU delegate, then fall back to CPU if GPU initialization or inference fails. The backend is exposed in device diagnostics. The opt-in instrumentation test measures GPU and CPU separately; CI emulators are not treated as representative GPU benchmarks.
+- Acceleration: physical Android phones prefer MediaPipe's Android GPU delegate, then fall back to CPU if GPU initialization or inference fails. Emulators use CPU because their virtual/software GPU is not representative of a phone's GPU driver. The backend is exposed in device diagnostics.
 - The opt-in dependency graph overrides the older transitive Guava and protobuf-javalite versions with Android Guava 33.8.0 and protobuf-javalite 4.27.5 to address known advisories in the published 0.10.35 dependency tree.
 
 References:
@@ -29,7 +29,7 @@ The first performance target is the user's realme GT NEO 3 (India): MediaTek Dim
 
 The Dimensity 8100's APU is not assumed to be usable by this generic COCO model. The first accelerated path to validate is MediaPipe's standard Android GPU delegate on Mali; keep CPU fallback available and compare both on the actual phone. Google's [Android setup guide](https://developers.google.com/edge/mediapipe/solutions/setup_android) documents GPU delegation and warns by design that hardware acceleration is an explicit delegate choice. Do not choose the fastest backend based on emulator timings alone.
 
-The opt-in instrumentation test writes `subject-detector-benchmark.txt` into the app's internal files and logs device identity, Android API, ABI, processor count, total RAM, app memory class, thermal status, delegate initialization time, warm p50/p95 inference, process CPU time and PSS delta. Inputs are deterministic synthetic frames, so these numbers isolate model execution; the physical-device release gate still measures real camera sessions and thermal/battery behavior.
+The opt-in instrumentation test writes `subject-detector-benchmark.txt` into the app's internal files and logs device identity, Android API, ABI, processor count, total RAM, app memory class, thermal status, delegate initialization time, warm p50/p95 inference, process CPU time and PSS delta. It always measures CPU and measures GPU only on a physical phone; emulator GPU benchmarking is skipped. Inputs are deterministic synthetic frames, so these numbers isolate model execution; the physical-device release gate still measures real camera sessions and thermal/battery behavior.
 
 The dataset imagery is not packaged with Aperture; model-weight licensing and dataset image rights are separate questions.
 
