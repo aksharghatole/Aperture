@@ -31,8 +31,8 @@ android {
         applicationId = "com.aperture.photo"
         minSdk = 29
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.3.31"
+        versionCode = 35
+        versionName = "0.3.32"
         buildConfigField("boolean", "PLACES365_ENABLED", includePlaces365Model.toString())
         buildConfigField("boolean", "SUBJECT_DETECTOR_ENABLED", includeSubjectDetectorModel.toString())
         buildConfigField("String", "SUBJECT_DETECTOR_MODEL", "\"$subjectDetectorModel\"")
